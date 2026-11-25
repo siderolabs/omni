@@ -390,6 +390,28 @@ func TestMachineSetNodeKubernetesFeatureValidation(t *testing.T) {
 		"unknown feature state",
 	)
 
+	// a machine which is still in the cluster keeps its Kubernetes feature when its node is created again
+	returning := omnires.NewClusterMachine("returning")
+	returning.Metadata().Labels().Set(omnires.LabelCluster, "k8s")
+	returning.Metadata().Labels().Set(omnires.LabelNoKubernetes, "")
+	require.NoError(t, st.Create(ctx, returning))
+
+	assertValidationError(t,
+		st.Create(ctx, newFeatureMachineSetNode("returning", workers, featureUnset)),
+		`the machine "returning" is still in the cluster with Kubernetes disabled, it can't be added back with Kubernetes enabled`,
+	)
+
+	require.NoError(t, st.Create(ctx, newFeatureMachineSetNode("returning", workers, featureDisabled)))
+
+	staying := omnires.NewClusterMachine("staying")
+	staying.Metadata().Labels().Set(omnires.LabelCluster, "k8s")
+	require.NoError(t, st.Create(ctx, staying))
+
+	assertValidationError(t,
+		st.Create(ctx, newFeatureMachineSetNode("staying", workers, featureDisabled)),
+		"can't be added back with Kubernetes disabled",
+	)
+
 	require.NoError(t, st.Create(ctx, newFeatureMachineSetNode("disabled-2", disabledWorkers, featureUnset)))
 	require.NoError(t, st.Create(ctx, newFeatureMachineSetNode("disabled-3", disabledWorkers, featureDisabled)))
 

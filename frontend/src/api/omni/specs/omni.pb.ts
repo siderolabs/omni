@@ -553,6 +553,7 @@ export type ClusterMachineStatusSpec = {
   config_apply_status?: ConfigApplyStatus
   is_removed?: boolean
   provision_status?: ClusterMachineStatusSpecProvisionStatus
+  kubernetes_enabled?: boolean
 }
 
 export type Machines = {
@@ -576,6 +577,7 @@ export type ClusterStatusSpec = {
   disable_public_discovery_service?: boolean
   initial_talos_version?: string
   config_version_contract?: string
+  kubernetes_enabled?: boolean
 }
 
 export type ClusterUUID = {
@@ -762,6 +764,7 @@ export type MachineSetStatusSpec = {
   config_hash?: string
   machine_allocation?: MachineSetSpecMachineAllocation
   locked_updates?: number
+  kubernetes_enabled?: boolean
 }
 
 export type MachineSetConfigStatusSpec = {

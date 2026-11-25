@@ -16,9 +16,11 @@ import type {
   EtcdManualBackupSpec,
   KubernetesUpgradeStatusSpec,
   MachineInstallDiskConfigSpec,
+  MachineSetNodeSpec,
   MachineSetSpec,
   TalosUpgradeStatusSpec,
 } from '@/api/omni/specs/omni.pb'
+import { FeatureState } from '@/api/omni/specs/omni.pb'
 import { withRuntime, withSelectors, withTimeout } from '@/api/options'
 import {
   ClusterImportInitialKubernetesVersion,
@@ -35,6 +37,7 @@ import {
   LabelMachine,
   LabelMachineSet,
   LabelManagedByMachineSetNodeController,
+  LabelNoKubernetes,
   MachineInstallDiskConfigType,
   MachineSetNodeType,
   MachineSetType,
@@ -333,6 +336,14 @@ export const restoreNode = async (clusterMachine: Resource) => {
       extraLabels[LabelManagedByMachineSetNodeController] = ''
     }
 
+    // the cluster machine keeps its Kubernetes feature until it is torn down, so the node must come back with the same one:
+    // a machine without the label runs Kubernetes, which is what the node inherits when the feature is not set on it
+    const spec: MachineSetNodeSpec = {}
+
+    if (clusterMachine.metadata.labels?.[LabelNoKubernetes] !== undefined) {
+      spec.kubernetes = FeatureState.FEATURE_STATE_DISABLED
+    }
+
     await createResources([
       {
         metadata: {
@@ -345,7 +356,7 @@ export const restoreNode = async (clusterMachine: Resource) => {
             ...extraLabels,
           },
         },
-        spec: {},
+        spec,
       },
     ])
   } catch (e) {

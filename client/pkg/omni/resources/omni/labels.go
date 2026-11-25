@@ -27,6 +27,12 @@ const (
 	// tsgen:LabelWorkerRole
 	LabelWorkerRole = SystemLabelPrefix + "role-worker"
 
+	// LabelNoKubernetes indicates that the machine doesn't run Kubernetes.
+	//
+	// It is set on the ClusterMachine and copied to the ClusterMachineStatus. A machine without the label runs Kubernetes.
+	// tsgen:LabelNoKubernetes
+	LabelNoKubernetes = SystemLabelPrefix + "no-kubernetes"
+
 	// LabelCluster defines the cluster relation label.
 	// tsgen:LabelCluster
 	LabelCluster = SystemLabelPrefix + LabelSuffixCluster

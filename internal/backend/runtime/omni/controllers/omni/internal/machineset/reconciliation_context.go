@@ -318,6 +318,11 @@ func (rc *ReconciliationContext) GetKubernetesVersion() (string, error) {
 	return rc.cluster.TypedSpec().Value.KubernetesVersion, nil
 }
 
+// RunsKubernetes returns true if the machine with the given ID runs Kubernetes in this machine set.
+func (rc *ReconciliationContext) RunsKubernetes(id resource.ID) bool {
+	return omni.ResolveKubernetes(rc.cluster, rc.machineSet, rc.machineSetNodesMap[id])
+}
+
 // GetClusterName reads cluster name from the context.
 func (rc *ReconciliationContext) GetClusterName() string {
 	return rc.clusterName

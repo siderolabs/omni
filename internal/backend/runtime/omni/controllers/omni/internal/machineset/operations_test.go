@@ -20,6 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 
+	"github.com/siderolabs/omni/client/api/omni/specs"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/system"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/helpers"
@@ -128,6 +129,64 @@ func TestCreate(t *testing.T) {
 	require.NoError(err)
 
 	require.NotEmpty(clusterMachine.TypedSpec().Value.KubernetesVersion)
+}
+
+func TestCreateKubernetesLabel(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		cluster    specs.FeatureState
+		machineSet specs.FeatureState
+		node       specs.FeatureState
+		expected   bool
+	}{
+		{name: "default", expected: true},
+		{name: "cluster disabled", cluster: specs.FeatureState_FEATURE_STATE_DISABLED},
+		{name: "machine set disabled", machineSet: specs.FeatureState_FEATURE_STATE_DISABLED},
+		{name: "machine disabled", node: specs.FeatureState_FEATURE_STATE_DISABLED},
+		{name: "cluster enabled", cluster: specs.FeatureState_FEATURE_STATE_ENABLED, expected: true},
+		{name: "machine set disabled, machine inherits", machineSet: specs.FeatureState_FEATURE_STATE_DISABLED, node: specs.FeatureState_FEATURE_STATE_UNSPECIFIED},
+		// the validation rejects enabling Kubernetes under a disabled parent, but the most specific level still wins
+		{name: "cluster disabled, machine set enabled", cluster: specs.FeatureState_FEATURE_STATE_DISABLED, machineSet: specs.FeatureState_FEATURE_STATE_ENABLED, expected: true},
+		{name: "cluster disabled, machine enabled", cluster: specs.FeatureState_FEATURE_STATE_DISABLED, node: specs.FeatureState_FEATURE_STATE_ENABLED, expected: true},
+		{name: "machine set disabled, machine enabled", machineSet: specs.FeatureState_FEATURE_STATE_DISABLED, node: specs.FeatureState_FEATURE_STATE_ENABLED, expected: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rt := createRuntime()
+
+			cluster := omni.NewCluster("test")
+			cluster.TypedSpec().Value.KubernetesVersion = "v1.35.0"
+			cluster.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: tt.cluster}
+
+			machineSet := omni.NewMachineSet("machineset")
+			machineSet.Metadata().Labels().Set(omni.LabelCluster, cluster.Metadata().ID())
+			machineSet.TypedSpec().Value.Kubernetes = tt.machineSet
+
+			node := omni.NewMachineSetNode("aa", machineSet)
+			node.TypedSpec().Value.Kubernetes = tt.node
+
+			rc, err := machineset.NewReconciliationContext(
+				cluster,
+				machineSet,
+				newHealthyLB(cluster.Metadata().ID()),
+				[]*omni.MachineSetNode{node},
+				[]*system.ResourceLabels[*omni.MachineStatus]{
+					system.NewResourceLabels[*omni.MachineStatus]("aa"),
+				},
+				nil,
+				nil,
+				nil,
+				nil,
+			)
+			require.NoError(t, err)
+
+			require.NoError(t, (&machineset.Create{ID: "aa"}).Apply(t.Context(), rt, logger, rc))
+
+			clusterMachine, err := safe.ReaderGetByID[*omni.ClusterMachine](t.Context(), rt, "aa")
+			require.NoError(t, err)
+
+			require.Equal(t, tt.expected, omni.RunsKubernetes(clusterMachine))
+		})
+	}
 }
 
 // TestTeardown create 2 cluster machine, destroy with quota 1, first should proceed, second should skip.

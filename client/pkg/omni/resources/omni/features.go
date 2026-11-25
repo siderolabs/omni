@@ -5,6 +5,8 @@
 package omni
 
 import (
+	"github.com/cosi-project/runtime/pkg/resource"
+
 	"github.com/siderolabs/omni/client/api/omni/specs"
 )
 
@@ -47,4 +49,22 @@ func resolveFeatureState(parent, child specs.FeatureState) specs.FeatureState {
 	}
 
 	return child
+}
+
+// RunsKubernetes returns true if the resource (ClusterMachine or ClusterMachineStatus) belongs to a machine which runs Kubernetes.
+//
+// Kubernetes runs unless the machine is explicitly marked with the LabelNoKubernetes label.
+func RunsKubernetes(res resource.Resource) bool {
+	_, noKubernetes := res.Metadata().Labels().Get(LabelNoKubernetes)
+
+	return !noKubernetes
+}
+
+// RunsEtcd returns true if the resource (ClusterMachine or ClusterMachineStatus) belongs to a machine which runs etcd.
+//
+// Talos runs etcd only on the control plane machines, and etcd is disabled together with Kubernetes.
+func RunsEtcd(res resource.Resource) bool {
+	_, isControlPlane := res.Metadata().Labels().Get(LabelControlPlaneRole)
+
+	return isControlPlane && RunsKubernetes(res)
 }

@@ -101,6 +101,28 @@ func init() {
 			helpers.CopyAllLabels(machineSetNode, res)
 		}
 
+		// mimic the machine set controller, which marks the machines which don't run Kubernetes
+		var (
+			cluster    *omni.Cluster
+			machineSet *omni.MachineSet
+		)
+
+		if clusterName, ok := res.Metadata().Labels().Get(omni.LabelCluster); ok {
+			if cluster, err = safe.ReaderGetByID[*omni.Cluster](ctx, st, clusterName); err != nil && !state.IsNotFoundError(err) {
+				return err
+			}
+		}
+
+		if machineSetName, ok := res.Metadata().Labels().Get(omni.LabelMachineSet); ok {
+			if machineSet, err = safe.ReaderGetByID[*omni.MachineSet](ctx, st, machineSetName); err != nil && !state.IsNotFoundError(err) {
+				return err
+			}
+		}
+
+		if !omni.ResolveKubernetes(cluster, machineSet, machineSetNode) {
+			res.Metadata().Labels().Set(omni.LabelNoKubernetes, "")
+		}
+
 		return nil
 	})
 

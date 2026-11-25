@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/cosi-project/runtime/pkg/controller/generic"
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
@@ -712,6 +713,50 @@ func fillLinkTalosVersions(ctx context.Context, st state.State, logger *zap.Logg
 	}
 
 	logger.Info("set the Talos version on the links", zap.Int("count", updated))
+
+	return nil
+}
+
+// setKubernetesEnabledOnStatuses sets the Kubernetes feature flag on the existing statuses.
+//
+// The Kubernetes feature didn't exist before, so every existing cluster runs Kubernetes.
+// The cluster specs are not changed: an unset Kubernetes feature already means enabled,
+// and writing it explicitly would make the cluster templates and the UI see a diff on every existing cluster.
+func setKubernetesEnabledOnStatuses(ctx context.Context, st state.State, logger *zap.Logger, _ migrationContext) error {
+	// the controllers (e.g. the load balancer one) read the feature from the statuses:
+	// set it right away, so that nothing considers the existing clusters as running without Kubernetes until the statuses are reconciled
+	if err := enableKubernetesOnStatuses(ctx, st, func(res *omni.ClusterStatus) { res.TypedSpec().Value.KubernetesEnabled = true }); err != nil {
+		return err
+	}
+
+	if err := enableKubernetesOnStatuses(ctx, st, func(res *omni.MachineSetStatus) { res.TypedSpec().Value.KubernetesEnabled = true }); err != nil {
+		return err
+	}
+
+	if err := enableKubernetesOnStatuses(ctx, st, func(res *omni.ClusterMachineStatus) { res.TypedSpec().Value.KubernetesEnabled = true }); err != nil {
+		return err
+	}
+
+	logger.Info("set the Kubernetes feature flag on the statuses")
+
+	return nil
+}
+
+func enableKubernetesOnStatuses[T generic.ResourceWithRD](ctx context.Context, st state.State, enable func(T)) error {
+	items, err := safe.ReaderListAll[T](ctx, st)
+	if err != nil {
+		return err
+	}
+
+	for item := range items.All() {
+		if _, err = safe.StateUpdateWithConflicts(ctx, st, item.Metadata(), func(res T) error {
+			enable(res)
+
+			return nil
+		}, state.WithUpdateOwner(item.Metadata().Owner()), state.WithExpectedPhaseAny()); err != nil && !state.IsNotFoundError(err) {
+			return fmt.Errorf("failed to enable the Kubernetes feature on %s: %w", item.Metadata(), err)
+		}
+	}
 
 	return nil
 }

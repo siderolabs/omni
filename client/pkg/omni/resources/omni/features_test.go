@@ -66,3 +66,21 @@ func TestIsKubernetesEnabled(t *testing.T) {
 	cluster.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: specs.FeatureState_FEATURE_STATE_DISABLED}
 	assert.False(t, omni.IsKubernetesEnabled(cluster))
 }
+
+func TestRunsEtcd(t *testing.T) {
+	t.Parallel()
+
+	cm := omni.NewClusterMachine("machine")
+
+	assert.True(t, omni.RunsKubernetes(cm), "a machine without the label runs Kubernetes")
+	assert.False(t, omni.RunsEtcd(cm), "workers never run etcd")
+
+	cm.Metadata().Labels().Set(omni.LabelControlPlaneRole, "")
+
+	assert.True(t, omni.RunsEtcd(cm))
+
+	cm.Metadata().Labels().Set(omni.LabelNoKubernetes, "")
+
+	assert.False(t, omni.RunsKubernetes(cm))
+	assert.False(t, omni.RunsEtcd(cm), "etcd is disabled together with Kubernetes")
+}

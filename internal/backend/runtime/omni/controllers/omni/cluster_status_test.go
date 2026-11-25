@@ -362,6 +362,7 @@ func TestClusterStatusEnterpriseLabel(t *testing.T) {
 						func(status *omni.ClusterStatus, a *assert.Assertions) {
 							// wait for the machine sets to be aggregated, so that a missing label is not just an early read
 							a.Equal(specs.ClusterStatusSpec_RUNNING, status.TypedSpec().Value.Phase)
+							a.True(status.TypedSpec().Value.KubernetesEnabled)
 
 							_, ok := status.Metadata().Labels().Get(omni.LabelEnterprise)
 							a.Equal(expectLabel, ok)

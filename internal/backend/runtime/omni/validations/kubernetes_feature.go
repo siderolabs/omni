@@ -179,6 +179,43 @@ func validateMachineSetNodeKubernetesFeature(ctx context.Context, st state.State
 	return nil
 }
 
+// validateMachineSetNodeMatchesClusterMachine checks that a machine set node created again for a machine which is still in the cluster keeps its Kubernetes feature.
+//
+// The cluster machine stays while it waits for the teardown, so the node can be created again before it is gone,
+// e.g. when the machine removal is canceled. The cluster machine is marked once, when it is created, so the feature can't change.
+func validateMachineSetNodeMatchesClusterMachine(ctx context.Context, st state.State, cluster *omni.Cluster, machineSet *omni.MachineSet, res *omni.MachineSetNode) error {
+	clusterMachine, err := safe.StateGetByID[*omni.ClusterMachine](ctx, st, res.Metadata().ID())
+	if err != nil {
+		if state.IsNotFoundError(err) {
+			return nil
+		}
+
+		return err
+	}
+
+	if clusterName, _ := clusterMachine.Metadata().Labels().Get(omni.LabelCluster); clusterName != cluster.Metadata().ID() {
+		return nil
+	}
+
+	runsKubernetes := omni.RunsKubernetes(clusterMachine)
+	resolved := omni.ResolveKubernetes(cluster, machineSet, res)
+
+	if runsKubernetes != resolved {
+		return fmt.Errorf("the machine %q is still in the cluster with Kubernetes %s, it can't be added back with Kubernetes %s",
+			res.Metadata().ID(), enabledString(runsKubernetes), enabledString(resolved))
+	}
+
+	return nil
+}
+
+func enabledString(enabled bool) string {
+	if enabled {
+		return "enabled"
+	}
+
+	return "disabled"
+}
+
 // validateClusterRunsKubernetes returns an error if the cluster the resource belongs to has Kubernetes disabled.
 //
 // A missing cluster is not an error: the resources can be created before the cluster.

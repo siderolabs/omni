@@ -9,9 +9,23 @@ import { Runtime } from '@/api/common/omni.pb'
 import { RequestError } from '@/api/fetch.pb'
 import { Code } from '@/api/google/rpc/code.pb'
 import { ResourceService } from '@/api/grpc'
+import { FeatureState } from '@/api/omni/specs/omni.pb'
 import { withRuntime } from '@/api/options'
-import { ClusterType, DefaultNamespace, MachineInstallDiskConfigType } from '@/api/resources'
-import { nextAvailableClusterName, reconcileInstallDiskConfigs } from '@/methods/cluster'
+import {
+  ClusterMachineType,
+  ClusterType,
+  DefaultNamespace,
+  LabelCluster,
+  LabelMachineSet,
+  LabelNoKubernetes,
+  MachineInstallDiskConfigType,
+  MachineSetNodeType,
+} from '@/api/resources'
+import {
+  nextAvailableClusterName,
+  reconcileInstallDiskConfigs,
+  restoreNode,
+} from '@/methods/cluster'
 
 vi.mock('@/api/grpc', () => ({
   ResourceService: {
@@ -205,6 +219,63 @@ describe('reconcileInstallDiskConfigs', () => {
 
     await expect(reconcileInstallDiskConfigs({ 'machine-1': '/dev/sdb' })).rejects.toThrow(
       /The operation failed with the error: boom/,
+    )
+  })
+})
+
+describe('restoreNode', () => {
+  const clusterMachine = (labels: Record<string, string>) => ({
+    metadata: {
+      id: 'machine-1',
+      namespace: DefaultNamespace,
+      type: ClusterMachineType,
+      labels: {
+        [LabelCluster]: 'cluster',
+        [LabelMachineSet]: 'cluster-workers',
+        ...labels,
+      },
+    },
+    spec: {},
+  })
+
+  beforeEach(() => {
+    vi.mocked(ResourceService.Get).mockReset()
+    vi.mocked(ResourceService.Create).mockReset()
+
+    vi.mocked(ResourceService.Get).mockResolvedValue({
+      metadata: { id: 'cluster-workers' },
+      spec: {},
+    })
+  })
+
+  it('restores a node which runs Kubernetes without the feature set', async () => {
+    await restoreNode(clusterMachine({}))
+
+    expect(ResourceService.Create).toHaveBeenCalledWith(
+      {
+        metadata: {
+          namespace: DefaultNamespace,
+          type: MachineSetNodeType,
+          id: 'machine-1',
+          labels: {
+            [LabelCluster]: 'cluster',
+            [LabelMachineSet]: 'cluster-workers',
+          },
+        },
+        spec: {},
+      },
+      { runtime: Runtime.Omni },
+    )
+  })
+
+  it('restores a node which does not run Kubernetes with Kubernetes disabled', async () => {
+    await restoreNode(clusterMachine({ [LabelNoKubernetes]: '' }))
+
+    expect(ResourceService.Create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        spec: { kubernetes: FeatureState.FEATURE_STATE_DISABLED },
+      }),
+      { runtime: Runtime.Omni },
     )
   })
 })

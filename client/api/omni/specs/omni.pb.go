@@ -3605,8 +3605,10 @@ type ClusterMachineStatusSpec struct {
 	IsRemoved bool `protobuf:"varint,8,opt,name=is_removed,json=isRemoved,proto3" json:"is_removed,omitempty"`
 	// ProvisionStatus is set when the cluster machine is provisioned using a machine request.
 	ProvisionStatus *ClusterMachineStatusSpec_ProvisionStatus `protobuf:"bytes,9,opt,name=provision_status,json=provisionStatus,proto3" json:"provision_status,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// KubernetesEnabled is true if the machine runs Kubernetes.
+	KubernetesEnabled bool `protobuf:"varint,10,opt,name=kubernetes_enabled,json=kubernetesEnabled,proto3" json:"kubernetes_enabled,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ClusterMachineStatusSpec) Reset() {
@@ -3693,6 +3695,13 @@ func (x *ClusterMachineStatusSpec) GetProvisionStatus() *ClusterMachineStatusSpe
 		return x.ProvisionStatus
 	}
 	return nil
+}
+
+func (x *ClusterMachineStatusSpec) GetKubernetesEnabled() bool {
+	if x != nil {
+		return x.KubernetesEnabled
+	}
+	return false
 }
 
 // Machines counts the number of machines in a set including health status.
@@ -3794,8 +3803,10 @@ type ClusterStatusSpec struct {
 	InitialTalosVersion string `protobuf:"bytes,12,opt,name=initial_talos_version,json=initialTalosVersion,proto3" json:"initial_talos_version,omitempty"`
 	// ConfigVersionContract is the version contract (a Talos minor) the configs of the cluster are generated with.
 	ConfigVersionContract string `protobuf:"bytes,13,opt,name=config_version_contract,json=configVersionContract,proto3" json:"config_version_contract,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// KubernetesEnabled is true if the cluster runs Kubernetes.
+	KubernetesEnabled bool `protobuf:"varint,14,opt,name=kubernetes_enabled,json=kubernetesEnabled,proto3" json:"kubernetes_enabled,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ClusterStatusSpec) Reset() {
@@ -3917,6 +3928,13 @@ func (x *ClusterStatusSpec) GetConfigVersionContract() string {
 		return x.ConfigVersionContract
 	}
 	return ""
+}
+
+func (x *ClusterStatusSpec) GetKubernetesEnabled() bool {
+	if x != nil {
+		return x.KubernetesEnabled
+	}
+	return false
 }
 
 // ClusterUUID keeps the UUID of the cluster.
@@ -5311,8 +5329,10 @@ type MachineSetStatusSpec struct {
 	MachineAllocation *MachineSetSpec_MachineAllocation `protobuf:"bytes,6,opt,name=machine_allocation,json=machineAllocation,proto3" json:"machine_allocation,omitempty"`
 	// LockedUpdates is the number of machines which have pending config update but are locked.
 	LockedUpdates uint32 `protobuf:"varint,7,opt,name=locked_updates,json=lockedUpdates,proto3" json:"locked_updates,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// KubernetesEnabled is true if the machines of the machine set run Kubernetes, unless a machine overrides it.
+	KubernetesEnabled bool `protobuf:"varint,11,opt,name=kubernetes_enabled,json=kubernetesEnabled,proto3" json:"kubernetes_enabled,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *MachineSetStatusSpec) Reset() {
@@ -5392,6 +5412,13 @@ func (x *MachineSetStatusSpec) GetLockedUpdates() uint32 {
 		return x.LockedUpdates
 	}
 	return 0
+}
+
+func (x *MachineSetStatusSpec) GetKubernetesEnabled() bool {
+	if x != nil {
+		return x.KubernetesEnabled
+	}
+	return false
 }
 
 // MachineSetConfigStatusSpec is the settings used by the MachineConfigStatus controller:
@@ -13131,7 +13158,7 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"\bnode_ips\x18\b \x03(\tR\anodeIps\x12<\n" +
 	"\x1adiscovery_service_endpoint\x18\t \x01(\tR\x18discoveryServiceEndpoint\x12>\n" +
 	"\x1bdiscovery_service_endpoints\x18\n" +
-	" \x03(\tR\x19discoveryServiceEndpoints\"\xda\x05\n" +
+	" \x03(\tR\x19discoveryServiceEndpoints\"\x89\x06\n" +
 	"\x18ClusterMachineStatusSpec\x12\x14\n" +
 	"\x05ready\x18\x01 \x01(\bR\x05ready\x12;\n" +
 	"\x05stage\x18\x02 \x01(\x0e2%.specs.ClusterMachineStatusSpec.StageR\x05stage\x12)\n" +
@@ -13141,7 +13168,9 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"\x13config_apply_status\x18\a \x01(\x0e2\x18.specs.ConfigApplyStatusR\x11configApplyStatus\x12\x1d\n" +
 	"\n" +
 	"is_removed\x18\b \x01(\bR\tisRemoved\x12Z\n" +
-	"\x10provision_status\x18\t \x01(\v2/.specs.ClusterMachineStatusSpec.ProvisionStatusR\x0fprovisionStatus\x1aQ\n" +
+	"\x10provision_status\x18\t \x01(\v2/.specs.ClusterMachineStatusSpec.ProvisionStatusR\x0fprovisionStatus\x12-\n" +
+	"\x12kubernetes_enabled\x18\n" +
+	" \x01(\bR\x11kubernetesEnabled\x1aQ\n" +
 	"\x0fProvisionStatus\x12\x1f\n" +
 	"\vprovider_id\x18\x01 \x01(\tR\n" +
 	"providerId\x12\x1d\n" +
@@ -13167,7 +13196,7 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"\x05total\x18\x01 \x01(\rR\x05total\x12\x18\n" +
 	"\ahealthy\x18\x02 \x01(\rR\ahealthy\x12\x1c\n" +
 	"\tconnected\x18\x03 \x01(\rR\tconnected\x12\x1c\n" +
-	"\trequested\x18\x04 \x01(\rR\trequested\"\xec\x05\n" +
+	"\trequested\x18\x04 \x01(\rR\trequested\"\x9b\x06\n" +
 	"\x11ClusterStatusSpec\x12\x1c\n" +
 	"\tavailable\x18\x01 \x01(\bR\tavailable\x12+\n" +
 	"\bmachines\x18\x02 \x01(\v2\x0f.specs.MachinesR\bmachines\x124\n" +
@@ -13182,7 +13211,8 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	" \x01(\tR\x11kubernetesVersion\x12G\n" +
 	" disable_public_discovery_service\x18\v \x01(\bR\x1ddisablePublicDiscoveryService\x122\n" +
 	"\x15initial_talos_version\x18\f \x01(\tR\x13initialTalosVersion\x126\n" +
-	"\x17config_version_contract\x18\r \x01(\tR\x15configVersionContract\"S\n" +
+	"\x17config_version_contract\x18\r \x01(\tR\x15configVersionContract\x12-\n" +
+	"\x12kubernetes_enabled\x18\x0e \x01(\bR\x11kubernetesEnabled\"S\n" +
 	"\x05Phase\x12\v\n" +
 	"\aUNKNOWN\x10\x00\x12\x0e\n" +
 	"\n" +
@@ -13373,7 +13403,7 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"\n" +
 	"\x06Failed\x10\x03\x12\r\n" +
 	"\tReverting\x10\x04\x12\x1d\n" +
-	"\x19UpdatingMachineSchematics\x10\x05\"\xcf\x02\n" +
+	"\x19UpdatingMachineSchematics\x10\x05\"\xfe\x02\n" +
 	"\x14MachineSetStatusSpec\x12,\n" +
 	"\x05phase\x18\x01 \x01(\x0e2\x16.specs.MachineSetPhaseR\x05phase\x12\x14\n" +
 	"\x05ready\x18\x02 \x01(\bR\x05ready\x12\x14\n" +
@@ -13382,7 +13412,8 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"\vconfig_hash\x18\x05 \x01(\tR\n" +
 	"configHash\x12V\n" +
 	"\x12machine_allocation\x18\x06 \x01(\v2'.specs.MachineSetSpec.MachineAllocationR\x11machineAllocation\x12%\n" +
-	"\x0elocked_updates\x18\a \x01(\rR\rlockedUpdatesJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
+	"\x0elocked_updates\x18\a \x01(\rR\rlockedUpdates\x12-\n" +
+	"\x12kubernetes_enabled\x18\v \x01(\bR\x11kubernetesEnabledJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
 	"J\x04\b\n" +
 	"\x10\v\"\xb7\x02\n" +
 	"\x1aMachineSetConfigStatusSpec\x124\n" +

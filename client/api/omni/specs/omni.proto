@@ -606,6 +606,9 @@ message ClusterMachineStatusSpec {
 
   // ProvisionStatus is set when the cluster machine is provisioned using a machine request.
   ProvisionStatus provision_status = 9;
+
+  // KubernetesEnabled is true if the machine runs Kubernetes.
+  bool kubernetes_enabled = 10;
 }
 
 // Machines counts the number of machines in a set including health status.
@@ -662,6 +665,9 @@ message ClusterStatusSpec {
 
   // ConfigVersionContract is the version contract (a Talos minor) the configs of the cluster are generated with.
   string config_version_contract = 13;
+
+  // KubernetesEnabled is true if the cluster runs Kubernetes.
+  bool kubernetes_enabled = 14;
 }
 
 // ClusterUUID keeps the UUID of the cluster.
@@ -1122,6 +1128,9 @@ message MachineSetStatusSpec {
   reserved 8;
   reserved 9;
   reserved 10;
+
+  // KubernetesEnabled is true if the machines of the machine set run Kubernetes, unless a machine overrides it.
+  bool kubernetes_enabled = 11;
 }
 
 // MachineSetConfigStatusSpec is the settings used by the MachineConfigStatus controller:

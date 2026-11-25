@@ -39,6 +39,11 @@ func (c *Create) Apply(ctx context.Context, r controller.ReaderWriter, logger *z
 
 	clusterMachine.Metadata().Labels().Set(omni.LabelMachineSet, machineSet.Metadata().ID())
 
+	// the Kubernetes feature can't be changed after the machine is added to the cluster, so the label is set only once
+	if !rc.RunsKubernetes(c.ID) {
+		clusterMachine.Metadata().Labels().Set(omni.LabelNoKubernetes, "")
+	}
+
 	var err error
 
 	clusterMachine.TypedSpec().Value.KubernetesVersion, err = rc.GetKubernetesVersion()

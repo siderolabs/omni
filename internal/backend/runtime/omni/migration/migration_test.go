@@ -823,3 +823,59 @@ func (suite *MigrationSuite) TestMachineInstallDiskConfigsFromPatches() {
 	_, err = safe.ReaderGetByID[*omni.ConfigPatch](ctx, suite.state, interrupted.Metadata().ID())
 	suite.Require().True(state.IsNotFoundError(err), "the patch of the interrupted machine should be deleted")
 }
+
+func (suite *MigrationSuite) TestSetKubernetesEnabledOnStatuses() {
+	ctx, cancel := context.WithTimeout(suite.T().Context(), 10*time.Second)
+	suite.T().Cleanup(cancel)
+
+	withVersion := omni.NewCluster("with-version")
+	withVersion.TypedSpec().Value.KubernetesVersion = "1.35.0"
+	suite.Require().NoError(suite.state.Create(ctx, withVersion))
+
+	withFeatures := omni.NewCluster("with-features")
+	withFeatures.TypedSpec().Value.KubernetesVersion = "1.35.0"
+	withFeatures.TypedSpec().Value.Features = &specs.ClusterSpec_Features{DiskEncryption: true}
+	suite.Require().NoError(suite.state.Create(ctx, withFeatures))
+
+	clusterStatus := omni.NewClusterStatus("with-version")
+	suite.Require().NoError(suite.state.Create(ctx, clusterStatus, state.WithCreateOwner("ClusterStatusController")))
+
+	machineSetStatus := omni.NewMachineSetStatus("with-version-control-planes")
+	suite.Require().NoError(suite.state.Create(ctx, machineSetStatus, state.WithCreateOwner("MachineSetStatusController")))
+
+	clusterMachineStatus := omni.NewClusterMachineStatus("machine")
+	suite.Require().NoError(suite.state.Create(ctx, clusterMachineStatus, state.WithCreateOwner("ClusterMachineStatusController")))
+
+	suite.manager.SetFilter(filterWith("setKubernetesEnabledOnStatuses"))
+
+	_, err := suite.manager.Run(ctx)
+	suite.Require().NoError(err)
+
+	// the cluster specs are left as is: an unset feature means enabled, and setting it explicitly would make the templates see a diff
+	for _, id := range []string{"with-version", "with-features"} {
+		cluster, getErr := safe.ReaderGetByID[*omni.Cluster](ctx, suite.state, id)
+		suite.Require().NoError(getErr)
+
+		suite.Assert().Equal(specs.FeatureState_FEATURE_STATE_UNSPECIFIED, cluster.TypedSpec().Value.GetFeatures().GetKubernetes(), id)
+		suite.Assert().Equal(uint64(1), cluster.Metadata().Version().Value(), "the cluster %q must not be updated", id)
+		suite.Assert().True(omni.IsKubernetesEnabled(cluster), id)
+	}
+
+	cluster, err := safe.ReaderGetByID[*omni.Cluster](ctx, suite.state, "with-features")
+	suite.Require().NoError(err)
+	suite.Assert().True(cluster.TypedSpec().Value.Features.DiskEncryption)
+
+	clusterStatus, err = safe.ReaderGetByID[*omni.ClusterStatus](ctx, suite.state, clusterStatus.Metadata().ID())
+	suite.Require().NoError(err)
+	suite.Assert().True(clusterStatus.TypedSpec().Value.KubernetesEnabled)
+	suite.Assert().Equal("ClusterStatusController", clusterStatus.Metadata().Owner())
+
+	machineSetStatus, err = safe.ReaderGetByID[*omni.MachineSetStatus](ctx, suite.state, machineSetStatus.Metadata().ID())
+	suite.Require().NoError(err)
+	suite.Assert().True(machineSetStatus.TypedSpec().Value.KubernetesEnabled)
+
+	clusterMachineStatus, err = safe.ReaderGetByID[*omni.ClusterMachineStatus](ctx, suite.state, clusterMachineStatus.Metadata().ID())
+	suite.Require().NoError(err)
+	suite.Assert().True(clusterMachineStatus.TypedSpec().Value.KubernetesEnabled)
+	suite.Assert().True(omni.RunsKubernetes(clusterMachineStatus), "the existing machines run Kubernetes without a label")
+}

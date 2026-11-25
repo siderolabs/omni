@@ -62,6 +62,10 @@ func NewClusterMachineStatusController() *ClusterMachineStatusController {
 					omni.LabelMachineSet,
 				)
 
+				helpers.SyncLabels(clusterMachine, clusterMachineStatus, omni.LabelNoKubernetes)
+
+				clusterMachineStatus.TypedSpec().Value.KubernetesEnabled = omni.RunsKubernetes(clusterMachine)
+
 				if machine != nil && machine.TypedSpec().Value.Connected {
 					clusterMachineStatus.Metadata().Labels().Set(omni.MachineStatusLabelConnected, "")
 				} else {

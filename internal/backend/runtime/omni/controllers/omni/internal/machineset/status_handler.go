@@ -27,6 +27,9 @@ func ReconcileStatus(rc *ReconciliationContext, machineSetStatus *omni.MachineSe
 
 	helpers.CopyAllLabels(machineSet, machineSetStatus)
 
+	// the machine set level value: a machine set node can still override it for a single machine
+	spec.KubernetesEnabled = omni.ResolveKubernetes(rc.cluster, machineSet, nil)
+
 	spec.Phase = specs.MachineSetPhase_Running
 	spec.Error = ""
 	spec.Machines = &specs.Machines{}

@@ -503,6 +503,9 @@ func TestStatusHandler(t *testing.T) {
 
 			machineset.ReconcileStatus(rc, machineSetStatus, machineSetConfigStatus)
 
+			// the cluster runs Kubernetes
+			tt.expectedStatus.KubernetesEnabled = true
+
 			require.True(tt.expectedStatus.EqualVT(machineSetStatus.TypedSpec().Value), "machine set status doesn't match %s", cmp.Diff(
 				tt.expectedStatus,
 				machineSetStatus.TypedSpec().Value,
@@ -637,4 +640,35 @@ func IgnoreUnexported(vals ...any) cmp.Option {
 
 		return val.Interface()
 	})...)
+}
+
+func TestStatusHandlerKubernetesFeature(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		cluster    specs.FeatureState
+		machineSet specs.FeatureState
+		expected   bool
+	}{
+		{name: "default", expected: true},
+		{name: "machine set disabled", machineSet: specs.FeatureState_FEATURE_STATE_DISABLED},
+		{name: "cluster disabled", cluster: specs.FeatureState_FEATURE_STATE_DISABLED},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cluster := omni.NewCluster("test")
+			cluster.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: tt.cluster}
+
+			machineSet := omni.NewMachineSet("test-workers")
+			machineSet.Metadata().Labels().Set(omni.LabelCluster, "test")
+			machineSet.TypedSpec().Value.Kubernetes = tt.machineSet
+
+			rc, err := machineset.NewReconciliationContext(cluster, machineSet, newHealthyLB("test"), nil, nil, nil, nil, nil, nil)
+			require.NoError(t, err)
+
+			machineSetStatus := omni.NewMachineSetStatus("test-workers")
+
+			machineset.ReconcileStatus(rc, machineSetStatus, omni.NewMachineSetConfigStatus("test-workers"))
+
+			require.Equal(t, tt.expected, machineSetStatus.TypedSpec().Value.KubernetesEnabled)
+		})
+	}
 }

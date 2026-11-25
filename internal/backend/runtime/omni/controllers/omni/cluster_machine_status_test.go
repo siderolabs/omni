@@ -145,6 +145,44 @@ func (suite *ClusterMachineStatusSuite) TestPendingUpgradeOnly() {
 	})
 }
 
+func (suite *ClusterMachineStatusSuite) TestKubernetesEnabled() {
+	suite.setupStageTest(&machineapi.MachineStatusEvent{Stage: machineapi.MachineStatusEvent_RUNNING}, true)
+
+	assertKubernetesEnabled := func(expected bool) {
+		rtestutils.AssertResource(suite.ctx, suite.T(), suite.state, testID, func(res *omni.ClusterMachineStatus, assertion *assert.Assertions) {
+			_, noKubernetes := res.Metadata().Labels().Get(omni.LabelNoKubernetes)
+
+			assertion.Equal(!expected, noKubernetes)
+			assertion.Equal(expected, res.TypedSpec().Value.KubernetesEnabled)
+		})
+	}
+
+	// the machine without the label runs Kubernetes
+	assertKubernetesEnabled(true)
+
+	// the label is propagated to the status, and the status reports that the machine doesn't run Kubernetes
+	rmock.Mock[*omni.ClusterMachine](
+		suite.ctx, suite.T(), suite.state,
+		options.WithID(testID),
+		options.EmptyLabel(omni.LabelNoKubernetes),
+	)
+
+	assertKubernetesEnabled(false)
+
+	// the label is removed from the status once it is removed from the cluster machine
+	rmock.Mock[*omni.ClusterMachine](
+		suite.ctx, suite.T(), suite.state,
+		options.WithID(testID),
+		options.Modify(func(res *omni.ClusterMachine) error {
+			res.Metadata().Labels().Delete(omni.LabelNoKubernetes)
+
+			return nil
+		}),
+	)
+
+	assertKubernetesEnabled(true)
+}
+
 func (suite *ClusterMachineStatusSuite) setupStageTest(machineStatusEvent *machineapi.MachineStatusEvent, connected bool) {
 	suite.setup()
 
