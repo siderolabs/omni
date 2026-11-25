@@ -221,6 +221,10 @@ func transformInstallDiskConfigToModel(installDiskConfig *omni.MachineInstallDis
 func transformMachineSetNodeToModel(machineSetNode *omni.MachineSetNode, kernelArgsRes *omni.KernelArgs,
 	patches []*omni.ConfigPatch, installDiskConfig *omni.MachineInstallDiskConfig, includeKernelArgs bool,
 ) (models.Machine, error) {
+	if machineSetNode.TypedSpec().Value.GetKubernetes() == specs.FeatureState_FEATURE_STATE_DISABLED {
+		return models.Machine{}, fmt.Errorf("exporting the machine %q without Kubernetes is not supported yet", machineSetNode.Metadata().ID())
+	}
+
 	_, locked := machineSetNode.Metadata().Annotations().Get(omni.MachineLocked)
 
 	patchModels, err := transformConfigPatchesToModels(patches)
@@ -259,6 +263,10 @@ func transformMachineSetToModel(machineSet *omni.MachineSet, nodes []*omni.Machi
 
 	if !isControlPlane && !isWorker {
 		return models.MachineSet{}, fmt.Errorf("machine set %q has no role label", machineSet.Metadata().ID())
+	}
+
+	if machineSet.TypedSpec().Value.GetKubernetes() == specs.FeatureState_FEATURE_STATE_DISABLED {
+		return models.MachineSet{}, fmt.Errorf("exporting the machine set %q without Kubernetes is not supported yet", machineSet.Metadata().ID())
 	}
 
 	spec := machineSet.TypedSpec().Value
@@ -374,6 +382,12 @@ func transformMachineSetToModel(machineSet *omni.MachineSet, nodes []*omni.Machi
 
 func transformClusterToModel(cluster *omni.Cluster, patches []*omni.ConfigPatch, configVersionContract string) (models.Cluster, error) {
 	spec := cluster.TypedSpec().Value
+
+	// the templates can't set the Kubernetes feature yet, so the exported template would create a cluster with Kubernetes
+	if !omni.IsKubernetesEnabled(cluster) {
+		return models.Cluster{}, fmt.Errorf("exporting the cluster %q without Kubernetes is not supported yet", cluster.Metadata().ID())
+	}
+
 	backupIntervalDuration := time.Duration(0)
 
 	if spec.GetBackupConfiguration().GetInterval() != nil {

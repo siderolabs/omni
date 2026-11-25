@@ -173,11 +173,15 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 		validated.WithCreateValidations(validated.NewCreateValidationForType(func(ctx context.Context, res *omni.Cluster, _ ...state.CreateOption) error {
 			var multiErr error
 
+			// a cluster without Kubernetes has no Kubernetes version, which validateClusterKubernetesFeature checks
+			kubernetesEnabled := omni.IsKubernetesEnabled(res)
+
 			validator := omni.ClusterValidator{
-				ID:                res.Metadata().ID(),
-				KubernetesVersion: res.TypedSpec().Value.KubernetesVersion,
-				TalosVersion:      res.TypedSpec().Value.TalosVersion,
-				EncryptionEnabled: omni.GetEncryptionEnabled(res),
+				ID:                         res.Metadata().ID(),
+				KubernetesVersion:          res.TypedSpec().Value.KubernetesVersion,
+				TalosVersion:               res.TypedSpec().Value.TalosVersion,
+				EncryptionEnabled:          omni.GetEncryptionEnabled(res),
+				SkipKubernetesVersionCheck: !kubernetesEnabled,
 			}
 
 			if err := validator.Validate(); err != nil {
@@ -192,11 +196,15 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 				multiErr = multierror.Append(multiErr, err)
 			}
 
-			if err := validateVersions(ctx, nil, res, false, false); err != nil {
+			if err := validateVersions(ctx, nil, res, false, !kubernetesEnabled); err != nil {
 				multiErr = multierror.Append(multiErr, err)
 			}
 
 			if err := validateImportInitialVersions(res); err != nil {
+				multiErr = multierror.Append(multiErr, err)
+			}
+
+			if err := validateClusterKubernetesFeature(nil, res); err != nil {
 				multiErr = multierror.Append(multiErr, err)
 			}
 
@@ -225,7 +233,9 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 			var multiErr error
 
 			skipTalosVersion := existingRes.TypedSpec().Value.TalosVersion == newRes.TypedSpec().Value.TalosVersion
-			skipKubernetesVersion := skipTalosVersion && existingRes.TypedSpec().Value.KubernetesVersion == newRes.TypedSpec().Value.KubernetesVersion
+			// a cluster without Kubernetes has no Kubernetes version, which validateClusterKubernetesFeature checks
+			skipKubernetesVersion := (skipTalosVersion && existingRes.TypedSpec().Value.KubernetesVersion == newRes.TypedSpec().Value.KubernetesVersion) ||
+				!omni.IsKubernetesEnabled(newRes)
 			encryptionEnabled := omni.GetEncryptionEnabled(newRes)
 
 			validator := omni.ClusterValidator{
@@ -259,6 +269,10 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 			}
 
 			if err := validateNoConcurrentUpgrades(ctx, st, existingRes, newRes); err != nil {
+				multiErr = multierror.Append(multiErr, err)
+			}
+
+			if err := validateClusterKubernetesFeature(existingRes, newRes); err != nil {
 				multiErr = multierror.Append(multiErr, err)
 			}
 

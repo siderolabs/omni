@@ -26,6 +26,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.yaml.in/yaml/v4"
 
+	"github.com/siderolabs/omni/client/api/omni/specs"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/client/pkg/template/internal/models"
 	"github.com/siderolabs/omni/client/pkg/template/operations"
@@ -268,4 +269,71 @@ func listToMap[T resource.Resource](list safe.List[T]) map[resource.ID]T {
 	}
 
 	return result
+}
+
+func TestExportWithoutKubernetes(t *testing.T) {
+	t.Parallel()
+
+	disabled := specs.FeatureState_FEATURE_STATE_DISABLED
+
+	for _, tt := range []struct {
+		modify      func(cluster *omni.Cluster, machineSet *omni.MachineSet, node *omni.MachineSetNode)
+		name        string
+		expectedErr string
+	}{
+		{
+			name: "cluster",
+			modify: func(cluster *omni.Cluster, _ *omni.MachineSet, _ *omni.MachineSetNode) {
+				cluster.TypedSpec().Value.KubernetesVersion = ""
+				cluster.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: disabled}
+			},
+			expectedErr: `exporting the cluster "no-k8s" without Kubernetes is not supported yet`,
+		},
+		{
+			name: "machine set",
+			modify: func(_ *omni.Cluster, machineSet *omni.MachineSet, _ *omni.MachineSetNode) {
+				machineSet.TypedSpec().Value.Kubernetes = disabled
+			},
+			expectedErr: `exporting the machine set "no-k8s-workers" without Kubernetes is not supported yet`,
+		},
+		{
+			name: "machine",
+			modify: func(_ *omni.Cluster, _ *omni.MachineSet, node *omni.MachineSetNode) {
+				node.TypedSpec().Value.Kubernetes = disabled
+			},
+			expectedErr: `exporting the machine "worker-1" without Kubernetes is not supported yet`,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			t.Cleanup(cancel)
+
+			st := state.WrapCore(inmem.NewState())
+
+			cluster := omni.NewCluster("no-k8s")
+			cluster.TypedSpec().Value.TalosVersion = "1.15.0"
+			cluster.TypedSpec().Value.KubernetesVersion = "1.35.0"
+
+			controlPlanes := omni.NewMachineSet(omni.ControlPlanesResourceID("no-k8s"))
+			controlPlanes.Metadata().Labels().Set(omni.LabelCluster, "no-k8s")
+			controlPlanes.Metadata().Labels().Set(omni.LabelControlPlaneRole, "")
+
+			workers := omni.NewMachineSet(omni.WorkersResourceID("no-k8s"))
+			workers.Metadata().Labels().Set(omni.LabelCluster, "no-k8s")
+			workers.Metadata().Labels().Set(omni.LabelWorkerRole, "")
+
+			node := omni.NewMachineSetNode("worker-1", workers)
+
+			tt.modify(cluster, workers, node)
+
+			for _, res := range []resource.Resource{cluster, controlPlanes, workers, node} {
+				require.NoError(t, st.Create(ctx, res))
+			}
+
+			_, err := operations.ExportTemplate(ctx, st, "no-k8s", false, io.Discard)
+			require.EqualError(t, err, tt.expectedErr)
+		})
+	}
 }
