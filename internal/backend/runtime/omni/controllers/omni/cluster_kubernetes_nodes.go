@@ -50,10 +50,29 @@ func NewClusterKubernetesNodesController() *ClusterKubernetesNodesController {
 					return nil
 				}
 
+				// the machines which don't run Kubernetes are not Kubernetes nodes
+				kubernetesMachines, err := safe.ReaderListAll[*omni.ClusterMachine](ctx, r, state.WithLabelQuery(
+					resource.LabelEqual(omni.LabelCluster, clusterUUID.Metadata().ID()),
+					resource.LabelExists(omni.LabelNoKubernetes, resource.NotMatches),
+				))
+				if err != nil {
+					return fmt.Errorf("error listing cluster machines: %w", err)
+				}
+
+				runsKubernetes := make(map[resource.ID]struct{}, kubernetesMachines.Len())
+
+				for clusterMachine := range kubernetesMachines.All() {
+					runsKubernetes[clusterMachine.Metadata().ID()] = struct{}{}
+				}
+
 				nodes := make([]string, 0, identityList.Len())
 
 				for identity := range identityList.All() {
 					if identity.Metadata().Phase() == resource.PhaseTearingDown {
+						continue
+					}
+
+					if _, ok := runsKubernetes[identity.Metadata().ID()]; !ok {
 						continue
 					}
 
@@ -75,5 +94,6 @@ func NewClusterKubernetesNodesController() *ClusterKubernetesNodesController {
 		},
 		qtransform.WithConcurrency(2),
 		qtransform.WithExtraMappedInput[*omni.ClusterMachineIdentity](mappers.MapByClusterLabel[*omni.ClusterUUID]()),
+		qtransform.WithExtraMappedInput[*omni.ClusterMachine](mappers.MapByClusterLabel[*omni.ClusterUUID]()),
 	)
 }

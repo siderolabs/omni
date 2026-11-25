@@ -243,7 +243,8 @@ func (ctrl *ClusterMachineTeardownController) teardownNodeMember(
 		}
 	}
 
-	if nodeNameOccurrences[clusterMachineIdentity.TypedSpec().Value.Nodename] == 1 {
+	// a machine without Kubernetes has no Kubernetes node to delete
+	if omni.RunsKubernetes(clusterMachine) && nodeNameOccurrences[clusterMachineIdentity.TypedSpec().Value.Nodename] == 1 {
 		if err = ctrl.deleteNodeFromKubernetes(ctx, clusterMachine, clusterMachineIdentity, logger); err != nil {
 			logger.Warn("failed to delete the discovery service affiliate or the Kubernetes node for the cluster machine", zap.Error(err))
 		}

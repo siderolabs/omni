@@ -33,6 +33,7 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/resources/config"
 	"github.com/siderolabs/talos/pkg/machinery/resources/etcd"
 	"github.com/siderolabs/talos/pkg/machinery/resources/k8s"
+	"github.com/siderolabs/talos/pkg/machinery/resources/network"
 	"github.com/siderolabs/talos/pkg/machinery/resources/secrets"
 	clientv3 "go.etcd.io/etcd/client/v3"
 	"go.uber.org/zap"
@@ -51,13 +52,18 @@ type IdentityCollectorTaskSpec struct {
 	managementAddress string
 	id                resource.ID
 	isControlPlane    bool
+	runsKubernetes    bool
+	runsEtcd          bool
 }
+
+// noKubernetesNodeAddressID is the ID of the node addresses which a machine without Kubernetes reports as its node IPs.
+var noKubernetesNodeAddressID = network.FilteredNodeAddressID(network.NodeAddressRoutedID, k8s.NodeAddressFilterNoK8s)
 
 // IdentityCollectorChan is a channel for sending cluster machine identity from tasks back to the controller.
 type IdentityCollectorChan chan<- *omni.ClusterMachineIdentity
 
 // NewIdentityCollectorTaskSpec creates new ClusterMachineCollector.
-func NewIdentityCollectorTaskSpec(id resource.ID, config *clientconfig.Config, configVersion resource.Version, address string, isControlPlane bool,
+func NewIdentityCollectorTaskSpec(id resource.ID, config *clientconfig.Config, configVersion resource.Version, address string, isControlPlane, runsKubernetes, runsEtcd bool,
 	clusterName, machineSetName string,
 ) IdentityCollectorTaskSpec {
 	return IdentityCollectorTaskSpec{
@@ -66,6 +72,8 @@ func NewIdentityCollectorTaskSpec(id resource.ID, config *clientconfig.Config, c
 		configVersion:     configVersion,
 		managementAddress: address,
 		isControlPlane:    isControlPlane,
+		runsKubernetes:    runsKubernetes,
+		runsEtcd:          runsEtcd,
 		clusterName:       clusterName,
 		machineSetName:    machineSetName,
 	}
@@ -87,6 +95,14 @@ func (spec IdentityCollectorTaskSpec) Equal(other IdentityCollectorTaskSpec) boo
 	}
 
 	if spec.isControlPlane != other.isControlPlane {
+		return false
+	}
+
+	if spec.runsKubernetes != other.runsKubernetes {
+		return false
+	}
+
+	if spec.runsEtcd != other.runsEtcd {
 		return false
 	}
 
@@ -136,21 +152,28 @@ func (spec IdentityCollectorTaskSpec) RunTask(ctx context.Context, logger *zap.L
 	// TODO: remove once Omni goes Talos 1.3.0+ only.
 	runLegacyEtcdMemberIDCollector := false
 
-	if spec.isControlPlane {
+	if spec.runsEtcd {
 		runLegacyEtcdMemberIDCollector, err = spec.shouldRunLegacyEtcdMemberIDCollector(ctx, client)
 		if err != nil {
 			return err
 		}
 	}
 
+	// Talos keeps the node name (also the discovery member ID) on a machine without Kubernetes
 	watchedResources := []resource.Resource{
 		cluster.NewIdentity(cluster.NamespaceName, cluster.LocalIdentity),
-		k8s.NewNodename(k8s.NamespaceName, k8s.NodenameID),
-		k8s.NewNodeIP(k8s.NamespaceName, k8s.KubeletID),
 		cluster.NewConfig(config.NamespaceName, cluster.ConfigID),
+		k8s.NewNodename(k8s.NamespaceName, k8s.NodenameID),
 	}
 
-	if spec.isControlPlane && !runLegacyEtcdMemberIDCollector {
+	if spec.runsKubernetes {
+		watchedResources = append(watchedResources, k8s.NewNodeIP(k8s.NamespaceName, k8s.KubeletID))
+	} else {
+		// a machine without Kubernetes has no kubelet node IPs: use the routed addresses it announces to the discovery service instead
+		watchedResources = append(watchedResources, network.NewNodeAddress(network.NamespaceName, noKubernetesNodeAddressID))
+	}
+
+	if spec.runsEtcd && !runLegacyEtcdMemberIDCollector {
 		watchedResources = append(watchedResources, etcd.NewMember(etcd.NamespaceName, etcd.LocalMemberID))
 	}
 
@@ -204,6 +227,11 @@ func (spec IdentityCollectorTaskSpec) RunTask(ctx context.Context, logger *zap.L
 					clusterMachineIdentity.TypedSpec().Value.NodeIps = xslices.Map(
 						r.TypedSpec().Addresses,
 						netip.Addr.String,
+					)
+				case *network.NodeAddress:
+					clusterMachineIdentity.TypedSpec().Value.NodeIps = xslices.Map(
+						r.TypedSpec().Addresses,
+						func(prefix netip.Prefix) string { return prefix.Addr().String() },
 					)
 				case *etcd.Member:
 					membID, err := etcd.ParseMemberID(r.TypedSpec().MemberID)

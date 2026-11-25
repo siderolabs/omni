@@ -35,10 +35,14 @@ func NewMachineMap(ctx context.Context, r controller.Reader, cluster *omni.Clust
 		Locked:        map[string]string{},
 	}
 
+	// the machines which don't run Kubernetes have no Kubernetes node to upgrade
 	clusterMachineStatuses, err := safe.ReaderListAll[*omni.ClusterMachineStatus](
 		ctx,
 		r,
-		state.WithLabelQuery(resource.LabelEqual(omni.LabelCluster, cluster.Metadata().ID())),
+		state.WithLabelQuery(
+			resource.LabelEqual(omni.LabelCluster, cluster.Metadata().ID()),
+			resource.LabelExists(omni.LabelNoKubernetes, resource.NotMatches),
+		),
 	)
 	if err != nil {
 		return nil, err

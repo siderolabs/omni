@@ -215,6 +215,64 @@ func TestMachineSetEtcdAudit(t *testing.T) {
 			},
 		)
 	})
+
+	t.Run("machineWithoutEtcd", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+		t.Cleanup(cancel)
+
+		testutils.WithRuntime(
+			ctx, t, testutils.TestOptions{}, registerControllers(t),
+			func(ctx context.Context, tc testutils.TestContext) {
+				machineServices := testutils.NewMachineServices(t, tc.State)
+				cluster, machineSet := setupEtcdAuditCluster(ctx, t, tc.State, machineServices, "etcd_audit/machineWithoutEtcd", machines)
+
+				// a machine without Kubernetes runs no etcd: it has no EPHEMERAL mount nor etcd member, which would hold the audit if it was audited
+				const noEtcdMachine = "n4"
+
+				rmock.Mock[*omni.MachineSetNode](
+					ctx, t, tc.State,
+					options.WithID(noEtcdMachine),
+					options.LabelCluster(cluster),
+					options.LabelMachineSet(machineSet),
+					options.EmptyLabel(omni.LabelControlPlaneRole),
+				)
+				rmock.Mock[*omni.MachineStatus](ctx, t, tc.State, options.WithID(noEtcdMachine), options.WithMachineServices(ctx, machineServices))
+				rmock.Mock[*omni.ClusterMachine](ctx, t, tc.State, options.WithID(noEtcdMachine), options.EmptyLabel(omni.LabelNoKubernetes))
+				rmock.Mock[*omni.ClusterMachineStatus](ctx, t, tc.State, options.WithID(noEtcdMachine))
+
+				etcdResp := &machine.EtcdMemberListResponse{
+					Messages: []*machine.EtcdMembers{{
+						Members: []*machine.EtcdMember{
+							{Id: 1, Hostname: "n1"},
+							{Id: 2, Hostname: "n2"},
+							{Id: 3, Hostname: "n3"},
+							{Id: 5, Hostname: "orphan"},
+						},
+					}},
+				}
+
+				setupTalosState(ctx, t, machineServices, machines, etcdResp)
+
+				// the orphan is removed: the machine without etcd doesn't hold the audit
+				assert.NoError(t, retry.Constant(20*time.Second, retry.WithUnits(100*time.Millisecond)).Retry(func() error {
+					var err error
+
+					for _, m := range machines {
+						count := machineServices.Get(m).GetEtcdMemberCount()
+						if count == 3 {
+							return nil
+						}
+
+						err = retry.ExpectedErrorf("expected to have 3 etcd members got %d", count)
+					}
+
+					return err
+				}))
+			},
+		)
+	})
 }
 
 //nolint:maintidx
