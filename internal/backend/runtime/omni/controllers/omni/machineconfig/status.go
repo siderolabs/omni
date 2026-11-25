@@ -564,8 +564,9 @@ func (ctrl *StatusController) uncordonNode(ctx context.Context, r controller.Rea
 
 	nodeName := rc.machineConfigStatus.TypedSpec().Value.CordonedNode
 	if nodeName == "" {
-		// A machine still in maintenance was never a Kubernetes node, so there is nothing to uncordon.
-		if rc.machineStatus.TypedSpec().Value.Maintenance {
+		// A machine still in maintenance was never a Kubernetes node, and neither is a machine without Kubernetes,
+		// so there is nothing to uncordon.
+		if rc.machineStatus.TypedSpec().Value.Maintenance || !omni.RunsKubernetes(rc.clusterMachine) {
 			return nil
 		}
 
@@ -877,14 +878,21 @@ func (ctrl *StatusController) runClusterLifecycle(
 		return true, nil
 	}
 
-	nodeName, err := ctrl.getNodeName(ctx, r, machineID)
-	if err != nil {
-		return false, err
-	}
+	runsKubernetes := omni.RunsKubernetes(rc.clusterMachine)
 
-	// Without a node name we can't cordon and drain, so wait rather than reboot a cluster member undrained.
-	if nodeName == "" {
-		return false, xerrors.NewTaggedf[qtransform.SkipReconcileTag]("waiting for node name before upgrade: %s", machineID)
+	var nodeName string
+
+	// a machine without Kubernetes is not a Kubernetes node, so it is neither cordoned nor drained
+	if runsKubernetes {
+		nodeName, err = ctrl.getNodeName(ctx, r, machineID)
+		if err != nil {
+			return false, err
+		}
+
+		// Without a node name we can't cordon and drain, so wait rather than reboot a cluster member undrained.
+		if nodeName == "" {
+			return false, xerrors.NewTaggedf[qtransform.SkipReconcileTag]("waiting for node name before upgrade: %s", machineID)
+		}
 	}
 
 	if err = ctrl.acquireUpgradeLock(ctx, r, rc); err != nil {
@@ -895,10 +903,15 @@ func (ctrl *StatusController) runClusterLifecycle(
 		lifecycle.WithProgress(func(msg string) {
 			logger.Debug("upgrade progress", zap.String("machine", machineID), zap.String("message", msg))
 		}),
-		lifecycle.WithCordonDrain(clusterName, nodeName, rc.upgradeBlockedByOwnHealth()),
-		lifecycle.WithOnCordon(func() {
-			rc.machineConfigStatus.TypedSpec().Value.CordonedNode = nodeName
-		}),
+	}
+
+	if runsKubernetes {
+		opts = append(opts,
+			lifecycle.WithCordonDrain(clusterName, nodeName, rc.upgradeBlockedByOwnHealth()),
+			lifecycle.WithOnCordon(func() {
+				rc.machineConfigStatus.TypedSpec().Value.CordonedNode = nodeName
+			}),
+		)
 	}
 
 	clusterMachines, err := ctrl.listClusterMachines(ctx, r, clusterName)
@@ -1014,25 +1027,25 @@ func (ctrl *StatusController) checkInstalledImage(
 	}, nil
 }
 
-// etcdForfeitHook forfeits this node's etcd leadership if it's a ControlPlane node on a multi ControlPlane cluster.
+// etcdForfeitHook forfeits this node's etcd leadership if it's an etcd member of a cluster with several etcd members.
 func (ctrl *StatusController) etcdForfeitHook(rc *ReconciliationContext, clusterMachines []resource.Resource) lifecycle.PreRebootHook {
 	if rc.clusterMachine == nil {
 		return nil
 	}
 
-	if _, isControlPlane := rc.clusterMachine.Metadata().Labels().Get(omni.LabelControlPlaneRole); !isControlPlane {
+	if !omni.RunsEtcd(rc.clusterMachine) {
 		return nil
 	}
 
-	controlPlaneCount := 0
+	etcdMemberCount := 0
 
 	for _, clusterMachine := range clusterMachines {
-		if _, ok := clusterMachine.Metadata().Labels().Get(omni.LabelControlPlaneRole); ok {
-			controlPlaneCount++
+		if omni.RunsEtcd(clusterMachine) {
+			etcdMemberCount++
 		}
 	}
 
-	if controlPlaneCount <= 1 {
+	if etcdMemberCount <= 1 {
 		return nil
 	}
 
@@ -1479,14 +1492,14 @@ func (ctrl *StatusController) reset(
 		return fmt.Errorf("failed to determine if graceful reset should be performed: %w", err)
 	}
 
-	_, isControlPlane := clusterMachine.Metadata().Labels().Get(omni.LabelControlPlaneRole)
+	runsEtcd := omni.RunsEtcd(clusterMachine)
 
 	switch {
 	// check that the machine is ready to be reset
 	// if running allow reset always
 	case machineStage == machineapi.MachineStatusEvent_RUNNING:
-	// if booting allow only non-graceful reset for control plane nodes
-	case (!graceful || !isControlPlane) && machineStage == machineapi.MachineStatusEvent_BOOTING:
+	// if booting allow only non-graceful reset for the etcd members
+	case (!graceful || !runsEtcd) && machineStage == machineapi.MachineStatusEvent_BOOTING:
 	default:
 		return xerrors.NewTagged[qtransform.SkipReconcileTag](fmt.Errorf("machine '%s' is in %s stage", machineID, machineStage))
 	}
@@ -1498,8 +1511,8 @@ func (ctrl *StatusController) reset(
 
 	defer logClose(c, logger, "reset")
 
-	// if is control plane first leave etcd
-	if isControlPlane && ctrl.ongoingResets.shouldLeaveEtcd(machineID) {
+	// if is an etcd member first leave etcd
+	if runsEtcd && ctrl.ongoingResets.shouldLeaveEtcd(machineID) {
 		ctrl.ongoingResets.handleEtcdLeave(machineID)
 
 		err = ctrl.gracefulEtcdLeave(ctx, c, machineID)

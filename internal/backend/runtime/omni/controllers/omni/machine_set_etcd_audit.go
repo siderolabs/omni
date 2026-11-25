@@ -95,8 +95,8 @@ func NewMachineSetEtcdAuditController(talosClientFactory *talos.ClientFactory, m
 					return fmt.Errorf("error getting cluster status for cluster %q: %w", cluster, err)
 				}
 
-				if !clusterStatus.TypedSpec().Value.HasConnectedControlPlanes {
-					return xerrors.NewTaggedf[qtransform.SkipReconcileTag]("machine set %q has no connected control planes", machineSet.Metadata().ID())
+				if err = checkEtcdAuditable(ctx, r, clusterStatus, machineSet); err != nil {
+					return err
 				}
 
 				talosCli, err := auditor.getClient(ctx, r, cluster)
@@ -191,6 +191,31 @@ func NewMachineSetEtcdAuditController(talosClientFactory *talos.ClientFactory, m
 		),
 		qtransform.WithConcurrency(4),
 	)
+}
+
+// checkEtcdAuditable returns a SkipReconcile error if the etcd of the machine set can't be audited: either none of its
+// machines is connected, or none of them runs etcd.
+func checkEtcdAuditable(ctx context.Context, r controller.Reader, clusterStatus *omni.ClusterStatus, machineSet *omni.MachineSet) error {
+	if !clusterStatus.TypedSpec().Value.HasConnectedControlPlanes {
+		return xerrors.NewTaggedf[qtransform.SkipReconcileTag]("machine set %q has no connected control planes", machineSet.Metadata().ID())
+	}
+
+	clusterMachines, err := safe.ReaderListAll[*omni.ClusterMachine](
+		ctx,
+		r,
+		state.WithLabelQuery(resource.LabelEqual(omni.LabelMachineSet, machineSet.Metadata().ID())),
+	)
+	if err != nil {
+		return fmt.Errorf("error listing cluster machines of the machine set %q: %w", machineSet.Metadata().ID(), err)
+	}
+
+	for clusterMachine := range clusterMachines.All() {
+		if omni.RunsEtcd(clusterMachine) {
+			return nil
+		}
+	}
+
+	return xerrors.NewTaggedf[qtransform.SkipReconcileTag]("machine set %q runs no etcd", machineSet.Metadata().ID())
 }
 
 // etcdAuditor provides various functionality to audit etcd members.
@@ -304,6 +329,11 @@ func (auditor *etcdAuditor) auditEtcd(ctx context.Context, r controller.Reader, 
 	machineIDToMemberID := make(map[string]string, list.Len())
 
 	for cm := range list.All() {
+		// a machine without etcd has no etcd member to audit
+		if !omni.RunsEtcd(cm) {
+			continue
+		}
+
 		machineID := cm.Metadata().ID()
 
 		memberID, err := auditor.auditMember(ctx, r, machineID, cluster)

@@ -10,6 +10,7 @@ import (
 
 	"github.com/siderolabs/gen/xslices"
 
+	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/pkg/check"
 )
 
@@ -34,6 +35,14 @@ func ReconcileControlPlanes(ctx context.Context, rc *ReconciliationContext, etcd
 	// pending tearing down machines with finalizers should cancel any other operations
 	if len(rc.GetTearingDownMachines()) > 0 {
 		return nil, nil
+	}
+
+	// a machine which runs no etcd doesn't affect the etcd quorum, so it is torn down right away
+	for _, id := range rc.GetMachinesToTeardown() {
+		clusterMachine, ok := rc.GetClusterMachine(id)
+		if ok && !omni.RunsEtcd(clusterMachine) {
+			return []Operation{&Teardown{ID: id}}, nil
+		}
 	}
 
 	if rc.LBHealthy() {

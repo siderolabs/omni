@@ -7,6 +7,7 @@ package machineset_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/cosi-project/runtime/pkg/resource"
@@ -73,8 +74,8 @@ func TestControlPlanesHandler(t *testing.T) {
 				system.NewResourceLabels[*omni.MachineStatus]("c"),
 			},
 			clusterMachines: []*omni.ClusterMachine{
-				omni.NewClusterMachine("a"),
-				tearingDown(omni.NewClusterMachine("b")),
+				newControlPlaneMachine("a"),
+				tearingDown(newControlPlaneMachine("b")),
 			},
 			expectOperations: []machineset.Operation{
 				&machineset.Create{ID: "c"},
@@ -90,9 +91,9 @@ func TestControlPlanesHandler(t *testing.T) {
 				system.NewResourceLabels[*omni.MachineStatus]("a"),
 			},
 			clusterMachines: []*omni.ClusterMachine{
-				omni.NewClusterMachine("a"),
-				tearingDownNoFinalizers(omni.NewClusterMachine("b")),
-				omni.NewClusterMachine("c"),
+				newControlPlaneMachine("a"),
+				tearingDownNoFinalizers(newControlPlaneMachine("b")),
+				newControlPlaneMachine("c"),
 			},
 			expectOperations: []machineset.Operation{
 				&machineset.Teardown{ID: "b"},
@@ -108,9 +109,9 @@ func TestControlPlanesHandler(t *testing.T) {
 				system.NewResourceLabels[*omni.MachineStatus]("a"),
 			},
 			clusterMachines: []*omni.ClusterMachine{
-				omni.NewClusterMachine("a"),
-				omni.NewClusterMachine("c"),
-				omni.NewClusterMachine("d"),
+				newControlPlaneMachine("a"),
+				newControlPlaneMachine("c"),
+				newControlPlaneMachine("d"),
 			},
 			expectOperations: []machineset.Operation{
 				&machineset.Teardown{
@@ -139,8 +140,8 @@ func TestControlPlanesHandler(t *testing.T) {
 				system.NewResourceLabels[*omni.MachineStatus]("a"),
 			},
 			clusterMachines: []*omni.ClusterMachine{
-				omni.NewClusterMachine("a"),
-				omni.NewClusterMachine("c"),
+				newControlPlaneMachine("a"),
+				newControlPlaneMachine("c"),
 			},
 			expectError:      true,
 			expectOperations: []machineset.Operation{},
@@ -168,8 +169,8 @@ func TestControlPlanesHandler(t *testing.T) {
 				system.NewResourceLabels[*omni.MachineStatus]("b"),
 			},
 			clusterMachines: []*omni.ClusterMachine{
-				withUpdateInputVersions[*omni.ClusterMachine, *omni.ConfigPatch](withVersion(omni.NewClusterMachine("a"), version.Next())),
-				withUpdateInputVersions[*omni.ClusterMachine, *omni.ConfigPatch](withVersion(omni.NewClusterMachine("b"), version)),
+				withUpdateInputVersions[*omni.ClusterMachine, *omni.ConfigPatch](withVersion(newControlPlaneMachine("a"), version.Next())),
+				withUpdateInputVersions[*omni.ClusterMachine, *omni.ConfigPatch](withVersion(newControlPlaneMachine("b"), version)),
 			},
 			clusterMachineConfigPatches: []*omni.ClusterMachineConfigPatches{
 				omni.NewClusterMachineConfigPatches("a"),
@@ -207,7 +208,7 @@ func TestControlPlanesHandler(t *testing.T) {
 				system.NewResourceLabels[*omni.MachineStatus]("a"),
 			},
 			clusterMachines: []*omni.ClusterMachine{
-				withUpdateInputVersions[*omni.ClusterMachine, *omni.ConfigPatch](withVersion(omni.NewClusterMachine("a"), version)),
+				withUpdateInputVersions[*omni.ClusterMachine, *omni.ConfigPatch](withVersion(newControlPlaneMachine("a"), version)),
 			},
 			clusterMachineConfigPatches: []*omni.ClusterMachineConfigPatches{
 				omni.NewClusterMachineConfigPatches("a"),
@@ -283,4 +284,57 @@ func TestControlPlanesHandler(t *testing.T) {
 			}
 		})
 	}
+}
+
+// newControlPlaneMachine creates a control plane cluster machine of a cluster with Kubernetes, which runs etcd.
+func newControlPlaneMachine(id string) *omni.ClusterMachine {
+	clusterMachine := omni.NewClusterMachine(id)
+	clusterMachine.Metadata().Labels().Set(omni.LabelControlPlaneRole, "")
+
+	return clusterMachine
+}
+
+// TestControlPlanesHandlerWithoutEtcd checks that a control plane which runs no etcd is torn down without checking
+// the etcd quorum, nor waiting for the Kubernetes API load balancer, which a cluster without Kubernetes doesn't have.
+func TestControlPlanesHandlerWithoutEtcd(t *testing.T) {
+	machineSet := omni.NewMachineSet("no-etcd-control-planes")
+	machineSet.TypedSpec().Value = &specs.MachineSetSpec{}
+	machineSet.Metadata().Labels().Set(omni.LabelCluster, "no-etcd")
+	machineSet.Metadata().Labels().Set(omni.LabelControlPlaneRole, "")
+
+	cluster := omni.NewCluster("no-etcd")
+	cluster.TypedSpec().Value.TalosVersion = "v1.15.0"
+	cluster.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: specs.FeatureState_FEATURE_STATE_DISABLED}
+
+	noEtcdMachine := func(id string) *omni.ClusterMachine {
+		clusterMachine := omni.NewClusterMachine(id)
+		clusterMachine.Metadata().Labels().Set(omni.LabelControlPlaneRole, "")
+		clusterMachine.Metadata().Labels().Set(omni.LabelNoKubernetes, "")
+
+		return clusterMachine
+	}
+
+	rc, err := machineset.NewReconciliationContext(
+		cluster,
+		machineSet,
+		nil, // no load balancer
+		[]*omni.MachineSetNode{omni.NewMachineSetNode("a", machineSet)},
+		[]*system.ResourceLabels[*omni.MachineStatus]{system.NewResourceLabels[*omni.MachineStatus]("a")},
+		[]*omni.ClusterMachine{noEtcdMachine("a"), noEtcdMachine("b")},
+		nil,
+		nil,
+		nil,
+	)
+	require.NoError(t, err)
+
+	operations, err := machineset.ReconcileControlPlanes(t.Context(), rc, func(context.Context) (*check.EtcdStatusResult, error) {
+		return nil, errors.New("etcd status must not be checked")
+	})
+	require.NoError(t, err)
+
+	require.Len(t, operations, 1)
+
+	teardown, ok := operations[0].(*machineset.Teardown)
+	require.True(t, ok)
+	require.Equal(t, "b", teardown.ID)
 }

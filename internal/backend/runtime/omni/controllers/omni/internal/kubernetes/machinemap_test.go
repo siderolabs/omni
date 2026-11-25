@@ -59,6 +59,14 @@ func TestNewMachineMap(t *testing.T) {
 		require.NoError(t, st.Create(ctx, cm))
 	}
 
+	// a machine without Kubernetes is not a Kubernetes node, and it has no node name
+	noKubernetes := omni.NewClusterMachineStatus(machineID("no-kubernetes"))
+	noKubernetes.Metadata().Labels().Set(omni.LabelCluster, "cluster1")
+	noKubernetes.Metadata().Labels().Set(omni.LabelWorkerRole, "")
+	noKubernetes.Metadata().Labels().Set(omni.LabelNoKubernetes, "")
+
+	require.NoError(t, st.Create(ctx, noKubernetes))
+
 	cluster := omni.NewCluster("cluster1")
 
 	machineMap, err := kubernetes.NewMachineMap(ctx, st, cluster)
