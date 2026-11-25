@@ -23,7 +23,7 @@ func etcdManualBackupValidationOptions(st state.State) []validated.StateOption {
 				return err
 			}
 
-			return validateClusterRunsKubernetes(ctx, st, res.Metadata().ID(), "etcd backups")
+			return validateClusterRunsEtcd(ctx, st, res.Metadata().ID(), "etcd backups")
 		})),
 		validated.WithUpdateValidations(validated.NewUpdateValidationForType(func(ctx context.Context, oldRes *omni.EtcdManualBackup, newRes *omni.EtcdManualBackup, _ ...state.UpdateOption) error {
 			if oldRes == nil {
@@ -38,7 +38,7 @@ func etcdManualBackupValidationOptions(st state.State) []validated.StateOption {
 				return err
 			}
 
-			return validateClusterRunsKubernetes(ctx, st, newRes.Metadata().ID(), "etcd backups")
+			return validateClusterRunsEtcd(ctx, st, newRes.Metadata().ID(), "etcd backups")
 		})),
 	}
 }

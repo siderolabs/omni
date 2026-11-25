@@ -26,6 +26,13 @@ func IsKubernetesEnabled(cluster *Cluster) bool {
 	return clusterKubernetesState(cluster) != specs.FeatureState_FEATURE_STATE_DISABLED
 }
 
+// IsEtcdEnabled returns true if the cluster runs etcd.
+//
+// Talos runs etcd only as a part of the Kubernetes control plane, so etcd is disabled together with Kubernetes.
+func IsEtcdEnabled(cluster *Cluster) bool {
+	return IsKubernetesEnabled(cluster)
+}
+
 // ResolveKubernetes returns true if a machine in the given machine set (and with the given machine set node) runs Kubernetes.
 //
 // The most specific level which has the feature state set wins. The machine set and the machine set node can be nil.

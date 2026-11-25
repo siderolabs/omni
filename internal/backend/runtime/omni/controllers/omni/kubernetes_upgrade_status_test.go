@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/siderolabs/omni/client/api/omni/specs"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	omnictrl "github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/testutils"
@@ -140,6 +141,57 @@ func TestKubernetesUpgradePatchesFollowVersionContract(t *testing.T) {
 					a.Contains(data, "apiServer:")
 				}
 			})
+		},
+	)
+}
+
+func TestKubernetesUpgradeStatusKubernetesDisabled(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	testutils.WithRuntime(
+		ctx,
+		t,
+		testutils.TestOptions{},
+		func(_ context.Context, testContext testutils.TestContext) {
+			require.NoError(t, testContext.Runtime.RegisterQController(omnictrl.NewKubernetesUpgradeStatusController()))
+		},
+		func(ctx context.Context, testContext testutils.TestContext) {
+			st := testContext.State
+
+			const (
+				enabledCluster  = "with-kubernetes"
+				disabledCluster = "no-kubernetes"
+			)
+
+			rmock.Mock[*omni.Cluster](ctx, t, st, options.WithID(enabledCluster))
+			rmock.Mock[*omni.Cluster](ctx, t, st, options.WithID(disabledCluster), options.Modify(func(res *omni.Cluster) error {
+				res.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: specs.FeatureState_FEATURE_STATE_DISABLED}
+
+				return nil
+			}))
+
+			// give both clusters every input, so only the Kubernetes feature differs between them
+			for _, id := range []string{enabledCluster, disabledCluster} {
+				rmock.Mock[*omni.ClusterConfigVersion](ctx, t, st, options.WithID(id))
+				rmock.Mock[*omni.KubernetesStatus](ctx, t, st, options.WithID(id))
+				rmock.Mock[*omni.ClusterStatus](ctx, t, st, options.WithID(id), options.Modify(func(res *omni.ClusterStatus) error {
+					res.TypedSpec().Value.Phase = specs.ClusterStatusSpec_SCALING_UP
+					res.TypedSpec().Value.Ready = false
+
+					return nil
+				}))
+			}
+
+			// the cluster isn't ready, so the upgrade of the enabled cluster waits for it
+			rtestutils.AssertResources(ctx, t, st, []resource.ID{enabledCluster}, func(res *omni.KubernetesUpgradeStatus, a *assert.Assertions) {
+				a.Equal(specs.KubernetesUpgradeStatusSpec_Upgrading, res.TypedSpec().Value.Phase)
+				a.Equal("waiting for the cluster to be ready", res.TypedSpec().Value.Status)
+			})
+
+			rtestutils.AssertNoResource[*omni.KubernetesUpgradeStatus](ctx, t, st, disabledCluster)
 		},
 	)
 }

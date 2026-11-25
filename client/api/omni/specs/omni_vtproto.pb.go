@@ -1215,6 +1215,7 @@ func (m *ClusterSecretsSpec) CloneVT() *ClusterSecretsSpec {
 	r := new(ClusterSecretsSpec)
 	r.Imported = m.Imported
 	r.ExtraCerts = m.ExtraCerts.CloneVT()
+	r.KubernetesDisabled = m.KubernetesDisabled
 	if rhs := m.Data; rhs != nil {
 		tmpBytes := make([]byte, len(rhs))
 		copy(tmpBytes, rhs)
@@ -5274,6 +5275,9 @@ func (this *ClusterSecretsSpec) EqualVT(that *ClusterSecretsSpec) bool {
 		return false
 	}
 	if !this.ExtraCerts.EqualVT(that.ExtraCerts) {
+		return false
+	}
+	if this.KubernetesDisabled != that.KubernetesDisabled {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -12156,6 +12160,16 @@ func (m *ClusterSecretsSpec) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
+	}
+	if m.KubernetesDisabled {
+		i--
+		if m.KubernetesDisabled {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x20
 	}
 	if m.ExtraCerts != nil {
 		size, err := m.ExtraCerts.MarshalToSizedBufferVT(dAtA[:i])
@@ -19982,6 +19996,9 @@ func (m *ClusterSecretsSpec) SizeVT() (n int) {
 	if m.ExtraCerts != nil {
 		l = m.ExtraCerts.SizeVT()
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
+	if m.KubernetesDisabled {
+		n += 2
 	}
 	n += len(m.unknownFields)
 	return n
@@ -32105,6 +32122,26 @@ func (m *ClusterSecretsSpec) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field KubernetesDisabled", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.KubernetesDisabled = bool(v != 0)
 		default:
 			iNdEx = preIndex
 			skippy, err := protohelpers.Skip(dAtA[iNdEx:])

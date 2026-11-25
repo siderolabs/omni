@@ -239,6 +239,11 @@ func (s *managementServer) serviceAccountKubeconfig(ctx context.Context, req *ma
 		return nil, err
 	}
 
+	// the token is for the Kubernetes API of the cluster, so there is nothing to issue it for without Kubernetes
+	if err := s.ensureClusterRunsKubernetes(ctx, cluster); err != nil {
+		return nil, err
+	}
+
 	clusterUUID, err := safe.StateGetByID[*omni.ClusterUUID](actor.MarkContextAsInternalActor(ctx), s.omniState, cluster)
 	if err != nil {
 		if state.IsNotFoundError(err) {

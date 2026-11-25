@@ -38,6 +38,7 @@ import (
 	"github.com/siderolabs/omni/internal/pkg/certs"
 )
 
+// Validate checks that the secret rotation is complete on the machine.
 func (c Candidate) Validate(ctx context.Context, lbConfig *omni.LoadBalancerConfig, status *omni.ClusterMachineStatus, secrets *omni.ClusterMachineSecrets) (bool, error) {
 	switch secrets.TypedSpec().Value.Rotation.Component {
 	case specs.SecretRotationSpec_TALOS_CA:

@@ -82,6 +82,9 @@ func NewBootstrapStatusController(etcdBackupStoreFactory store.Factory) *Bootstr
 		qtransform.WithExtraMappedInput[*omni.TalosConfig](
 			qtransform.MapperSameID[*omni.ClusterStatus](),
 		),
+		qtransform.WithExtraMappedInput[*omni.Cluster](
+			qtransform.MapperSameID[*omni.ClusterStatus](),
+		),
 		qtransform.WithExtraMappedInput[*omni.ClusterEndpoint](
 			qtransform.MapperSameID[*omni.ClusterStatus](),
 		),
@@ -109,6 +112,19 @@ func (ctrl *BootstrapStatusController) reconcile(
 	clusterStatus *omni.ClusterStatus,
 	bootstrapStatus *omni.ClusterBootstrapStatus,
 ) error {
+	cluster, err := safe.ReaderGetByID[*omni.Cluster](ctx, r, clusterStatus.Metadata().ID())
+	if err != nil && !state.IsNotFoundError(err) {
+		return fmt.Errorf("error getting cluster '%s': %w", clusterStatus.Metadata().ID(), err)
+	}
+
+	// a cluster without etcd has nothing to bootstrap
+	if cluster != nil && !omni.IsEtcdEnabled(cluster) {
+		bootstrapStatus.TypedSpec().Value.Bootstrapped = true
+		bootstrapStatus.TypedSpec().Value.LastBootstrapAttempt = nil
+
+		return nil
+	}
+
 	cpMachineSet, err := safe.ReaderGetByID[*omni.MachineSet](ctx, r, omni.ControlPlanesResourceID(clusterStatus.Metadata().ID()))
 	if err != nil {
 		if state.IsNotFoundError(err) { // missing control-plane, mark the cluster as non-bootstrapped

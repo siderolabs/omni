@@ -57,6 +57,10 @@ func (s *managementServer) KubernetesSyncManifests(
 		return err
 	}
 
+	if err = s.ensureClusterRunsKubernetes(ctx, requestContext.Name); err != nil {
+		return err
+	}
+
 	// the rest runs as Omni itself, authCtx keeps the caller for the audit log
 	authCtx, ctx := ctx, actor.MarkContextAsInternalActor(ctx)
 

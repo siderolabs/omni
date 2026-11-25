@@ -43,6 +43,11 @@ func NewKubeconfigController(certificateValidity time.Duration) *KubeconfigContr
 				return omni.NewClusterSecrets(kubeconfig.Metadata().ID())
 			},
 			TransformFunc: func(ctx context.Context, r controller.Reader, logger *zap.Logger, secrets *omni.ClusterSecrets, kubeconfig *omni.Kubeconfig) error {
+				// a cluster without Kubernetes has no Kubernetes CA, so it has no kubeconfig
+				if secrets.TypedSpec().Value.GetKubernetesDisabled() {
+					return xerrors.NewTaggedf[transform.SkipReconcileTag]("the cluster %q doesn't run Kubernetes", secrets.Metadata().ID())
+				}
+
 				lbConfig, err := safe.ReaderGetByID[*omni.LoadBalancerConfig](ctx, r, secrets.Metadata().ID())
 				if err != nil {
 					if state.IsNotFoundError(err) {

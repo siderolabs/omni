@@ -50,6 +50,8 @@ import (
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/etcdbackup/store"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/internal/etcdbackup/crypt"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/testutils"
+	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/testutils/rmock"
+	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/testutils/rmock/options"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/external"
 )
 
@@ -153,6 +155,73 @@ func testEtcdBackup(ctx context.Context, t *testing.T, testContext testutils.Tes
 	findBackups(ctx, t, st, factory, clustersData[1].Metadata().ID(), 3)
 
 	rtestutils.Destroy[*omni.Cluster](ctx, t, st, []string{clustersData[1].Metadata().ID()})
+}
+
+func TestBackupDataKubernetesDisabled(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	testutils.WithRuntime(
+		ctx,
+		t,
+		testutils.TestOptions{},
+		func(_ context.Context, testContext testutils.TestContext) {
+			require.NoError(t, testContext.Runtime.RegisterQController(omnictrl.NewBackupDataController()))
+		},
+		func(ctx context.Context, testContext testutils.TestContext) {
+			st := testContext.State
+
+			const (
+				enabledCluster  = "with-kubernetes"
+				disabledCluster = "no-kubernetes"
+			)
+
+			// give both clusters every input before the clusters themselves, so that the first reconcile of each cluster sees all of
+			// them, and only the Kubernetes feature differs between the two
+			for _, id := range []string{enabledCluster, disabledCluster} {
+				rmock.Mock[*omni.ClusterSecrets](ctx, t, st, options.WithID(id))
+				rmock.Mock[*omni.ClusterUUID](ctx, t, st, options.WithID(id), options.Modify(func(res *omni.ClusterUUID) error {
+					res.TypedSpec().Value.Uuid = "uuid-" + id
+
+					return nil
+				}))
+				rmock.Mock[*omni.EtcdBackupEncryption](ctx, t, st, options.WithID(id), options.Modify(func(res *omni.EtcdBackupEncryption) error {
+					res.TypedSpec().Value.EncryptionKey = []byte("key-" + id)
+
+					return nil
+				}))
+			}
+
+			backupConfiguration := &specs.EtcdBackupConf{Interval: durationpb.New(time.Hour), Enabled: true}
+
+			rmock.Mock[*omni.Cluster](ctx, t, st, options.WithID(enabledCluster), options.Modify(func(res *omni.Cluster) error {
+				res.TypedSpec().Value.BackupConfiguration = backupConfiguration
+
+				return nil
+			}))
+			rmock.Mock[*omni.Cluster](ctx, t, st, options.WithID(disabledCluster), options.Modify(func(res *omni.Cluster) error {
+				res.TypedSpec().Value.BackupConfiguration = backupConfiguration
+				res.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: specs.FeatureState_FEATURE_STATE_DISABLED}
+
+				return nil
+			}))
+
+			rtestutils.AssertResources(ctx, t, st, []resource.ID{enabledCluster}, func(res *omni.BackupData, a *assert.Assertions) {
+				a.Equal("uuid-"+enabledCluster, res.TypedSpec().Value.ClusterUuid)
+				a.Equal([]byte("key-"+enabledCluster), res.TypedSpec().Value.EncryptionKey)
+				a.Equal(time.Hour, res.TypedSpec().Value.Interval.AsDuration())
+			})
+
+			// the finalizer shows the controller has reconciled the cluster without Kubernetes, with all of its inputs in place
+			rtestutils.AssertResources(ctx, t, st, []resource.ID{disabledCluster}, func(res *omni.Cluster, a *assert.Assertions) {
+				a.True(res.Metadata().Finalizers().Has("BackupDataController"), "finalizers: %v", *res.Metadata().Finalizers())
+			})
+
+			rtestutils.AssertNoResource[*omni.BackupData](ctx, t, st, disabledCluster)
+		},
+	)
 }
 
 func TestEtcdBackupFactoryFails(t *testing.T) {

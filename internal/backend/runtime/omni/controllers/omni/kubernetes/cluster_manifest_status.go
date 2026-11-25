@@ -179,6 +179,12 @@ func (ctrl *ClusterManifestsStatusController) reconcileRunning(ctx context.Conte
 		return nil
 	}
 
+	if !omni.IsKubernetesEnabled(cluster) {
+		logger.Debug("skip applying manifest: the cluster has Kubernetes disabled")
+
+		return nil
+	}
+
 	loadbalancerStatus, err := safe.ReaderGet[*omni.LoadBalancerStatus](ctx, r, omni.NewLoadBalancerStatus(cluster.Metadata().ID()).Metadata())
 	if err != nil && !state.IsNotFoundError(err) {
 		return fmt.Errorf("failed to get loadbalancer status: %w", err)

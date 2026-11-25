@@ -13,6 +13,7 @@ package testsecrets
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"sync"
 	"time"
 
@@ -46,7 +47,10 @@ func BundleData(vc *config.VersionContract) ([]byte, error) {
 	cacheMu.Lock()
 	defer cacheMu.Unlock()
 
-	if data, ok := cache[vc.String()]; ok {
+	// the contract string doesn't include the disabled components, which change the bundle
+	key := fmt.Sprintf("%s-kubernetes-disabled=%t-etcd-disabled=%t", vc.String(), vc.KubernetesDisabled(), vc.EtcdDisabled())
+
+	if data, ok := cache[key]; ok {
 		return bytes.Clone(data), nil
 	}
 
@@ -60,7 +64,7 @@ func BundleData(vc *config.VersionContract) ([]byte, error) {
 		return nil, err
 	}
 
-	cache[vc.String()] = data
+	cache[key] = data
 
 	return bytes.Clone(data), nil
 }

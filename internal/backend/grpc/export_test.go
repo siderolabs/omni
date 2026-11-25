@@ -171,6 +171,11 @@ func (l *RegistrationLimiter) Len() int {
 // SourceAddress is exposed for testing.
 var SourceAddress = sourceAddress
 
+// EnsureClusterRunsKubernetes is exported for testing.
+func (s *managementServer) EnsureClusterRunsKubernetes(ctx context.Context, clusterName string) error {
+	return s.ensureClusterRunsKubernetes(ctx, clusterName)
+}
+
 // EnsureSchematic is exported for testing.
 func (s *managementServer) EnsureSchematic(ctx context.Context, talosVersion string, machineStatus *omni.MachineStatus) (string, string, error) {
 	return s.ensureSchematic(ctx, talosVersion, machineStatus)

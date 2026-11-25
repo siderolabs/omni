@@ -34,6 +34,10 @@ func validateClusterKubernetesFeature(ctx context.Context, st state.State, oldRe
 		return errors.New("the Kubernetes feature of the cluster can't be changed after the cluster is created")
 	}
 
+	if !omni.IsEtcdEnabled(newRes) && newRes.TypedSpec().Value.GetBackupConfiguration().GetEnabled() {
+		return errors.New("etcd backups can't be enabled for a cluster without Kubernetes")
+	}
+
 	if enabled {
 		return nil
 	}
@@ -48,10 +52,6 @@ func validateClusterKubernetesFeature(ctx context.Context, st state.State, oldRe
 
 	if newRes.TypedSpec().Value.GetFeatures().GetEnableWorkloadProxy() {
 		return errors.New("workload proxy can't be enabled for a cluster without Kubernetes")
-	}
-
-	if newRes.TypedSpec().Value.GetBackupConfiguration().GetEnabled() {
-		return errors.New("etcd backups can't be enabled for a cluster without Kubernetes")
 	}
 
 	// the feature is immutable and the version contract never goes below the initial one, so it is checked only on create
@@ -104,8 +104,8 @@ func validateMachineSetKubernetesFeature(ctx context.Context, st state.State, cl
 		return err
 	}
 
-	// a cluster without Kubernetes has no etcd, so there is nothing to restore from a backup
-	if !omni.IsKubernetesEnabled(cluster) && newRes.TypedSpec().Value.GetBootstrapSpec() != nil {
+	// a cluster without etcd has nothing to restore from a backup
+	if !omni.IsEtcdEnabled(cluster) && newRes.TypedSpec().Value.GetBootstrapSpec() != nil {
 		return errors.New("a machine set of a cluster without Kubernetes can't have a bootstrap spec")
 	}
 
@@ -214,6 +214,20 @@ func enabledString(enabled bool) string {
 //
 // A missing cluster is not an error: the resources can be created before the cluster.
 func validateClusterRunsKubernetes(ctx context.Context, st state.State, clusterName resource.ID, what string) error {
+	return validateClusterFeature(ctx, st, clusterName, what, omni.IsKubernetesEnabled)
+}
+
+// validateClusterRunsEtcd returns an error if the cluster the resource belongs to has etcd disabled.
+//
+// A missing cluster is not an error: the resources can be created before the cluster.
+func validateClusterRunsEtcd(ctx context.Context, st state.State, clusterName resource.ID, what string) error {
+	return validateClusterFeature(ctx, st, clusterName, what, omni.IsEtcdEnabled)
+}
+
+// validateClusterFeature returns an error if the cluster the resource belongs to doesn't have the feature enabled.
+//
+// The feature is disabled through disabling Kubernetes, so the error says so.
+func validateClusterFeature(ctx context.Context, st state.State, clusterName resource.ID, what string, enabled func(*omni.Cluster) bool) error {
 	if clusterName == "" {
 		return nil
 	}
@@ -227,7 +241,7 @@ func validateClusterRunsKubernetes(ctx context.Context, st state.State, clusterN
 		return err
 	}
 
-	if !omni.IsKubernetesEnabled(cluster) {
+	if !enabled(cluster) {
 		return fmt.Errorf("%s can't be used with the cluster %q: Kubernetes is disabled for the cluster", what, clusterName)
 	}
 

@@ -77,8 +77,8 @@ func machineSetValidationOptions(st state.State, etcdBackupStoreFactory store.Fa
 			return err
 		}
 
-		// a cluster without Kubernetes has no etcd to bootstrap, so its control plane machine set can be added at any time
-		if isControlPlane && oldRes == nil && omni.IsKubernetesEnabled(cluster) { // creating a new control plane machine set
+		// a cluster without etcd has nothing to bootstrap, so its control plane machine set can be added at any time
+		if isControlPlane && oldRes == nil && omni.IsEtcdEnabled(cluster) { // creating a new control plane machine set
 			bootstrapped, err := clusterBootstrapped(ctx, st, clusterName)
 			if err != nil {
 				return err

@@ -582,68 +582,7 @@ func Test_TalosCARotation(t *testing.T) {
 func Test_KubernetesCARotation(t *testing.T) {
 	t.Parallel()
 
-	ensureCerts := func(ctx context.Context, st state.State, machineID, path string) ([]byte, error) {
-		secrets, err := safe.ReaderGetByID[*omni.ClusterMachineSecrets](ctx, st, machineID)
-		if err != nil {
-			return nil, fmt.Errorf("failed to get cluster machine secrets: %w", err)
-		}
-
-		secretsBundle, err := omni.ToSecretsBundle(secrets.TypedSpec().Value.Data)
-		if err != nil {
-			return nil, fmt.Errorf("failed to parse secrets bundle: %w", err)
-		}
-
-		k8sCA := secretsBundle.Certs.K8s
-
-		ca, err := talosx509.NewCertificateAuthorityFromCertificateAndKey(k8sCA)
-		if err != nil {
-			return nil, fmt.Errorf("failed to create CA from certificate and key: %w", err)
-		}
-
-		var certBytes []byte
-
-		switch path {
-		case filepath.Join(talosconstants.KubeletPKIDir, "kubelet-client-current.pem"):
-			// Generate client certificate for kubelet
-			clientKeyPair, certErr := talosx509.NewKeyPair(
-				ca,
-				talosx509.CommonName("system:node:"+machineID),
-				talosx509.Organization("system:nodes"),
-				talosx509.NotBefore(time.Now().Add(-10*time.Second)),
-				talosx509.NotAfter(time.Now().Add(24*time.Hour)),
-				talosx509.KeyUsage(stdx509.KeyUsageDigitalSignature|stdx509.KeyUsageKeyEncipherment),
-				talosx509.ExtKeyUsage([]stdx509.ExtKeyUsage{stdx509.ExtKeyUsageClientAuth}),
-			)
-			if certErr != nil {
-				return nil, fmt.Errorf("failed to generate kubelet client certificate: %w", certErr)
-			}
-
-			certBytes = clientKeyPair.CrtPEM // talosx509.NewCertificateAndKeyFromKeyPair(clientKeyPair).Crt
-
-		case filepath.Join(talosconstants.KubernetesAPIServerSecretsDir, "apiserver.crt"):
-			// Generate server certificate for apiserver
-			serverKeyPair, certErr := talosx509.NewKeyPair(
-				ca,
-				talosx509.CommonName("kube-apiserver"),
-				talosx509.DNSNames([]string{"kubernetes", "kubernetes.default", "kubernetes.default.svc", "kubernetes.default.svc.cluster.local"}),
-				talosx509.IPAddresses([]net.IP{net.ParseIP("127.0.0.1")}),
-				talosx509.NotBefore(time.Now().Add(-10*time.Second)),
-				talosx509.NotAfter(time.Now().Add(24*time.Hour)),
-				talosx509.KeyUsage(stdx509.KeyUsageDigitalSignature|stdx509.KeyUsageKeyEncipherment),
-				talosx509.ExtKeyUsage([]stdx509.ExtKeyUsage{stdx509.ExtKeyUsageServerAuth}),
-			)
-			if certErr != nil {
-				return nil, fmt.Errorf("failed to generate apiserver certificate: %w", certErr)
-			}
-
-			certBytes = serverKeyPair.CrtPEM // talosx509.NewCertificateAndKeyFromKeyPair(serverKeyPair).Crt
-
-		default:
-			return nil, fmt.Errorf("unexpected path requested: %s", path)
-		}
-
-		return certBytes, nil
-	}
+	ensureCerts := kubernetesCertificate
 
 	//nolint:dupl
 	t.Run("no rotation", func(t *testing.T) {
@@ -1575,4 +1514,199 @@ func syncOSRoot(ctx context.Context, t *testing.T, omniState state.State, machin
 			}
 		}
 	}()
+}
+
+// A cluster without Kubernetes has no Kubernetes CA, so a Kubernetes CA rotation request (e.g. created before the cluster) is ignored.
+func Test_KubernetesCARotationWithoutKubernetes(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), testTimeout)
+	t.Cleanup(cancel)
+
+	testutils.WithRuntime(
+		ctx, t, testutils.TestOptions{},
+		func(_ context.Context, testContext testutils.TestContext) {
+			require.NoError(t, testContext.Runtime.RegisterQController(
+				secretsctrl.NewSecretRotationStatusController(
+					&fakeKubernetesClientFactory{},
+				),
+			))
+		},
+		func(ctx context.Context, testContext testutils.TestContext) {
+			st := testContext.State
+			machineServices := testutils.NewMachineServices(t, st)
+
+			cluster, _ := createCluster(ctx, t, st, machineServices, "rotate-k8s-ca-no-kubernetes", 1, 1,
+				options.Modify(func(res *omni.Cluster) error {
+					res.TypedSpec().Value.KubernetesVersion = ""
+					res.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: specs.FeatureState_FEATURE_STATE_DISABLED}
+
+					return nil
+				}),
+			)
+
+			rtestutils.AssertResource(ctx, t, st, cluster.Metadata().ID(), func(res *omni.ClusterSecretsRotationStatus, assertion *assert.Assertions) {
+				assertion.Equal(specs.SecretRotationSpec_OK, res.TypedSpec().Value.Phase)
+			})
+
+			require.NoError(t, st.Create(ctx, omni.NewRotateKubernetesCA(cluster.Metadata().ID())))
+
+			assert.Never(t, func() bool {
+				rotationStatus, err := safe.ReaderGetByID[*omni.ClusterSecretsRotationStatus](ctx, st, cluster.Metadata().ID())
+
+				return err != nil || rotationStatus.TypedSpec().Value.Phase != specs.SecretRotationSpec_OK
+			}, 2*time.Second, 100*time.Millisecond)
+		},
+	)
+}
+
+// A machine without Kubernetes has no Kubernetes certificates, so the Kubernetes CA rotation of its cluster leaves it as is.
+func Test_KubernetesCARotationSkipsMachinesWithoutKubernetes(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), testTimeout)
+	t.Cleanup(cancel)
+
+	testutils.WithRuntime(
+		ctx, t, testutils.TestOptions{},
+		func(_ context.Context, testContext testutils.TestContext) {
+			require.NoError(t, testContext.Runtime.RegisterQController(
+				secretsctrl.NewSecretRotationStatusController(
+					&fakeKubernetesClientFactory{},
+				),
+			))
+			require.NoError(t, testContext.Runtime.RegisterQController(secretsctrl.NewSecretsController(nil, false)))
+			require.NoError(t, testContext.Runtime.RegisterQController(omnictrl.NewClusterMachineConfigController(nil, omnicfg.Registries{})))
+			require.NoError(t, testContext.Runtime.RegisterQController(
+				machineconfig.NewStatusController(testutils.NewLifecycleManager(t, testContext.State, nil), machineconfig.WithTryTimings(fastTryTimings)),
+			))
+		},
+		func(ctx context.Context, testContext testutils.TestContext) {
+			st := testContext.State
+			machineServices := testutils.NewMachineServices(t, st)
+
+			const noKubernetesMachine = "node-w-0"
+
+			cluster, _ := createCluster(ctx, t, st, machineServices, "rotate-k8s-ca-mixed", 1, 2)
+
+			machineServices.ForEach(func(m *testutils.MachineServiceMock) {
+				m.SetReadHandler(func(request *machine.ReadRequest, g grpc.ServerStreamingServer[common.Data]) error {
+					// the machine without Kubernetes has no Kubernetes certificates to read
+					if m.ID() == noKubernetesMachine {
+						return fmt.Errorf("unexpected read of %q", request.Path)
+					}
+
+					cert, err := kubernetesCertificate(ctx, st, m.ID(), request.Path)
+					if err != nil {
+						return err
+					}
+
+					return g.Send(&common.Data{Bytes: cert})
+				})
+			})
+
+			cmStatus, err := safe.ReaderGetByID[*omni.ClusterMachineStatus](ctx, st, noKubernetesMachine)
+			require.NoError(t, err)
+
+			_, err = safe.StateUpdateWithConflicts(ctx, st, cmStatus.Metadata(), func(res *omni.ClusterMachineStatus) error {
+				res.Metadata().Labels().Set(omni.LabelNoKubernetes, "")
+
+				return nil
+			}, state.WithUpdateOwner(cmStatus.Metadata().Owner()))
+			require.NoError(t, err)
+
+			rtestutils.AssertResource(ctx, t, st, cluster.Metadata().ID(), func(res *omni.ClusterSecretsRotationStatus, assertion *assert.Assertions) {
+				assertion.Equal(specs.SecretRotationSpec_OK, res.TypedSpec().Value.Phase)
+			})
+
+			var cmSecretsVersion resource.Version
+
+			rtestutils.AssertResource(ctx, t, st, noKubernetesMachine, func(res *omni.ClusterMachineSecrets, _ *assert.Assertions) {
+				cmSecretsVersion = res.Metadata().Version()
+			})
+
+			rmock.Mock[*omni.RotateKubernetesCA](ctx, t, st, options.WithID(cluster.Metadata().ID()))
+
+			rtestutils.AssertResource(ctx, t, st, cluster.Metadata().ID(), func(res *omni.SecretRotation, assertion *assert.Assertions) {
+				assertion.Equal(specs.SecretRotationSpec_OK, res.TypedSpec().Value.Phase)
+				assertion.Len(res.TypedSpec().Value.GetBackupCertsK8S(), 1)
+			})
+
+			// the machines with Kubernetes went through the rotation
+			rtestutils.AssertResources(ctx, t, st, []resource.ID{"node-cp-0", "node-w-1"}, func(res *omni.ClusterMachineSecrets, assertion *assert.Assertions) {
+				assertion.Equal(specs.SecretRotationSpec_KUBERNETES_CA, res.TypedSpec().Value.GetRotation().GetComponent())
+				assertion.Equal(specs.SecretRotationSpec_POST_ROTATE, res.TypedSpec().Value.GetRotation().GetPhase())
+			})
+
+			// the machine without Kubernetes is left as is
+			cmSecrets, err := safe.ReaderGetByID[*omni.ClusterMachineSecrets](ctx, st, noKubernetesMachine)
+			require.NoError(t, err)
+			require.True(t, cmSecrets.Metadata().Version().Equal(cmSecretsVersion), "the secrets of the machine without Kubernetes must not be updated")
+			require.Nil(t, cmSecrets.TypedSpec().Value.GetRotation())
+		},
+	)
+}
+
+// kubernetesCertificate returns a Kubernetes certificate signed by the Kubernetes CA of the machine secrets, as a machine would serve it.
+func kubernetesCertificate(ctx context.Context, st state.State, machineID, path string) ([]byte, error) {
+	secrets, err := safe.ReaderGetByID[*omni.ClusterMachineSecrets](ctx, st, machineID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get cluster machine secrets: %w", err)
+	}
+
+	secretsBundle, err := omni.ToSecretsBundle(secrets.TypedSpec().Value.Data)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse secrets bundle: %w", err)
+	}
+
+	k8sCA := secretsBundle.Certs.K8s
+
+	ca, err := talosx509.NewCertificateAuthorityFromCertificateAndKey(k8sCA)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create CA from certificate and key: %w", err)
+	}
+
+	var certBytes []byte
+
+	switch path {
+	case filepath.Join(talosconstants.KubeletPKIDir, "kubelet-client-current.pem"):
+		// Generate client certificate for kubelet
+		clientKeyPair, certErr := talosx509.NewKeyPair(
+			ca,
+			talosx509.CommonName("system:node:"+machineID),
+			talosx509.Organization("system:nodes"),
+			talosx509.NotBefore(time.Now().Add(-10*time.Second)),
+			talosx509.NotAfter(time.Now().Add(24*time.Hour)),
+			talosx509.KeyUsage(stdx509.KeyUsageDigitalSignature|stdx509.KeyUsageKeyEncipherment),
+			talosx509.ExtKeyUsage([]stdx509.ExtKeyUsage{stdx509.ExtKeyUsageClientAuth}),
+		)
+		if certErr != nil {
+			return nil, fmt.Errorf("failed to generate kubelet client certificate: %w", certErr)
+		}
+
+		certBytes = clientKeyPair.CrtPEM // talosx509.NewCertificateAndKeyFromKeyPair(clientKeyPair).Crt
+
+	case filepath.Join(talosconstants.KubernetesAPIServerSecretsDir, "apiserver.crt"):
+		// Generate server certificate for apiserver
+		serverKeyPair, certErr := talosx509.NewKeyPair(
+			ca,
+			talosx509.CommonName("kube-apiserver"),
+			talosx509.DNSNames([]string{"kubernetes", "kubernetes.default", "kubernetes.default.svc", "kubernetes.default.svc.cluster.local"}),
+			talosx509.IPAddresses([]net.IP{net.ParseIP("127.0.0.1")}),
+			talosx509.NotBefore(time.Now().Add(-10*time.Second)),
+			talosx509.NotAfter(time.Now().Add(24*time.Hour)),
+			talosx509.KeyUsage(stdx509.KeyUsageDigitalSignature|stdx509.KeyUsageKeyEncipherment),
+			talosx509.ExtKeyUsage([]stdx509.ExtKeyUsage{stdx509.ExtKeyUsageServerAuth}),
+		)
+		if certErr != nil {
+			return nil, fmt.Errorf("failed to generate apiserver certificate: %w", certErr)
+		}
+
+		certBytes = serverKeyPair.CrtPEM // talosx509.NewCertificateAndKeyFromKeyPair(serverKeyPair).Crt
+
+	default:
+		return nil, fmt.Errorf("unexpected path requested: %s", path)
+	}
+
+	return certBytes, nil
 }

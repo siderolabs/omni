@@ -103,6 +103,7 @@ func TestNewSecrets(t *testing.T) {
 					assertions.NoError(err)
 					assertions.NotEmpty(bundle)
 					assertions.Equal(clusterSecretsSpec.Imported, false)
+					assertions.False(clusterSecretsSpec.GetKubernetesDisabled())
 				},
 			)
 
@@ -119,6 +120,41 @@ func TestNewSecrets(t *testing.T) {
 			// Check that cluster secrets will be removed when the cluster is removed.
 			rtestutils.Destroy[*omni.Cluster](ctx, t, st, []resource.ID{cluster.Metadata().ID()})
 			rtestutils.AssertNoResource[*omni.ClusterSecrets](ctx, t, st, foundClusterSecrets.Metadata().ID())
+		},
+	)
+}
+
+func TestNewSecretsKubernetesDisabled(t *testing.T) {
+	t.Parallel()
+
+	testutils.WithRuntime(
+		t.Context(),
+		t,
+		testutils.TestOptions{},
+		func(_ context.Context, testContext testutils.TestContext) {
+			require.NoError(t, testContext.Runtime.RegisterQController(secrets.NewSecretsController(nil, false)))
+		},
+		func(ctx context.Context, testContext testutils.TestContext) {
+			st := testContext.State
+
+			// no control plane machine set: a cluster without Kubernetes doesn't need one
+			cluster := omni.NewCluster("no-kubernetes")
+			cluster.TypedSpec().Value.TalosVersion = "1.15.0"
+			cluster.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: specs.FeatureState_FEATURE_STATE_DISABLED}
+			require.NoError(t, st.Create(ctx, cluster))
+
+			rtestutils.AssertResource(ctx, t, st, cluster.Metadata().ID(), func(res *omni.ClusterSecrets, assertions *assert.Assertions) {
+				var bundle gensecrets.Bundle
+
+				if !assertions.NoError(json.Unmarshal(res.TypedSpec().Value.GetData(), &bundle)) {
+					return
+				}
+
+				assertions.True(res.TypedSpec().Value.GetKubernetesDisabled())
+				assertions.NotNil(bundle.Certs.OS)
+				assertions.Nil(bundle.Certs.K8s)
+				assertions.Nil(bundle.Certs.Etcd)
+			})
 		},
 	)
 }

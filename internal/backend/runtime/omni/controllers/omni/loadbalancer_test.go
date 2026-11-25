@@ -116,6 +116,7 @@ func (suite *LoadBalancerSuite) TestLoadBalancers() {
 
 		clusterStatus := omniresources.NewClusterStatus(strconv.Itoa(bindPort))
 		clusterStatus.TypedSpec().Value.HasConnectedControlPlanes = true
+		clusterStatus.TypedSpec().Value.KubernetesEnabled = true
 
 		suite.Require().NoError(suite.state.Create(suite.ctx, clusterStatus))
 	}
@@ -186,10 +187,25 @@ func (suite *LoadBalancerSuite) TestLoadBalancers() {
 
 	suite.assertStatus(strconv.Itoa(bindPort1), true, false)
 
+	// a cluster without Kubernetes has no Kubernetes API to balance
+	_, err = safe.StateUpdateWithConflicts(
+		suite.ctx, suite.state,
+		omniresources.NewClusterStatus(strconv.Itoa(bindPort1)).Metadata(),
+		func(r *omniresources.ClusterStatus) error {
+			r.TypedSpec().Value.KubernetesEnabled = false
+
+			return nil
+		},
+	)
+	suite.Require().NoError(err)
+
+	expectSignal(suite, lb1.shutdownMethodCalled, struct{}{})
+
+	suite.assertStatus(strconv.Itoa(bindPort1), false, true)
+
 	suite.ctxCancel()
 	suite.wg.Wait()
 
-	expectSignal(suite, lb1.shutdownMethodCalled, struct{}{})
 	expectSignal(suite, lb2.shutdownMethodCalled, struct{}{})
 	expectSignal(suite, lb3.shutdownMethodCalled, struct{}{})
 }
@@ -230,6 +246,7 @@ func (suite *LoadBalancerSuite) TestChangeAddress() {
 
 	clusterStatus := omniresources.NewClusterStatus(testID)
 	clusterStatus.TypedSpec().Value.HasConnectedControlPlanes = true
+	clusterStatus.TypedSpec().Value.KubernetesEnabled = true
 
 	suite.Require().NoError(suite.state.Create(suite.ctx, clusterStatus))
 
@@ -290,6 +307,7 @@ func (suite *LoadBalancerSuite) TestStopLoadBalancer() {
 
 	clusterStatus := omniresources.NewClusterStatus(testID)
 	clusterStatus.TypedSpec().Value.HasConnectedControlPlanes = true
+	clusterStatus.TypedSpec().Value.KubernetesEnabled = true
 
 	suite.Require().NoError(suite.state.Create(suite.ctx, clusterStatus))
 
@@ -321,6 +339,7 @@ func (suite *LoadBalancerSuite) TestUpdateUpstreams() {
 
 	clusterStatus := omniresources.NewClusterStatus(testID)
 	clusterStatus.TypedSpec().Value.HasConnectedControlPlanes = true
+	clusterStatus.TypedSpec().Value.KubernetesEnabled = true
 
 	suite.Require().NoError(suite.state.Create(suite.ctx, clusterStatus))
 

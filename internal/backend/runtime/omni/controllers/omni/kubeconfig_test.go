@@ -6,20 +6,27 @@
 package omni_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/resource/rtestutils"
+	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 	"k8s.io/client-go/tools/clientcmd"
 
+	"github.com/siderolabs/omni/client/api/omni/specs"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/siderolink"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/system"
 	omnictrl "github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/secrets"
+	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/testutils"
+	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/testutils/rmock"
+	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/testutils/rmock/options"
 )
 
 type KubeconfigSuite struct {
@@ -93,4 +100,56 @@ func TestKubeconfigSuite(t *testing.T) {
 	t.Parallel()
 
 	suite.Run(t, new(KubeconfigSuite))
+}
+
+func TestKubeconfigKubernetesDisabled(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	testutils.WithRuntime(
+		ctx,
+		t,
+		testutils.TestOptions{},
+		func(_ context.Context, testContext testutils.TestContext) {
+			require.NoError(t, testContext.Runtime.RegisterQController(omnictrl.NewKubeconfigController(time.Hour)))
+		},
+		func(ctx context.Context, testContext testutils.TestContext) {
+			st := testContext.State
+
+			const (
+				enabledCluster  = "with-kubernetes"
+				disabledCluster = "no-kubernetes"
+			)
+
+			rmock.Mock[*omni.Cluster](ctx, t, st, options.WithID(enabledCluster))
+			rmock.Mock[*omni.Cluster](ctx, t, st, options.WithID(disabledCluster), options.Modify(func(res *omni.Cluster) error {
+				res.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: specs.FeatureState_FEATURE_STATE_DISABLED}
+
+				return nil
+			}))
+
+			for _, id := range []string{enabledCluster, disabledCluster} {
+				rmock.Mock[*omni.LoadBalancerConfig](ctx, t, st, options.WithID(id))
+				rmock.Mock[*omni.ClusterSecrets](ctx, t, st, options.WithID(id))
+			}
+
+			// the secrets of the cluster without Kubernetes really have no Kubernetes CA
+			disabledSecrets, err := safe.StateGetByID[*omni.ClusterSecrets](ctx, st, disabledCluster)
+			require.NoError(t, err)
+
+			bundle, err := omni.ToSecretsBundle(disabledSecrets.TypedSpec().Value.Data)
+			require.NoError(t, err)
+			require.Nil(t, bundle.Certs.K8s)
+			require.True(t, disabledSecrets.TypedSpec().Value.GetKubernetesDisabled())
+
+			rtestutils.AssertResources(ctx, t, st, []resource.ID{enabledCluster}, func(res *omni.Kubeconfig, a *assert.Assertions) {
+				_, err := clientcmd.RESTConfigFromKubeConfig(res.TypedSpec().Value.Data)
+				a.NoError(err)
+			})
+
+			rtestutils.AssertNoResource[*omni.Kubeconfig](ctx, t, st, disabledCluster)
+		},
+	)
 }

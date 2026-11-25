@@ -249,6 +249,28 @@ func TestBootstrapErrorSavesAttempt(t *testing.T) {
 
 // withBootstrapController runs the test with the bootstrap controller registered and a Talos machine mock which has a
 // backup for the test cluster.
+func TestBootstrapKubernetesDisabled(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+
+	withBootstrapController(ctx, t, func(ctx context.Context, tc testutils.TestContext, ms *testutils.MachineServiceMock) {
+		clusterName := createCluster(ctx, t, tc.State, ms.SocketConnectionString)
+
+		cluster := omni.NewCluster(clusterName)
+		cluster.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: specs.FeatureState_FEATURE_STATE_DISABLED}
+		require.NoError(t, tc.State.Create(ctx, cluster))
+
+		rtestutils.AssertResources(ctx, t, tc.State, []string{clusterName}, func(r *omni.ClusterBootstrapStatus, assertion *assert.Assertions) {
+			assertion.True(r.TypedSpec().Value.Bootstrapped)
+		})
+
+		// a cluster without Kubernetes runs no etcd, so it is never bootstrapped
+		require.Empty(t, ms.GetBootstrapRequests())
+	})
+}
+
 func withBootstrapController(ctx context.Context, t *testing.T, test func(ctx context.Context, tc testutils.TestContext, ms *testutils.MachineServiceMock)) {
 	store := &mockEtcdBackupStore{}
 

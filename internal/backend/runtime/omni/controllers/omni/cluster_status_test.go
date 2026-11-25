@@ -373,6 +373,63 @@ func TestClusterStatusEnterpriseLabel(t *testing.T) {
 	}
 }
 
+func TestClusterStatusKubernetesDisabled(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	testutils.WithRuntime(
+		ctx,
+		t,
+		testutils.TestOptions{},
+		func(_ context.Context, testContext testutils.TestContext) {
+			require.NoError(t, testContext.Runtime.RegisterQController(omnictrl.NewClusterStatusController(false)))
+		},
+		func(ctx context.Context, testContext testutils.TestContext) {
+			st := testContext.State
+			clusterName := "no-kubernetes"
+
+			cluster := rmock.Mock[*omni.Cluster](ctx, t, st, options.WithID(clusterName), options.Modify(func(res *omni.Cluster) error {
+				res.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: specs.FeatureState_FEATURE_STATE_DISABLED}
+
+				return nil
+			}))
+			rmock.Mock[*omni.ClusterConfigVersion](ctx, t, st, options.WithID(clusterName))
+
+			ms := rmock.Mock[*omni.MachineSet](
+				ctx, t, st,
+				options.WithID(omni.ControlPlanesResourceID(clusterName)),
+				options.LabelCluster(cluster),
+				options.EmptyLabel(omni.LabelControlPlaneRole),
+			)
+
+			rmock.Mock[*omni.MachineSetStatus](
+				ctx, t, st,
+				options.SameID(ms),
+				options.Modify(func(res *omni.MachineSetStatus) error {
+					res.TypedSpec().Value = &specs.MachineSetStatusSpec{
+						Phase:    specs.MachineSetPhase_Running,
+						Ready:    true,
+						Machines: &specs.Machines{Total: 2, Healthy: 2, Connected: 2},
+					}
+
+					return nil
+				}),
+			)
+
+			rtestutils.AssertResources(ctx, t, st, []resource.ID{clusterName},
+				func(status *omni.ClusterStatus, a *assert.Assertions) {
+					a.Equal(specs.ClusterStatusSpec_RUNNING, status.TypedSpec().Value.Phase)
+					a.True(status.TypedSpec().Value.Available)
+					a.True(status.TypedSpec().Value.Ready)
+					a.False(status.TypedSpec().Value.KubernetesAPIReady)
+					a.False(status.TypedSpec().Value.KubernetesEnabled)
+				})
+		},
+	)
+}
+
 func TestClusterStatusDiscoveryServices(t *testing.T) {
 	t.Parallel()
 

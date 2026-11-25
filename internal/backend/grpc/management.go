@@ -254,6 +254,10 @@ func (s *managementServer) Kubeconfig(ctx context.Context, req *management.Kubec
 		return nil, status.Error(codes.InvalidArgument, "cluster name is not in context")
 	}
 
+	if err = s.ensureClusterRunsKubernetes(ctx, clusterName); err != nil {
+		return nil, err
+	}
+
 	// not a service account, generate OIDC (user) or admin kubeconfig
 
 	// the client validates the exact form and order of these options, so a new option needs a matching client release
@@ -558,6 +562,10 @@ func (s *managementServer) breakGlassKubeconfig(ctx context.Context) (*managemen
 		return nil, status.Error(codes.InvalidArgument, "cluster name is required")
 	}
 
+	if err := s.ensureClusterRunsKubernetes(ctx, clusterName); err != nil {
+		return nil, err
+	}
+
 	data, err := s.kubernetesRuntime.BreakGlassKubeconfig(ctx, clusterName)
 	if err != nil {
 		if state.IsNotFoundError(err) {
@@ -584,6 +592,10 @@ func (s *managementServer) KubernetesUpgradePreChecks(ctx context.Context, req *
 
 	// the pre-checks are read-only, but they run with Omni's own access, so read access to the cluster is not enough
 	if err := s.checkOperation(ctx, authz.ClusterDiagnostics, requestContext.Name); err != nil {
+		return nil, err
+	}
+
+	if err := s.ensureClusterRunsKubernetes(ctx, requestContext.Name); err != nil {
 		return nil, err
 	}
 
@@ -1492,6 +1504,27 @@ func (s *managementServer) MachinePowerOn(ctx context.Context, request *manageme
 	}
 
 	return &management.MachinePowerOnResponse{}, nil
+}
+
+// ensureClusterRunsKubernetes returns a FailedPrecondition error if the cluster has Kubernetes disabled.
+//
+// The cluster is read as the caller. A missing or inaccessible cluster is not an error here: the callers authorize
+// the request and report a missing cluster on their own, so this check must not change their authorization.
+func (s *managementServer) ensureClusterRunsKubernetes(ctx context.Context, clusterName string) error {
+	cluster, err := safe.StateGetByID[*omnires.Cluster](ctx, s.omniState, clusterName)
+	if err != nil {
+		if state.IsNotFoundError(err) || status.Code(err) == codes.PermissionDenied {
+			return nil
+		}
+
+		return err
+	}
+
+	if !omnires.IsKubernetesEnabled(cluster) {
+		return status.Errorf(codes.FailedPrecondition, "the cluster %q has Kubernetes disabled", clusterName)
+	}
+
+	return nil
 }
 
 // checkResourceGroup checks that the caller has the verb on the resource group, on the cluster when one is given.

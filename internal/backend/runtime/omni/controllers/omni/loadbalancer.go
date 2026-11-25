@@ -125,6 +125,13 @@ func (ctrl *LoadBalancerController) reconcileLoadBalancers(ctx context.Context, 
 			return err
 		}
 
+		// a cluster without Kubernetes has no Kubernetes API to balance
+		if !clusterStatus.TypedSpec().Value.KubernetesEnabled {
+			stopped[item.Metadata().ID()] = struct{}{}
+
+			continue
+		}
+
 		if !clusterStatus.TypedSpec().Value.HasConnectedControlPlanes {
 			logger.Debug("skip running load balancer for the cluster with no connected control plane machines", zap.String("cluster", item.Metadata().ID()))
 

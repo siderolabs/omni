@@ -79,6 +79,7 @@ func init() {
 		res.TypedSpec().Value.Available = true
 		res.TypedSpec().Value.ControlplaneReady = true
 		res.TypedSpec().Value.HasConnectedControlPlanes = true
+		res.TypedSpec().Value.KubernetesEnabled = true
 		res.TypedSpec().Value.KubernetesAPIReady = true
 		res.TypedSpec().Value.Phase = specs.ClusterStatusSpec_RUNNING
 		res.TypedSpec().Value.Ready = true
@@ -231,6 +232,17 @@ func init() {
 		vc, err := config.ParseContractFromVersion("v" + version)
 		if err != nil {
 			return err
+		}
+
+		// a cluster without Kubernetes has no Kubernetes secrets, and one without etcd has no etcd secrets
+		if cluster != nil && !omni.IsKubernetesEnabled(cluster) {
+			vc = vc.DisableKubernetes()
+
+			res.TypedSpec().Value.KubernetesDisabled = true
+		}
+
+		if cluster != nil && !omni.IsEtcdEnabled(cluster) {
+			vc = vc.DisableEtcd()
 		}
 
 		res.TypedSpec().Value.Data, err = testsecrets.BundleData(vc)
@@ -460,6 +472,7 @@ func init() {
 			InstallDisk:              installDisk,
 			InstallImage:             installImage,
 			Secrets:                  secretsBundle,
+			KubernetesDisabled:       !omni.RunsKubernetes(clusterMachine),
 		})
 		if err != nil {
 			return err

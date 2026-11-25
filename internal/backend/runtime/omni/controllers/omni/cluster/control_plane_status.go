@@ -55,6 +55,9 @@ func NewControlPlaneStatusController() *ControlPlaneStatusController {
 		qtransform.WithExtraMappedInput[*omni.TalosConfig](
 			mappers.MapClusterResourceToLabeledResources[*omni.MachineSet](),
 		),
+		qtransform.WithExtraMappedInput[*omni.Cluster](
+			mappers.MapClusterResourceToLabeledResources[*omni.MachineSet](),
+		),
 		qtransform.WithExtraMappedInput[*omni.ClusterMachineStatus](
 			mappers.MapByMachineSetLabelOnlyControlplane[*omni.MachineSet](),
 		),
@@ -85,6 +88,11 @@ func NewControlPlaneStatusController() *ControlPlaneStatusController {
 	return ctrl
 }
 
+type controlPlaneCheck struct {
+	check     func(context.Context, controller.Reader, string) error
+	condition specs.ConditionType
+}
+
 //nolint:gocyclo
 func (*ControlPlaneStatusController) transform(ctx context.Context, r controller.Reader, _ *zap.Logger, machineSet *omni.MachineSet, cpStatus *omni.ControlPlaneStatus) error {
 	if _, isControlplane := machineSet.Metadata().Labels().Get(omni.LabelControlPlaneRole); !isControlplane {
@@ -104,18 +112,23 @@ func (*ControlPlaneStatusController) transform(ctx context.Context, r controller
 	ctx, cancel := context.WithTimeout(ctx, ControlPlaneCheckTimeout)
 	defer cancel()
 
-	handlers := []struct {
-		check     func(context.Context, controller.Reader, string) error
-		condition specs.ConditionType
-	}{
+	cluster, clusterErr := safe.ReaderGetByID[*omni.Cluster](ctx, r, clusterName)
+	if clusterErr != nil && !state.IsNotFoundError(clusterErr) {
+		return fmt.Errorf("failed to get the cluster %q: %w", clusterName, clusterErr)
+	}
+
+	handlers := []controlPlaneCheck{
 		{
 			condition: specs.ConditionType_WireguardConnection,
 			check:     check.Connection,
 		},
-		{
+	}
+
+	if cluster == nil || omni.IsEtcdEnabled(cluster) {
+		handlers = append(handlers, controlPlaneCheck{
 			condition: specs.ConditionType_Etcd,
 			check:     check.Etcd,
-		},
+		})
 	}
 
 	var (

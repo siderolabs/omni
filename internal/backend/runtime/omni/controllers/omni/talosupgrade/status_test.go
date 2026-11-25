@@ -786,6 +786,67 @@ func TestStatusController(t *testing.T) {
 		)
 	})
 
+	// A cluster without Kubernetes has no workload cluster to run the healthchecks in, so a healthcheck doesn't hold its upgrade.
+	t.Run("healthChecksSkippedWithoutKubernetes", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second*15)
+		t.Cleanup(cancel)
+
+		kubernetesRuntime := &fakeKubernetesRuntime{}
+
+		testutils.WithRuntime(
+			ctx, t, testutils.TestOptions{},
+			func(_ context.Context, testContext testutils.TestContext) {
+				require.NoError(t, testContext.Runtime.RegisterQController(talosupgrade.NewStatusController(kubernetesRuntime)))
+			},
+			func(ctx context.Context, testContext testutils.TestContext) {
+				st := testContext.State
+				clusterName := "talos-upgrade-health-checks-no-kubernetes"
+
+				cluster, _ := createCluster(ctx, t, st, clusterName, 1, 1,
+					testoptions.WithTalosVersion(constants.DefaultTalosVersion),
+					testoptions.Modify(func(res *omni.Cluster) error {
+						res.TypedSpec().Value.KubernetesVersion = ""
+						res.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: specs.FeatureState_FEATURE_STATE_DISABLED}
+
+						return nil
+					}))
+
+				rtestutils.AssertResource(ctx, t, st, clusterName,
+					func(res *omni.TalosUpgradeStatus, assertions *assert.Assertions) {
+						assertions.Equal(specs.TalosUpgradeStatusSpec_Done, res.TypedSpec().Value.Phase)
+					})
+
+				// e.g. created before the cluster, which is not rejected
+				healthCheck := omni.NewKubernetesHealthCheck("health-check-no-kubernetes")
+				healthCheck.Metadata().Labels().Set(omni.LabelCluster, clusterName)
+
+				require.NoError(t, st.Create(ctx, healthCheck))
+
+				rmock.Mock[*omni.Cluster](ctx, t, st, testoptions.SameID(cluster),
+					testoptions.Modify(func(res *omni.Cluster) error {
+						res.TypedSpec().Value.TalosVersion = constants.AnotherTalosVersion
+
+						return nil
+					}))
+
+				rtestutils.AssertResource(ctx, t, st, clusterName,
+					func(res *omni.TalosUpgradeStatus, assertions *assert.Assertions) {
+						assertions.Equal(specs.TalosUpgradeStatusSpec_Upgrading, res.TypedSpec().Value.Phase)
+					})
+
+				// the rollout is not held by the healthcheck
+				rtestutils.AssertResource(ctx, t, st, clusterName,
+					func(res *omni.UpgradeRollout, assertions *assert.Assertions) {
+						assertions.NotEmpty(res.TypedSpec().Value.MachineSetsUpgradeQuota)
+					})
+
+				assert.Zero(t, kubernetesRuntime.getClientCalls.Load())
+			},
+		)
+	})
+
 	// Tests that when control planes are upgrading (outdated), the worker machine set
 	// gets zero quota in the UpgradeRollout.
 	t.Run("upgradeRolloutControlPlaneFirst", func(t *testing.T) {

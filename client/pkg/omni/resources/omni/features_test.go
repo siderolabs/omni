@@ -67,6 +67,16 @@ func TestIsKubernetesEnabled(t *testing.T) {
 	assert.False(t, omni.IsKubernetesEnabled(cluster))
 }
 
+func TestIsEtcdEnabled(t *testing.T) {
+	t.Parallel()
+
+	cluster := omni.NewCluster("test")
+	assert.True(t, omni.IsEtcdEnabled(cluster))
+
+	cluster.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: specs.FeatureState_FEATURE_STATE_DISABLED}
+	assert.False(t, omni.IsEtcdEnabled(cluster), "etcd is disabled together with Kubernetes")
+}
+
 func TestRunsEtcd(t *testing.T) {
 	t.Parallel()
 

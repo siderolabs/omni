@@ -84,13 +84,25 @@ func NewSecretsController(etcdBackupStoreFactory store.Factory, useECDSAServiceA
 					return err
 				}
 
-				cpMachineSet, err := safe.ReaderGetByID[*omni.MachineSet](ctx, r, omni.ControlPlanesResourceID(cluster.Metadata().ID()))
-				if err != nil {
-					if state.IsNotFoundError(err) { // need to wait for the control plane to be created, so we can decide if we need to get secrets from an etcd backup or not
-						return xerrors.NewTagged[qtransform.SkipReconcileTag](err)
-					}
+				// a cluster without Kubernetes has no Kubernetes PKI
+				if !omni.IsKubernetesEnabled(cluster) {
+					versionContract = versionContract.DisableKubernetes()
+				}
 
-					return err
+				var cpMachineSet *omni.MachineSet
+
+				if omni.IsEtcdEnabled(cluster) {
+					cpMachineSet, err = safe.ReaderGetByID[*omni.MachineSet](ctx, r, omni.ControlPlanesResourceID(cluster.Metadata().ID()))
+					if err != nil {
+						if state.IsNotFoundError(err) { // need to wait for the control plane to be created, so we can decide if we need to get secrets from an etcd backup or not
+							return xerrors.NewTagged[qtransform.SkipReconcileTag](err)
+						}
+
+						return err
+					}
+				} else {
+					// a cluster without etcd has no etcd backup to restore, nor the etcd PKI
+					versionContract = versionContract.DisableEtcd()
 				}
 
 				// Here, we need to use uncached reader, since once Secrets is created, it will never be attempted again,
@@ -127,6 +139,7 @@ func NewSecretsController(etcdBackupStoreFactory store.Factory, useECDSAServiceA
 
 					secrets.TypedSpec().Value.Imported = true
 					secrets.TypedSpec().Value.Data = data
+					secrets.TypedSpec().Value.KubernetesDisabled = !omni.IsKubernetesEnabled(cluster)
 
 					return nil
 				}
@@ -136,7 +149,12 @@ func NewSecretsController(etcdBackupStoreFactory store.Factory, useECDSAServiceA
 					return fmt.Errorf("error generating secrets: %w", err)
 				}
 
-				bootstrapSpec := cpMachineSet.TypedSpec().Value.GetBootstrapSpec()
+				var bootstrapSpec *specs.MachineSetSpec_BootstrapSpec
+
+				if cpMachineSet != nil {
+					bootstrapSpec = cpMachineSet.TypedSpec().Value.GetBootstrapSpec()
+				}
+
 				if bootstrapSpec != nil {
 					var backupData etcdbackup.BackupData
 
@@ -156,6 +174,7 @@ func NewSecretsController(etcdBackupStoreFactory store.Factory, useECDSAServiceA
 
 				secrets.TypedSpec().Value.Imported = false
 				secrets.TypedSpec().Value.Data = data
+				secrets.TypedSpec().Value.KubernetesDisabled = !omni.IsKubernetesEnabled(cluster)
 
 				return nil
 			},

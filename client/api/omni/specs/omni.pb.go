@@ -4601,9 +4601,11 @@ type ClusterSecretsSpec struct {
 	// Imported holds origin of the cluster secrets.
 	Imported bool `protobuf:"varint,2,opt,name=imported,proto3" json:"imported,omitempty"`
 	// Extra_certs holds extra cluster CAs to be used during CA rotation.
-	ExtraCerts    *ClusterSecretsSpec_Certs `protobuf:"bytes,3,opt,name=extra_certs,json=extraCerts,proto3" json:"extra_certs,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ExtraCerts *ClusterSecretsSpec_Certs `protobuf:"bytes,3,opt,name=extra_certs,json=extraCerts,proto3" json:"extra_certs,omitempty"`
+	// KubernetesDisabled is set when the cluster doesn't run Kubernetes, so the secrets have no Kubernetes PKI.
+	KubernetesDisabled bool `protobuf:"varint,4,opt,name=kubernetes_disabled,json=kubernetesDisabled,proto3" json:"kubernetes_disabled,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ClusterSecretsSpec) Reset() {
@@ -4655,6 +4657,13 @@ func (x *ClusterSecretsSpec) GetExtraCerts() *ClusterSecretsSpec_Certs {
 		return x.ExtraCerts
 	}
 	return nil
+}
+
+func (x *ClusterSecretsSpec) GetKubernetesDisabled() bool {
+	if x != nil {
+		return x.KubernetesDisabled
+	}
+	return false
 }
 
 // ImportedClusterSecretsSpec describes imported cluster secrets.
@@ -13379,12 +13388,13 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"\vNOT_RUNNING\x10\x05\"\x92\x01\n" +
 	"\x1aClusterBootstrapStatusSpec\x12\"\n" +
 	"\fbootstrapped\x18\x01 \x01(\bR\fbootstrapped\x12P\n" +
-	"\x16last_bootstrap_attempt\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x14lastBootstrapAttempt\"\xa4\x02\n" +
+	"\x16last_bootstrap_attempt\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x14lastBootstrapAttempt\"\xd5\x02\n" +
 	"\x12ClusterSecretsSpec\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x1a\n" +
 	"\bimported\x18\x02 \x01(\bR\bimported\x12@\n" +
 	"\vextra_certs\x18\x03 \x01(\v2\x1f.specs.ClusterSecretsSpec.CertsR\n" +
-	"extraCerts\x1a\x9b\x01\n" +
+	"extraCerts\x12/\n" +
+	"\x13kubernetes_disabled\x18\x04 \x01(\bR\x12kubernetesDisabled\x1a\x9b\x01\n" +
 	"\x05Certs\x122\n" +
 	"\x02os\x18\x01 \x01(\v2\".specs.ClusterSecretsSpec.Certs.CAR\x02os\x124\n" +
 	"\x03k8s\x18\x02 \x01(\v2\".specs.ClusterSecretsSpec.Certs.CAR\x03k8s\x1a(\n" +

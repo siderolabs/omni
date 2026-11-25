@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -157,7 +158,7 @@ func (s *Rotator) FinalizerRemoval(ctx context.Context, r controller.ReaderWrite
 	return nil
 }
 
-//nolint:gocognit
+//nolint:gocognit,gocyclo,cyclop
 func (s *Rotator) createInitialStage(currentPhase specs.SecretRotationSpec_Phase) func(
 	ctx context.Context,
 	logger *zap.Logger,
@@ -183,6 +184,11 @@ func (s *Rotator) createInitialStage(currentPhase specs.SecretRotationSpec_Phase
 
 		version, _ = rotationStatus.Metadata().Annotations().Get(omni.RotateKubernetesCAVersion)
 		shouldRotateKubernetesCA := rotateKubernetesCA != nil && version != rotateKubernetesCA.Metadata().Version().String()
+
+		// a cluster without Kubernetes has no Kubernetes CA to rotate
+		if clusterSecrets.TypedSpec().Value.KubernetesDisabled {
+			shouldRotateKubernetesCA = false
+		}
 
 		// We should use an uncached reader if we need to do a rotation. This is because a rotation is a one-time operation, therefore
 		// we cannot tolerate stale reads during it - eventual consistency doesn't work for us here.
@@ -227,16 +233,7 @@ func (s *Rotator) createInitialStage(currentPhase specs.SecretRotationSpec_Phase
 				res.TypedSpec().Value.Status = specs.SecretRotationSpec_IDLE
 				res.TypedSpec().Value.Phase = currentPhase
 				res.TypedSpec().Value.Component = specs.SecretRotationSpec_NONE
-				res.TypedSpec().Value.Certs = &specs.ClusterSecretsSpec_Certs{
-					Os: &specs.ClusterSecretsSpec_Certs_CA{
-						Crt: secretsBundle.Certs.OS.Crt,
-						Key: secretsBundle.Certs.OS.Key,
-					},
-					K8S: &specs.ClusterSecretsSpec_Certs_CA{
-						Crt: secretsBundle.Certs.K8s.Crt,
-						Key: secretsBundle.Certs.K8s.Key,
-					},
-				}
+				res.TypedSpec().Value.Certs = bundleCerts(secretsBundle)
 				res.TypedSpec().Value.ExtraCerts = &specs.ClusterSecretsSpec_Certs{}
 
 				return nil
@@ -303,6 +300,27 @@ func (s *Rotator) createInitialStage(currentPhase specs.SecretRotationSpec_Phase
 
 		return sequence.ErrWait // Continue processing the current stage
 	}
+}
+
+// bundleCerts returns the CAs of the secrets bundle.
+//
+// A cluster without Kubernetes has no Kubernetes CA.
+func bundleCerts(secretsBundle *talossecrets.Bundle) *specs.ClusterSecretsSpec_Certs {
+	certs := &specs.ClusterSecretsSpec_Certs{
+		Os: &specs.ClusterSecretsSpec_Certs_CA{
+			Crt: secretsBundle.Certs.OS.Crt,
+			Key: secretsBundle.Certs.OS.Key,
+		},
+	}
+
+	if secretsBundle.Certs.K8s != nil {
+		certs.K8S = &specs.ClusterSecretsSpec_Certs_CA{
+			Crt: secretsBundle.Certs.K8s.Crt,
+			Key: secretsBundle.Certs.K8s.Key,
+		}
+	}
+
+	return certs
 }
 
 func (s *Rotator) addRotationStage(previousPhase, currentPhase specs.SecretRotationSpec_Phase) func(
@@ -449,7 +467,7 @@ func (s *Rotator) handleClusterMachineScaling(
 			return fmt.Errorf("failed to unmarshal secrets bundle: %w", err)
 		}
 
-		if isCP {
+		if isCP && rotatesOn(secretRotation.TypedSpec().Value.Component, cmStatus) {
 			// Marking the control plane node as in progress because we want to immediately start processing it
 			rotation.Status = specs.SecretRotationSpec_IN_PROGRESS
 			rotation.SecretRotationVersion = secretRotation.Metadata().Version().String()
@@ -488,6 +506,12 @@ func (s *Rotator) handleClusterMachineSecretRotation(
 ) error {
 	ongoingRotations := secretrotation.Candidates{}
 	pendingRotations := secretrotation.Candidates{}
+
+	// the machines which don't take part in the rotation are left as is
+	cmSecretsMap = maps.Clone(cmSecretsMap)
+	maps.DeleteFunc(cmSecretsMap, func(machineID resource.ID, _ *omni.ClusterMachineSecrets) bool {
+		return !rotatesOn(secretRotation.TypedSpec().Value.Component, cmStatusesMap[machineID])
+	})
 
 	rotationStatus.TypedSpec().Value.PauseReason = specs.OperationPauseReason_OPERATION_PAUSE_REASON_NONE
 
@@ -590,6 +614,20 @@ func (s *Rotator) handleClusterMachineSecretRotation(
 	}
 
 	return nil
+}
+
+// rotatesOn returns whether the rotation of the component involves the machine.
+//
+// A machine without Kubernetes has no Kubernetes certificates, so the Kubernetes CA rotation doesn't involve it.
+func rotatesOn(component specs.SecretRotationSpec_Component, cmStatus *omni.ClusterMachineStatus) bool {
+	switch component {
+	case specs.SecretRotationSpec_KUBERNETES_CA:
+		return omni.RunsKubernetes(cmStatus)
+	case specs.SecretRotationSpec_TALOS_CA, specs.SecretRotationSpec_NONE:
+		return true
+	}
+
+	return true
 }
 
 func (s *Rotator) destroyClusterMachineSecret(ctx context.Context, r controller.ReaderWriter, _ *zap.Logger, machineID resource.ID) error {

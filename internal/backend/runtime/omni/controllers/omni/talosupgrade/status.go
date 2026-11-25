@@ -401,7 +401,9 @@ func (ctrl *TalosUpgradeStatusController) updateRolloutState(ctx context.Context
 	// currently upgrading.
 	healthChecks := healthCheckResult{ready: true}
 
-	if gatesOnHealthChecks(upgradeStatus.TypedSpec().Value.Phase) && notReadyMachinesCounts == 0 && len(outdatedMachines.upgrading) == 0 && len(holdingUpgradeLock) == 0 {
+	// a cluster without Kubernetes has no workload cluster to run the healthchecks in
+	if omni.IsKubernetesEnabled(cluster) && gatesOnHealthChecks(upgradeStatus.TypedSpec().Value.Phase) &&
+		notReadyMachinesCounts == 0 && len(outdatedMachines.upgrading) == 0 && len(holdingUpgradeLock) == 0 {
 		healthChecks, err = ctrl.runHealthChecks(ctx, r, logger, cluster)
 		if err != nil {
 			return err
@@ -584,8 +586,10 @@ func (ctrl *TalosUpgradeStatusController) reconcileUpgradeVersions(
 	}
 
 	// upgrade is done, so calculate the upgrade versions
+	// a cluster without Kubernetes is not limited by the Kubernetes version compatibility
 	upgradeStatus.TypedSpec().Value.UpgradeVersions, err = talos.CalculateUpgradeVersions(
-		ctx, r, logger, clusterConfigVersion.TypedSpec().Value.Version, upgradeStatus.TypedSpec().Value.LastUpgradeVersion, cluster.TypedSpec().Value.KubernetesVersion,
+		ctx, r, logger, clusterConfigVersion.TypedSpec().Value.Version, upgradeStatus.TypedSpec().Value.LastUpgradeVersion,
+		cluster.TypedSpec().Value.KubernetesVersion, omni.IsKubernetesEnabled(cluster),
 	)
 
 	return err
@@ -1134,7 +1138,8 @@ func FailedContainerMessage(pods []corev1.Pod) string {
 // cleanupHealthCheckRunners removes all healthcheck runner jobs of the cluster, so nothing is left behind once
 // no healthchecks remain. It is best-effort: failing to clean up must not block the upgrade.
 func (ctrl *TalosUpgradeStatusController) cleanupHealthCheckRunners(ctx context.Context, logger *zap.Logger, cluster *omni.Cluster) {
-	if ctrl.kubernetesRuntime == nil {
+	// a cluster without Kubernetes can't have healthchecks
+	if ctrl.kubernetesRuntime == nil || !omni.IsKubernetesEnabled(cluster) {
 		return
 	}
 

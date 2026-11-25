@@ -25,7 +25,11 @@ import (
 )
 
 // CalculateUpgradeVersions calculates the list of versions available for upgrade.
-func CalculateUpgradeVersions(ctx context.Context, r controller.Reader, logger *zap.Logger, initialVersion, currentVersion, kubernetesVersion string) ([]string, error) {
+//
+// The versions of a cluster which runs Kubernetes are limited to the ones which support its Kubernetes version.
+func CalculateUpgradeVersions(
+	ctx context.Context, r controller.Reader, logger *zap.Logger, initialVersion, currentVersion, kubernetesVersion string, kubernetesEnabled bool,
+) ([]string, error) {
 	initialTalosVersion, err := semver.ParseTolerant(initialVersion)
 	if err != nil {
 		return nil, fmt.Errorf("error parsing initial Talos version: %w", err)
@@ -68,24 +72,9 @@ func CalculateUpgradeVersions(ctx context.Context, r controller.Reader, logger *
 		}
 	}
 
-	k8sVersion, err := compatibility.ParseKubernetesVersion(kubernetesVersion)
-	if err != nil {
-		return nil, err
-	}
-
-	// skip versions which are not supported with the current version of Kubernetes
-	for version := range availableVersions {
-		var candidate *compatibility.TalosVersion
-
-		candidate, err = compatibility.ParseTalosVersion(&machine.VersionInfo{
-			Tag: version,
-		})
-		if err != nil {
-			return nil, fmt.Errorf("error parsing Talos version: %w", err)
-		}
-
-		if k8sVersion.SupportedWith(candidate) != nil {
-			delete(availableVersions, version)
+	if kubernetesEnabled {
+		if err = filterKubernetesCompatibleVersions(availableVersions, kubernetesVersion); err != nil {
+			return nil, err
 		}
 	}
 
@@ -102,6 +91,29 @@ func CalculateUpgradeVersions(ctx context.Context, r controller.Reader, logger *
 	})
 
 	return availableVersionsList, nil
+}
+
+// filterKubernetesCompatibleVersions drops the Talos versions which don't support the given Kubernetes version.
+func filterKubernetesCompatibleVersions(availableVersions map[string]semver.Version, kubernetesVersion string) error {
+	k8sVersion, err := compatibility.ParseKubernetesVersion(kubernetesVersion)
+	if err != nil {
+		return err
+	}
+
+	for version := range availableVersions {
+		candidate, parseErr := compatibility.ParseTalosVersion(&machine.VersionInfo{
+			Tag: version,
+		})
+		if parseErr != nil {
+			return fmt.Errorf("error parsing Talos version: %w", parseErr)
+		}
+
+		if k8sVersion.SupportedWith(candidate) != nil {
+			delete(availableVersions, version)
+		}
+	}
+
+	return nil
 }
 
 func getCandidates(talosVersionByID map[string]*omni.TalosVersion, sourceID string, currentVersion string) ([]string, error) {

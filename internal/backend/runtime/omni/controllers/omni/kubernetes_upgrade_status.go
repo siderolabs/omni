@@ -48,6 +48,10 @@ func NewKubernetesUpgradeStatusController() *KubernetesUpgradeStatusController {
 				return omni.NewCluster(upgradeStatus.Metadata().ID())
 			},
 			TransformExtraOutputFunc: func(ctx context.Context, r controller.ReaderWriter, logger *zap.Logger, cluster *omni.Cluster, upgradeStatus *omni.KubernetesUpgradeStatus) error {
+				if !omni.IsKubernetesEnabled(cluster) {
+					return xerrors.NewTaggedf[qtransform.SkipReconcileTag]("the cluster %q has Kubernetes disabled", cluster.Metadata().ID())
+				}
+
 				clusterConfigVersion, err := safe.ReaderGet[*omni.ClusterConfigVersion](ctx, r, omni.NewClusterConfigVersion(cluster.Metadata().ID()).Metadata())
 				if err != nil {
 					if state.IsNotFoundError(err) {

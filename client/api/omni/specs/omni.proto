@@ -872,6 +872,8 @@ message ClusterSecretsSpec {
 
   // Extra_certs holds extra cluster CAs to be used during CA rotation.
   Certs extra_certs = 3;
+  // KubernetesDisabled is set when the cluster doesn't run Kubernetes, so the secrets have no Kubernetes PKI.
+  bool kubernetes_disabled = 4;
 }
 
 // ImportedClusterSecretsSpec describes imported cluster secrets.

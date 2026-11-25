@@ -37,6 +37,11 @@ func NewBackupDataController() *BackupDataController {
 			TransformFunc: func(ctx context.Context, r controller.Reader, _ *zap.Logger, cluster *omni.Cluster, backupData *omni.BackupData) error {
 				clusterID := cluster.Metadata().ID()
 
+				// a cluster without etcd has nothing to back up
+				if !omni.IsEtcdEnabled(cluster) {
+					return xerrors.NewTaggedf[qtransform.SkipReconcileTag]("the cluster %q has etcd disabled", clusterID)
+				}
+
 				clusterUUID, err := safe.ReaderGetByID[*omni.ClusterUUID](ctx, r, clusterID)
 				if err != nil {
 					if state.IsNotFoundError(err) {

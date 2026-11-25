@@ -665,6 +665,7 @@ export type ClusterSecretsSpec = {
   data?: Uint8Array
   imported?: boolean
   extra_certs?: ClusterSecretsSpecCerts
+  kubernetes_disabled?: boolean
 }
 
 export type ImportedClusterSecretsSpec = {
