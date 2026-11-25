@@ -605,6 +605,7 @@ func (helper clusterMachineConfigControllerHelper) generateConfig(clusterMachine
 		InitialKubernetesVersion: initialKubernetesVersion,
 		ExtraGenOptions:          extraGenOptions,
 		IsControlPlane:           machineType == machineapi.TypeControlPlane,
+		KubernetesDisabled:       !omni.RunsKubernetes(clusterMachine),
 		SiderolinkEndpoint:       loadbalancer.TypedSpec().Value.SiderolinkEndpoint,
 		InstallDisk:              installDisk,
 		InstallImage:             installImage,
@@ -631,7 +632,8 @@ func (helper clusterMachineConfigControllerHelper) generateConfig(clusterMachine
 			return nil, fmt.Errorf("failed to patch machine config: %w", err)
 		}
 
-		if extraK8s := rotation.GetExtraCerts().GetK8S(); extraK8s != nil {
+		// a machine without Kubernetes has no Kubernetes config to accept the CA in
+		if extraK8s := rotation.GetExtraCerts().GetK8S(); extraK8s != nil && omni.RunsKubernetes(clusterMachine) {
 			cfg, err = rotatepatcher.K8sAddAcceptedCA(extraK8s.Crt)(cfg)
 			if err != nil {
 				return nil, fmt.Errorf("failed to add the accepted Kubernetes CA: %w", err)

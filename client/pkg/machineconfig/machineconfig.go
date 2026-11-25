@@ -25,6 +25,8 @@ type GenerateInput struct {
 	InstallImage             string
 	ExtraGenOptions          []generate.Option
 	IsControlPlane           bool
+	// KubernetesDisabled generates the config of a machine which runs neither Kubernetes nor etcd.
+	KubernetesDisabled bool
 }
 
 // GenerateOutput holds the output of the machine configuration generation.
@@ -49,6 +51,11 @@ func Generate(input GenerateInput) (GenerateOutput, error) {
 		return GenerateOutput{}, err
 	}
 
+	if input.KubernetesDisabled {
+		// Talos runs etcd only as a part of the Kubernetes control plane, so both are disabled together
+		versionContract = versionContract.DisableKubernetes().DisableEtcd()
+	}
+
 	genOptions = append(genOptions, generate.WithVersionContract(versionContract))
 
 	// For Talos 1.5+, enable KubePrism feature. It's not enabled by default in the machine generation.
@@ -63,10 +70,17 @@ func Generate(input GenerateInput) (GenerateOutput, error) {
 		genOptions = append(genOptions, generate.WithSkipUnattendedInstallConfig(true))
 	}
 
+	kubernetesVersion := input.InitialKubernetesVersion
+
+	// Talos requires a Kubernetes version, but doesn't use it when Kubernetes is disabled
+	if input.KubernetesDisabled && kubernetesVersion == "" {
+		kubernetesVersion = constants.DefaultKubernetesVersion
+	}
+
 	genInput, err := generate.NewInput(
 		input.ClusterID,
 		input.SiderolinkEndpoint,
-		input.InitialKubernetesVersion,
+		kubernetesVersion,
 		genOptions...,
 	)
 	if err != nil {

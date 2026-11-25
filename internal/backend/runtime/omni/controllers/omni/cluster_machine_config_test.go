@@ -9,6 +9,8 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,6 +18,7 @@ import (
 	"github.com/cosi-project/runtime/pkg/resource/rtestutils"
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
+	talosx509 "github.com/siderolabs/crypto/x509"
 	"github.com/siderolabs/gen/xslices"
 	"github.com/siderolabs/talos/pkg/machinery/config"
 	configconfig "github.com/siderolabs/talos/pkg/machinery/config/config"
@@ -28,6 +31,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/siderolabs/omni/client/api/omni/specs"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/siderolink"
 	siderolinkpkg "github.com/siderolabs/omni/client/pkg/siderolink"
@@ -402,6 +406,93 @@ func TestClusterMachineConfigGeneratePreserveFeatures(t *testing.T) {
 			rtestutils.AssertResource(ctx, t, tc.State, machines[0].Metadata().ID(), func(res *omni.ClusterMachineConfig, assertions *assert.Assertions) {
 				assertions.True(machineConfigOf(t, res).Machine().Features().DiskQuotaSupportEnabled())
 			})
+		},
+	)
+}
+
+func TestClusterMachineConfigKubernetesDisabled(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	t.Cleanup(cancel)
+
+	testutils.WithRuntime(
+		ctx, t, testutils.TestOptions{}, registerClusterMachineConfigControllers(t),
+		func(ctx context.Context, tc testutils.TestContext) {
+			_, machines := createConfigTestCluster(
+				ctx, t, tc.State, "no-kubernetes", 1, "1.15.0",
+				options.Modify(func(res *omni.ClusterMachine) error {
+					// the worker keeps running Kubernetes, the control plane doesn't
+					if strings.HasSuffix(res.Metadata().ID(), "-0") {
+						res.Metadata().Labels().Set(omni.LabelNoKubernetes, "")
+					}
+
+					return nil
+				}),
+			)
+
+			for i, machine := range machines {
+				expectKubernetes := i != 0
+
+				rtestutils.AssertResource(ctx, t, tc.State, machine.Metadata().ID(), func(res *omni.ClusterMachineConfig, assertions *assert.Assertions) {
+					cfg := machineConfigOf(t, res)
+
+					hasKubernetes := slices.ContainsFunc(cfg.Documents(), func(doc configconfig.Document) bool {
+						return strings.HasPrefix(doc.Kind(), "Kube")
+					})
+
+					assertions.Equal(expectKubernetes, hasKubernetes)
+				})
+			}
+
+			// a Kubernetes CA rotation adds the new CA as accepted only on the machines with Kubernetes
+			extraCA, err := talosx509.NewSelfSignedCertificateAuthority()
+			require.NoError(t, err)
+
+			for _, machine := range machines {
+				_, err = safe.StateUpdateWithConflicts(ctx, tc.State, omni.NewClusterMachineSecrets(machine.Metadata().ID()).Metadata(),
+					func(res *omni.ClusterMachineSecrets) error {
+						res.TypedSpec().Value.Rotation = &specs.ClusterMachineSecretsSpec_Rotation{
+							Component: specs.SecretRotationSpec_KUBERNETES_CA,
+							Phase:     specs.SecretRotationSpec_PRE_ROTATE,
+							ExtraCerts: &specs.ClusterSecretsSpec_Certs{
+								K8S: &specs.ClusterSecretsSpec_Certs_CA{Crt: extraCA.CrtPEM, Key: extraCA.KeyPEM},
+							},
+						}
+
+						return nil
+					})
+				require.NoError(t, err)
+			}
+
+			for i, machine := range machines {
+				expectKubernetes := i != 0
+
+				rtestutils.AssertResource(ctx, t, tc.State, machine.Metadata().ID(), func(res *omni.ClusterMachineConfig, assertions *assert.Assertions) {
+					assertions.Empty(res.TypedSpec().Value.GenerationError)
+
+					cfg := machineConfigOf(t, res)
+
+					hasKubernetes := slices.ContainsFunc(cfg.Documents(), func(doc configconfig.Document) bool {
+						return strings.HasPrefix(doc.Kind(), "Kube")
+					})
+
+					assertions.Equal(expectKubernetes, hasKubernetes)
+
+					v1alpha1Config := cfg.RawV1Alpha1()
+					if !assertions.NotNil(v1alpha1Config) {
+						return
+					}
+
+					// the config is generated for the rotation: it accepts the OS CA
+					assertions.NotEmpty(v1alpha1Config.MachineConfig.MachineAcceptedCAs)
+
+					if !expectKubernetes && v1alpha1Config.ClusterConfig != nil {
+						// Talos rejects the legacy cluster section on a machine without Kubernetes
+						assertions.Empty(v1alpha1Config.ClusterConfig.ClusterAcceptedCAs) //nolint:staticcheck // legacy config
+					}
+				})
+			}
 		},
 	)
 }
