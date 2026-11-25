@@ -99,9 +99,22 @@ func AssertKubernetesAPIAccessViaOmni(testCtx context.Context, omniClient *clien
 			identityList, err = safe.StateListAll[*omni.ClusterMachineIdentity](ctx, omniClient.Omni().State(), state.WithLabelQuery(resource.LabelEqual(omni.LabelCluster, clusterName)))
 			require.NoError(collect, err)
 
+			// only the machines which run Kubernetes are Kubernetes nodes
+			kubernetesMachines, listErr := safe.StateListAll[*omni.ClusterMachine](ctx, omniClient.Omni().State(), state.WithLabelQuery(
+				resource.LabelEqual(omni.LabelCluster, clusterName),
+				resource.LabelExists(omni.LabelNoKubernetes, resource.NotMatches),
+			))
+			require.NoError(collect, listErr)
+
 			nodeNamesInIdentities := make([]string, 0, identityList.Len())
 
 			identityList.ForEach(func(identity *omni.ClusterMachineIdentity) {
+				if _, ok := kubernetesMachines.Find(func(clusterMachine *omni.ClusterMachine) bool {
+					return clusterMachine.Metadata().ID() == identity.Metadata().ID()
+				}); !ok {
+					return
+				}
+
 				nodeNamesInIdentities = append(nodeNamesInIdentities, identity.TypedSpec().Value.GetNodename())
 			})
 
