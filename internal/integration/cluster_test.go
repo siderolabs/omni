@@ -123,9 +123,13 @@ func CreateCluster(testCtx context.Context, testOptions *TestOptions, options Cl
 
 		cluster := omni.NewCluster(options.Name)
 		cluster.TypedSpec().Value.TalosVersion = options.MachineOptions.TalosVersion
-		cluster.TypedSpec().Value.KubernetesVersion = options.MachineOptions.KubernetesVersion
 		cluster.TypedSpec().Value.Features = withEmbeddedDiscoveryService(options.Features)
 		cluster.TypedSpec().Value.BackupConfiguration = options.EtcdBackup
+
+		// a cluster without Kubernetes has no Kubernetes version
+		if omni.IsKubernetesEnabled(cluster) {
+			cluster.TypedSpec().Value.KubernetesVersion = options.MachineOptions.KubernetesVersion
+		}
 
 		require.NoError(st.Create(ctx, cluster))
 
@@ -183,9 +187,13 @@ func CreateClusterWithMachineClass(testCtx context.Context, st state.State, opti
 
 		cluster := omni.NewCluster(options.Name)
 		cluster.TypedSpec().Value.TalosVersion = options.MachineOptions.TalosVersion
-		cluster.TypedSpec().Value.KubernetesVersion = options.MachineOptions.KubernetesVersion
 		cluster.TypedSpec().Value.Features = withEmbeddedDiscoveryService(options.Features)
 		cluster.TypedSpec().Value.BackupConfiguration = options.EtcdBackup
+
+		// a cluster without Kubernetes has no Kubernetes version
+		if omni.IsKubernetesEnabled(cluster) {
+			cluster.TypedSpec().Value.KubernetesVersion = options.MachineOptions.KubernetesVersion
+		}
 
 		kubespanEnabler := omni.NewConfigPatch(fmt.Sprintf("%s-kubespan-enabler", options.Name))
 		kubespanEnabler.Metadata().Labels().Set(omni.LabelCluster, options.Name)
@@ -834,9 +842,35 @@ const nodeLabel = "omni-uuid"
 
 type bindMachineOptions struct {
 	clusterName, role, machineID, restoreFromEtcdBackupClusterID, talosVersion string
+
+	// machineSetID overrides the default machine set of the role.
+	machineSetID string
+
+	// kubernetes is the Kubernetes feature state of the machine set.
+	kubernetes specs.FeatureState
 }
 
 func bindMachine(ctx context.Context, t *testing.T, st state.State, bindOpts bindMachineOptions) {
+	id := omni.WorkersResourceID(bindOpts.clusterName)
+	if bindOpts.role == omni.LabelControlPlaneRole {
+		id = omni.ControlPlanesResourceID(bindOpts.clusterName)
+	}
+
+	if bindOpts.machineSetID != "" {
+		id = bindOpts.machineSetID
+	}
+
+	ms := omni.NewMachineSet(id)
+	ms.Metadata().Labels().Set(omni.LabelCluster, bindOpts.clusterName)
+	ms.Metadata().Labels().Set(bindOpts.role, "")
+	ms.TypedSpec().Value.Kubernetes = bindOpts.kubernetes
+
+	cluster, clusterErr := safe.StateGetByID[*omni.Cluster](ctx, st, bindOpts.clusterName)
+	require.NoError(t, clusterErr)
+
+	// the node labels are set in the Kubernetes node config, which a machine without Kubernetes must not have
+	runsKubernetes := omni.ResolveKubernetes(cluster, ms, nil)
+
 	installDiskConfig := omni.NewMachineInstallDiskConfig(bindOpts.machineID)
 
 	configPatchNodeLabels := omni.NewConfigPatch(
@@ -857,12 +891,14 @@ func bindMachine(ctx context.Context, t *testing.T, st state.State, bindOpts bin
 		return nil
 	})
 
-	createOrUpdate(ctx, t, st, configPatchNodeLabels, func(cps *omni.ConfigPatch) error {
-		cps.Metadata().Labels().Set(omni.LabelCluster, bindOpts.clusterName)
-		cps.Metadata().Labels().Set(omni.LabelClusterMachine, bindOpts.machineID)
+	if runsKubernetes {
+		createOrUpdate(ctx, t, st, configPatchNodeLabels, func(cps *omni.ConfigPatch) error {
+			cps.Metadata().Labels().Set(omni.LabelCluster, bindOpts.clusterName)
+			cps.Metadata().Labels().Set(omni.LabelClusterMachine, bindOpts.machineID)
 
-		return cps.TypedSpec().Value.SetUncompressedData(nodeLabelPatch(t, bindOpts.talosVersion, bindOpts.machineID))
-	})
+			return cps.TypedSpec().Value.SetUncompressedData(nodeLabelPatch(t, bindOpts.talosVersion, bindOpts.machineID))
+		})
+	}
 
 	createOrUpdate(ctx, t, st, configPatchHostname, func(cps *omni.ConfigPatch) error {
 		cps.Metadata().Labels().Set(omni.LabelCluster, bindOpts.clusterName)
@@ -870,15 +906,6 @@ func bindMachine(ctx context.Context, t *testing.T, st state.State, bindOpts bin
 
 		return cps.TypedSpec().Value.SetUncompressedData(hostnamePatch(t, bindOpts.talosVersion, machineHostname(bindOpts.clusterName, bindOpts.role, bindOpts.machineID)))
 	})
-
-	id := omni.WorkersResourceID(bindOpts.clusterName)
-	if bindOpts.role == omni.LabelControlPlaneRole {
-		id = omni.ControlPlanesResourceID(bindOpts.clusterName)
-	}
-
-	ms := omni.NewMachineSet(id)
-	ms.Metadata().Labels().Set(omni.LabelCluster, bindOpts.clusterName)
-	ms.Metadata().Labels().Set(bindOpts.role, "")
 
 	var bootstrapSpec *specs.MachineSetSpec_BootstrapSpec
 
@@ -904,6 +931,7 @@ func bindMachine(ctx context.Context, t *testing.T, st state.State, bindOpts bin
 		ms.Metadata().Labels().Set(bindOpts.role, "")
 
 		ms.TypedSpec().Value.UpdateStrategy = specs.MachineSetSpec_Rolling
+		ms.TypedSpec().Value.Kubernetes = bindOpts.kubernetes
 
 		if bootstrapSpec != nil {
 			ms.TypedSpec().Value.BootstrapSpec = bootstrapSpec
