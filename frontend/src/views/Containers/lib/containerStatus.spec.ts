@@ -5,11 +5,11 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  errorTone,
   healthAppearance,
   healthName,
   stateAppearance,
   stateName,
-  waitingText,
 } from './containerStatus'
 
 describe('stateAppearance', () => {
@@ -42,15 +42,6 @@ test.each([
 })
 
 test.each([
-  [undefined, undefined],
-  [[], undefined],
-  [['path: /run/x'], 'path: /run/x'],
-  [['path: /run/x', 'volume: data', 'network'], 'path: /run/x +2'],
-])('waitingText(%j)', (waitingFor, expected) => {
-  expect(waitingText(waitingFor)).toBe(expected)
-})
-
-test.each([
   ['healthy', 'Healthy'],
   ['degraded', 'Degraded'],
   ['something-new', 'something-new'],
@@ -67,4 +58,12 @@ test.each([
   ['something-new', { tone: 'info', glyph: 'unknown' }],
 ])('healthAppearance(%s)', (health, expected) => {
   expect(healthAppearance(health)).toEqual(expected)
+})
+
+test.each([
+  ['running', 'degraded', 'warning'],
+  ['backoff', 'healthy', 'danger'],
+  ['failed', undefined, 'danger'],
+])('errorTone(%s, %s)', (state, health, expected) => {
+  expect(errorTone(state, health)).toBe(expected)
 })

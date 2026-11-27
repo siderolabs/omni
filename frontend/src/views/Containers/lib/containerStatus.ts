@@ -104,11 +104,10 @@ export function healthAppearance(health?: string): StatusAppearance {
   }
 }
 
-/** The first unmet gate of a waiting container, counting the rest: "path: /run/x +2". */
-export function waitingText(waitingFor?: string[]) {
-  if (!waitingFor?.length) return
-
-  const extra = waitingFor.length - 1
-
-  return extra ? `${waitingFor[0]} +${extra}` : waitingFor[0]
+/**
+ * The tone of a container's error: a container that still runs while its error stands (a failing
+ * health check) needs attention, as its pill says; anything else with an error has failed.
+ */
+export function errorTone(state?: string, health?: string) {
+  return stateAppearance(state, health).tone === 'warning' ? 'warning' : 'danger'
 }

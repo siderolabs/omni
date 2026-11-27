@@ -8,9 +8,9 @@ included in the LICENSE file.
 import { computed } from 'vue'
 import WordHighlighter from 'vue-word-highlighter'
 
-import StatusGlyph from '@/components/Status/StatusGlyph.vue'
+import ErrorMessage from '@/views/Containers/components/ErrorMessage.vue'
 import type { ContainerRow } from '@/views/Containers/lib/containerRows'
-import { stateAppearance, waitingText } from '@/views/Containers/lib/containerStatus'
+import { errorTone } from '@/views/Containers/lib/containerStatus'
 
 const { row, search = '' } = defineProps<{
   row: ContainerRow
@@ -21,35 +21,22 @@ const { row, search = '' } = defineProps<{
 const error = computed(
   () => row.status.error || (row.status.exitCode ? `Exit ${row.status.exitCode}` : undefined),
 )
-const waiting = computed(() => waitingText(row.status.waitingFor))
-
-// A container that still runs while its error stands (a failing health check) needs attention,
-// as its pill says; anything else with an error has failed
-const needsAttention = computed(
-  () => stateAppearance(row.status.state, row.status.health).tone === 'warning',
-)
+// The first unmet gate, counting the rest
+const waitingFor = computed(() => row.status.waitingFor ?? [])
 </script>
 
 <template>
-  <!-- An inline message is neutral text, with the state's colour on the glyph alone. It wraps
-  rather than truncating: there's no tooltip, and a phone has no hover anyway. -->
-  <span v-if="error" class="flex items-start gap-micro">
-    <StatusGlyph
-      :glyph="needsAttention ? 'warning' : 'danger'"
-      :tone="needsAttention ? 'warning' : 'danger'"
-      class="mt-px shrink-0"
-      aria-hidden="true"
-    />
+  <ErrorMessage v-if="error" :tone="errorTone(row.status.state, row.status.health)">
     <WordHighlighter
       :query="search.trim()"
       :text-to-highlight="error"
       highlight-class="search-match"
-      class="font-mono wrap-anywhere"
     />
-  </span>
+  </ErrorMessage>
 
-  <span v-else-if="waiting" class="block wrap-anywhere">
+  <span v-else-if="waitingFor.length" class="block wrap-anywhere">
     Waiting for
-    <span class="font-mono">{{ waiting }}</span>
+    <span class="font-mono">{{ waitingFor[0] }}</span>
+    <template v-if="waitingFor.length > 1">and {{ waitingFor.length - 1 }} more</template>
   </span>
 </template>
