@@ -39,7 +39,7 @@ func AuthorizeRequest(next http.Handler, keyFunc KeyProvider, clusterUUIDResolve
 		authorization := req.Header.Get(authorizationHeader)
 
 		bearer, tok, ok := strings.Cut(authorization, " ")
-		if !ok || bearer != "Bearer" {
+		if !ok || strings.ToLower(bearer) != "bearer" {
 			ctxzap.Error(ctx, "invalid authorization header")
 
 			w.WriteHeader(http.StatusUnauthorized)
