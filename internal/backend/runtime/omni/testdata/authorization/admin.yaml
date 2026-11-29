@@ -138,6 +138,7 @@ resources:
       - MachineInstallDiskStatuses.omni.sidero.dev
       - MachineOperationStatuses.omni.sidero.dev
       - MachinePendingUpdates.omni.sidero.dev
+      - MachineRebootStatuses.omni.sidero.dev
       - MachineSetDestroyStatuses.omni.sidero.dev
       - MachineSetStatuses.omni.sidero.dev
       - MachineStatusLabels.omni.sidero.dev

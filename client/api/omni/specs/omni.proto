@@ -753,6 +753,20 @@ message MachineOperationStatusSpec {
   google.protobuf.Timestamp stage_started_at = 3;
 }
 
+// MachineRebootStatusSpec counts the reboots of a machine, as seen by the changes of its boot ID.
+message MachineRebootStatusSpec {
+  // BootId is the last boot ID seen for the machine. An empty boot ID in the snapshot does not replace it.
+  string boot_id = 1;
+  // RebootCount is the number of boot ID changes seen since TrackingSince.
+  // The reboots done while Omni could not reach the machine count as one.
+  uint32 reboot_count = 2;
+  // LastRebootDetectedAt is when Omni saw the last boot ID change.
+  // The reboot itself happened before, by up to the boot ID probe interval and the time the machine took to reconnect.
+  google.protobuf.Timestamp last_reboot_detected_at = 3;
+  // TrackingSince is when Omni saw the first boot ID of the machine.
+  google.protobuf.Timestamp tracking_since = 4;
+}
+
 message MachinePendingUpdatesSpec {
   message Upgrade {
     string from_schematic = 1;

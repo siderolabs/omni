@@ -444,49 +444,41 @@ func (s *managementServer) collectClusterResources(ctx context.Context, cluster 
 	}
 
 	for id := range machineIDs {
-		link, err := safe.ReaderGetByID[*siderolink.Link](ctx, st, id)
+		machineResources, err := collectMachineResources(ctx, st, id)
+		if err != nil {
+			return nil, err
+		}
+
+		resources = append(resources, machineResources...)
+	}
+
+	return resources, nil
+}
+
+// collectMachineResources collects the resources of the machine for the support bundle.
+// It stops at the first one which does not exist.
+func collectMachineResources(ctx context.Context, st state.State, id resource.ID) ([]resource.Resource, error) {
+	pointers := []resource.Pointer{
+		siderolink.NewLink(id, nil).Metadata(),
+		omni.NewMachineStatus(id).Metadata(),
+		system.NewResourceLabels[*omni.MachineStatus](id).Metadata(),
+		omni.NewMachineConfigGenOptions(id).Metadata(),
+		omni.NewMachineRebootStatus(id).Metadata(),
+	}
+
+	resources := make([]resource.Resource, 0, len(pointers))
+
+	for _, ptr := range pointers {
+		res, err := st.Get(ctx, ptr)
 		if err != nil {
 			if state.IsNotFoundError(err) {
-				continue
+				break
 			}
 
 			return nil, err
 		}
 
-		resources = append(resources, link)
-
-		machineStatus, err := safe.ReaderGetByID[*omni.MachineStatus](ctx, st, id)
-		if err != nil {
-			if state.IsNotFoundError(err) {
-				continue
-			}
-
-			return nil, err
-		}
-
-		resources = append(resources, machineStatus)
-
-		labels, err := safe.ReaderGetByID[*system.ResourceLabels[*omni.MachineStatus]](ctx, st, id)
-		if err != nil {
-			if state.IsNotFoundError(err) {
-				continue
-			}
-
-			return nil, err
-		}
-
-		resources = append(resources, labels)
-
-		machineConfigGenOptions, err := safe.ReaderGetByID[*omni.MachineConfigGenOptions](ctx, st, id)
-		if err != nil {
-			if state.IsNotFoundError(err) {
-				continue
-			}
-
-			return nil, err
-		}
-
-		resources = append(resources, machineConfigGenOptions)
+		resources = append(resources, res)
 	}
 
 	return resources, nil

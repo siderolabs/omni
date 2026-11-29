@@ -234,6 +234,7 @@ var resourceTypes = map[resource.Type]ResourceType{
 	omni.MachineLabelsType:                           {Verbs: AllVerbs, Group: MachineManagement},
 	omni.MachineOperationStatusType:                  {Cluster: ClusterByLabel, Verbs: Read, Group: Machines},
 	omni.MachinePendingUpdatesType:                   {Cluster: ClusterByLabel, Verbs: Read, Group: Clusters},
+	omni.MachineRebootStatusType:                     {Cluster: ClusterByMachine, Verbs: Read, Group: Machines},
 	omni.MachineRequestSetType:                       {Verbs: AllVerbs, Group: MachineManagement},
 	omni.MachineSetDestroyStatusType:                 {Verbs: Read, Group: Clusters},
 	omni.MachineSetNodeType:                          {Cluster: ClusterByLabel, Verbs: AllVerbs, Group: Clusters},

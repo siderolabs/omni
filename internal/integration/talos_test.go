@@ -1218,6 +1218,14 @@ func AssertMachineShouldBeInstalledInMaintenanceMode(testCtx context.Context, op
 			assertion.NotEmpty(bootID, "machine %q reports no boot ID", machineID)
 		})
 
+		var rebootCount uint32
+
+		rtestutils.AssertResource[*omni.MachineRebootStatus](ctx, t, omniState, machineID, func(status *omni.MachineRebootStatus, assertion *assert.Assertions) {
+			rebootCount = status.TypedSpec().Value.RebootCount
+
+			assertion.Equal(bootID, status.TypedSpec().Value.BootId, "machine %q reboot status does not track the current boot ID", machineID)
+		})
+
 		t.Logf("installing Talos version %q (in-memory version %q) to %q on maintenance machine %q", talosVersion, machineStatus.TypedSpec().Value.TalosVersion, disk, machineID)
 
 		lifecycle := omniClient.Management().MaintenanceLifecycle(
@@ -1247,6 +1255,12 @@ func AssertMachineShouldBeInstalledInMaintenanceMode(testCtx context.Context, op
 			// An empty boot ID means the collect task could not read it yet, so it does not prove a reboot.
 			assertion.NotEmpty(snapshot.TypedSpec().Value.BootId, "machine %q has no boot ID after the maintenance install", machineID)
 			assertion.NotEqual(bootID, snapshot.TypedSpec().Value.BootId, "machine %q has not rebooted after the maintenance install", machineID)
+		})
+
+		rtestutils.AssertResource[*omni.MachineRebootStatus](ctx, t, omniState, machineID, func(status *omni.MachineRebootStatus, assertion *assert.Assertions) {
+			assertion.NotEqual(bootID, status.TypedSpec().Value.BootId, "machine %q reboot status has not seen the reboot of the maintenance install", machineID)
+			assertion.Greater(status.TypedSpec().Value.RebootCount, rebootCount, "machine %q reboot status has not counted the reboot of the maintenance install", machineID)
+			assertion.NotNil(status.TypedSpec().Value.LastRebootDetectedAt, "machine %q reboot status has no last reboot time", machineID)
 		})
 
 		if outMachineID != nil {

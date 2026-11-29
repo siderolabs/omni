@@ -302,6 +302,7 @@ func NewRuntime(cfg *config.Params, talosClientFactory *talos.ClientFactory, dns
 		kubernetes.NewClusterManifestsStatusController(kubernetesRuntime),
 		clusterWorkloadProxyController,
 		omnictrl.NewMachineOperationStatusController(machineOperations),
+		omnictrl.NewMachineRebootStatusController(),
 	}
 
 	// register a destroy controller for each user-managed resource type

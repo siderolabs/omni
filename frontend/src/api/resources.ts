@@ -227,6 +227,7 @@ export const MachineInstallDiskStatusType = "MachineInstallDiskStatuses.omni.sid
 export const MachineLabelsType = "MachineLabels.omni.sidero.dev";
 export const MachineOperationStatusType = "MachineOperationStatuses.omni.sidero.dev";
 export const MachinePendingUpdatesType = "MachinePendingUpdates.omni.sidero.dev";
+export const MachineRebootStatusType = "MachineRebootStatuses.omni.sidero.dev";
 export const MachineRequestSetType = "MachineRequestSets.omni.sidero.dev";
 export const MachineRequestSetStatusType = "MachineRequestSetStatuses.omni.sidero.dev";
 export const ClusterMachineSecretsType = "ClusterMachineSecrets.omni.sidero.dev";

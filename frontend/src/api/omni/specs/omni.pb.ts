@@ -589,6 +589,13 @@ export type MachineOperationStatusSpec = {
   stage_started_at?: GoogleProtobufTimestamp.Timestamp
 }
 
+export type MachineRebootStatusSpec = {
+  boot_id?: string
+  reboot_count?: number
+  last_reboot_detected_at?: GoogleProtobufTimestamp.Timestamp
+  tracking_since?: GoogleProtobufTimestamp.Timestamp
+}
+
 export type MachinePendingUpdatesSpecUpgrade = {
   from_schematic?: string
   to_schematic?: string

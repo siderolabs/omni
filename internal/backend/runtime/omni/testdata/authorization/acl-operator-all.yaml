@@ -521,6 +521,7 @@ resources:
       - Links.omni.sidero.dev
       - MachineConfigExtractionStatuses.omni.sidero.dev
       - MachineConfigGenOptions.omni.sidero.dev
+      - MachineRebootStatuses.omni.sidero.dev
       - MachineStatusLabels.omni.sidero.dev
       - MachineStatusLinks.omni.sidero.dev
       - MachineStatusSnapshots.omni.sidero.dev

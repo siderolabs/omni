@@ -78,6 +78,7 @@ func init() {
 	registry.MustRegisterResource(MachinePendingUpdatesType, &MachinePendingUpdates{})
 	registry.MustRegisterResource(MachineSetType, &MachineSet{})
 	registry.MustRegisterResource(MachineOperationStatusType, &MachineOperationStatus{})
+	registry.MustRegisterResource(MachineRebootStatusType, &MachineRebootStatus{})
 	registry.MustRegisterResource(MachineSetDestroyStatusType, &MachineSetDestroyStatus{})
 	registry.MustRegisterResource(MachineSetNodeType, &MachineSetNode{})
 	registry.MustRegisterResource(MachineSetStatusType, &MachineSetStatus{})
