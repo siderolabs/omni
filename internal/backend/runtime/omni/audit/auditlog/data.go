@@ -35,6 +35,7 @@ type Data struct {
 	AuditLogAccess      *AuditLogAccess      `json:"audit_log_access,omitempty"`
 	KubeconfigIssuance  *KubeconfigIssuance  `json:"kubeconfig_issuance,omitempty"`
 	TalosconfigIssuance *TalosconfigIssuance `json:"talosconfig_issuance,omitempty"`
+	OIDCAuthentication  *OIDCAuthentication  `json:"oidc_authentication,omitempty"`
 	MigrationError      *MigrationError      `json:"migration_error,omitempty"`
 	EulaAcceptance      *EulaAcceptance      `json:"eula_acceptance,omitempty"`
 	Session             Session              `json:"session"`
@@ -212,6 +213,22 @@ type TalosconfigIssuance struct {
 	ClusterName string `json:"cluster_name,omitempty"`
 	Type        string `json:"type,omitempty"`
 	// Denied is set when the request was refused, so no talosconfig was issued.
+	Denied bool `json:"denied,omitempty"`
+}
+
+// Flows of an OIDC login recorded in [OIDCAuthentication].
+const (
+	// OIDCFlowRedirect is the login which ends with a redirect to the client.
+	OIDCFlowRedirect = "redirect"
+	// OIDCFlowKeyCode is the login which ends with a code the user types into the client.
+	OIDCFlowKeyCode = "key_code"
+)
+
+// OIDCAuthentication struct contains information about an OIDC login to a cluster which a user approved.
+type OIDCAuthentication struct {
+	ClusterName string `json:"cluster_name,omitempty"`
+	Flow        string `json:"flow,omitempty"`
+	// Denied is set when the request was refused, so the login was not approved.
 	Denied bool `json:"denied,omitempty"`
 }
 

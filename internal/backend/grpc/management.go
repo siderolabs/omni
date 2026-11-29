@@ -1798,6 +1798,7 @@ type AuditLogger interface {
 	AuditTalosAccess(ctx context.Context, access auditlog.TalosAccess) error
 	AuditKubeconfigIssuance(ctx context.Context, access auditlog.KubeconfigIssuance) error
 	AuditTalosconfigIssuance(ctx context.Context, issuance auditlog.TalosconfigIssuance) error
+	AuditOIDCAuthentication(ctx context.Context, authentication auditlog.OIDCAuthentication) error
 	AuditAuditLogAccess(ctx context.Context, filters auditlog.ReadFilters) error
 	AuditAuditLogFollow(ctx context.Context, fromID, startTsMs int64) error
 }
@@ -1862,6 +1863,8 @@ func auditLogEventType(e management.AuditLogEventType) auditlog.EventType {
 		return auditlog.EventTypeKubeconfigIssuance
 	case management.AuditLogEventType_AUDIT_LOG_EVENT_TYPE_TALOSCONFIG_ISSUANCE:
 		return auditlog.EventTypeTalosconfigIssuance
+	case management.AuditLogEventType_AUDIT_LOG_EVENT_TYPE_OIDC_AUTHENTICATION:
+		return auditlog.EventTypeOIDCAuthentication
 	}
 
 	return auditlog.EventTypeUnspecified

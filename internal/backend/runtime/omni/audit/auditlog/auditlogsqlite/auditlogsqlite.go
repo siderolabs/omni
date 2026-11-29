@@ -912,6 +912,8 @@ func extractClusterID(d *auditlog.Data) string {
 		return d.KubeconfigIssuance.ClusterName
 	case d.TalosconfigIssuance != nil:
 		return d.TalosconfigIssuance.ClusterName
+	case d.OIDCAuthentication != nil:
+		return d.OIDCAuthentication.ClusterName
 	case d.AuditLogAccess != nil:
 		return d.AuditLogAccess.ClusterID
 	case d.MachineSet != nil:

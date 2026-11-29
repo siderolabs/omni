@@ -452,6 +452,15 @@ func (w *AuditWrap) AuditTalosconfigIssuance(ctx context.Context, issuance audit
 	return w.log.AuditTalosconfigIssuance(ctx, issuance)
 }
 
+// AuditOIDCAuthentication logs an OIDC authentication event. It does nothing if the audit log is disabled.
+func (w *AuditWrap) AuditOIDCAuthentication(ctx context.Context, authentication auditlog.OIDCAuthentication) error {
+	if w.log == nil {
+		return nil
+	}
+
+	return w.log.AuditOIDCAuthentication(ctx, authentication)
+}
+
 // AuditAuditLogAccess logs an audit log access event. It does nothing if the audit log is disabled.
 func (w *AuditWrap) AuditAuditLogAccess(ctx context.Context, filters auditlog.ReadFilters) error {
 	if w.log == nil {

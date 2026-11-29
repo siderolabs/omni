@@ -92,6 +92,7 @@ const (
 	AuditLogEventType_AUDIT_LOG_EVENT_TYPE_AUDIT_LOG_ACCESS      AuditLogEventType = 8
 	AuditLogEventType_AUDIT_LOG_EVENT_TYPE_KUBECONFIG_ISSUANCE   AuditLogEventType = 9
 	AuditLogEventType_AUDIT_LOG_EVENT_TYPE_TALOSCONFIG_ISSUANCE  AuditLogEventType = 10
+	AuditLogEventType_AUDIT_LOG_EVENT_TYPE_OIDC_AUTHENTICATION   AuditLogEventType = 11
 )
 
 // Enum value maps for AuditLogEventType.
@@ -108,6 +109,7 @@ var (
 		8:  "AUDIT_LOG_EVENT_TYPE_AUDIT_LOG_ACCESS",
 		9:  "AUDIT_LOG_EVENT_TYPE_KUBECONFIG_ISSUANCE",
 		10: "AUDIT_LOG_EVENT_TYPE_TALOSCONFIG_ISSUANCE",
+		11: "AUDIT_LOG_EVENT_TYPE_OIDC_AUTHENTICATION",
 	}
 	AuditLogEventType_value = map[string]int32{
 		"AUDIT_LOG_EVENT_TYPE_UNSPECIFIED":           0,
@@ -121,6 +123,7 @@ var (
 		"AUDIT_LOG_EVENT_TYPE_AUDIT_LOG_ACCESS":      8,
 		"AUDIT_LOG_EVENT_TYPE_KUBECONFIG_ISSUANCE":   9,
 		"AUDIT_LOG_EVENT_TYPE_TALOSCONFIG_ISSUANCE":  10,
+		"AUDIT_LOG_EVENT_TYPE_OIDC_AUTHENTICATION":   11,
 	}
 )
 
@@ -4132,7 +4135,7 @@ const file_omni_management_management_proto_rawDesc = "" +
 	"\tBOOT_AUTO\x10\x00\x12\r\n" +
 	"\tBOOT_DUAL\x10\x01\x12\v\n" +
 	"\aBOOT_SD\x10\x02\x12\r\n" +
-	"\tBOOT_GRUB\x10\x03*\xc4\x03\n" +
+	"\tBOOT_GRUB\x10\x03*\xf2\x03\n" +
 	"\x11AuditLogEventType\x12$\n" +
 	" AUDIT_LOG_EVENT_TYPE_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bAUDIT_LOG_EVENT_TYPE_CREATE\x10\x01\x12\x1f\n" +
@@ -4145,7 +4148,8 @@ const file_omni_management_management_proto_rawDesc = "" +
 	"%AUDIT_LOG_EVENT_TYPE_AUDIT_LOG_ACCESS\x10\b\x12,\n" +
 	"(AUDIT_LOG_EVENT_TYPE_KUBECONFIG_ISSUANCE\x10\t\x12-\n" +
 	")AUDIT_LOG_EVENT_TYPE_TALOSCONFIG_ISSUANCE\x10\n" +
-	"*\xd7\x02\n" +
+	"\x12,\n" +
+	"(AUDIT_LOG_EVENT_TYPE_OIDC_AUTHENTICATION\x10\v*\xd7\x02\n" +
 	"\x14AuditLogOrderByField\x12(\n" +
 	"$AUDIT_LOG_ORDER_BY_FIELD_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dAUDIT_LOG_ORDER_BY_FIELD_DATE\x10\x01\x12'\n" +

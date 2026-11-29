@@ -228,6 +228,25 @@ func (l *Log) AuditTalosconfigIssuance(ctx context.Context, issuance auditlog.Ta
 	})
 }
 
+// AuditOIDCAuthentication logs OIDC authentication events.
+func (l *Log) AuditOIDCAuthentication(ctx context.Context, authentication auditlog.OIDCAuthentication) error {
+	data := extractData(ctx, options{
+		userAgent:     internalAgent,
+		newDataIfNone: true,
+	})
+	if data == nil {
+		return nil
+	}
+
+	data.OIDCAuthentication = &authentication
+
+	return l.auditLogger.Write(ctx, auditlog.Event{
+		Type:       auditlog.EventTypeOIDCAuthentication.SQLString(),
+		TimeMillis: time.Now().UnixMilli(),
+		Data:       data,
+	})
+}
+
 // AuditAuditLogAccess logs the audit log access event.
 func (l *Log) AuditAuditLogAccess(ctx context.Context, filters auditlog.ReadFilters) error {
 	// the query bounds have millisecond precision, format the logged range accordingly

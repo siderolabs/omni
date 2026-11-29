@@ -113,6 +113,13 @@ func WithLifecycleManager(m LifecycleManager) ManagementServerOption {
 	}
 }
 
+type OIDCServer = oidcServer
+
+// NewOIDCServer is exported for testing.
+func NewOIDCServer(provider OIDCProvider, auditor OIDCAuthenticationAuditor, logger *zap.Logger) *OIDCServer {
+	return &oidcServer{provider: provider, auditor: auditor, logger: logger}
+}
+
 type ImageFactoryServer = imageFactoryServer
 
 // NewImageFactoryServer is exported for testing.

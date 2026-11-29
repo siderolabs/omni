@@ -11,6 +11,7 @@ export type AuditLogEvent =
   | 'audit_log_access'
   | 'kubeconfig_issuance'
   | 'talosconfig_issuance'
+  | 'oidc_authentication'
   | 'create'
   | 'destroy'
   | 'update_with_conflicts'

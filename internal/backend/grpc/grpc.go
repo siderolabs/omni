@@ -99,6 +99,8 @@ func MakeServiceServers(
 		),
 		&oidcServer{
 			provider: oidcProvider,
+			auditor:  auditor,
+			logger:   logger.With(logging.Component("oidc_server")),
 		},
 		newImageFactoryServer(omniRuntime.ValidatedState(), imageFactoryClients, logger.With(logging.Component("image_factory_server"))),
 		newManagementServer(

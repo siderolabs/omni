@@ -35,15 +35,13 @@ function getMarkerClassForEvent(event: AuditLogEvent) {
     case 'teardown':
       return 'bg-series-3'
     case 'k8s_access':
-      return 'bg-series-4'
     case 'talos_access':
-      return 'bg-series-5'
     case 'audit_log_access':
-      return 'bg-series-6'
+      return 'bg-series-4'
     case 'kubeconfig_issuance':
-      return 'bg-series-7'
     case 'talosconfig_issuance':
-      return 'bg-series-8'
+    case 'oidc_authentication':
+      return 'bg-series-5'
     default:
       const unhandled: never = event
 

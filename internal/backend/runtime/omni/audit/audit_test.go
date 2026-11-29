@@ -611,6 +611,73 @@ func TestTalosconfigIssuanceIsAudited(t *testing.T) {
 	assert.Equal(t, "break_glass", talosconfigIssuance["type"])
 }
 
+// TestOIDCAuthenticationIsAudited checks that an OIDC login is recorded with the session of the user who approved it, and
+// that it is found by its cluster and by its event type.
+func TestOIDCAuthenticationIsAudited(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		denied bool
+	}{
+		{name: "approved"},
+		{name: "refused", denied: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			l := must.Value(audit.NewLog(t.Context(), config.LogsAudit{Enabled: new(true)}, testDB(t), zaptest.NewLogger(t)))(t)
+
+			ctx := ctxstore.WithValue(t.Context(), &auditlog.Data{
+				Session: auditlog.Session{UserAgent: "Mozilla/5.0", Email: "user@example.com"},
+			})
+
+			require.NoError(t, l.AuditOIDCAuthentication(ctx, auditlog.OIDCAuthentication{
+				ClusterName: "cluster1",
+				Flow:        auditlog.OIDCFlowKeyCode,
+				Denied:      test.denied,
+			}))
+
+			// an entry of another cluster and type, which the filters leave out
+			require.NoError(t, l.AuditTalosAccess(ctx, auditlog.TalosAccess{ClusterName: "cluster2"}))
+
+			rdr, err := l.Reader(t.Context(), auditlog.ReadFilters{
+				End:       time.Now().Add(5 * time.Second),
+				ClusterID: "cluster1",
+				EventType: auditlog.EventTypeOIDCAuthentication,
+			})
+			require.NoError(t, err)
+
+			t.Cleanup(func() { require.NoError(t, rdr.Close()) })
+
+			line, err := rdr.Read()
+			require.NoError(t, err)
+
+			var event map[string]any
+
+			require.NoError(t, json.Unmarshal(line, &event))
+			require.Equal(t, "oidc_authentication", event["event_type"])
+
+			_, err = rdr.Read()
+			require.ErrorIs(t, err, io.EOF)
+
+			eventData, ok := event["event_data"].(map[string]any)
+			require.True(t, ok)
+
+			session, ok := eventData["session"].(map[string]any)
+			require.True(t, ok)
+			require.Equal(t, "user@example.com", session["email"])
+
+			authentication, ok := eventData["oidc_authentication"].(map[string]any)
+			require.True(t, ok)
+			require.Equal(t, "cluster1", authentication["cluster_name"])
+			require.Equal(t, "key_code", authentication["flow"])
+
+			if test.denied {
+				require.Equal(t, true, authentication["denied"])
+			} else {
+				require.NotContains(t, authentication, "denied")
+			}
+		})
+	}
+}
+
 func TestAuditLogAccessIsAudited(t *testing.T) {
 	config := config.LogsAudit{
 		Enabled: new(true),

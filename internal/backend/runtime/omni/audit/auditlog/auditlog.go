@@ -58,6 +58,7 @@ const (
 	EventTypeAuditLogAccess                // "audit_log_access"
 	EventTypeKubeconfigIssuance            // "kubeconfig_issuance"
 	EventTypeTalosconfigIssuance           // "talosconfig_issuance"
+	EventTypeOIDCAuthentication            // "oidc_authentication"
 )
 
 // SQLString returns the string stored in the database for this event type.
@@ -85,6 +86,8 @@ func (e EventType) SQLString() string {
 		return "kubeconfig_issuance"
 	case EventTypeTalosconfigIssuance:
 		return "talosconfig_issuance"
+	case EventTypeOIDCAuthentication:
+		return "oidc_authentication"
 	}
 
 	return ""

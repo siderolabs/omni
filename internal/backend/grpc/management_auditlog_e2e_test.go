@@ -257,6 +257,10 @@ func (a *e2eAuditor) AuditTalosconfigIssuance(context.Context, auditlog.Taloscon
 	return nil
 }
 
+func (a *e2eAuditor) AuditOIDCAuthentication(context.Context, auditlog.OIDCAuthentication) error {
+	return nil
+}
+
 func (a *e2eAuditor) AuditAuditLogAccess(context.Context, auditlog.ReadFilters) error { return nil }
 
 func (a *e2eAuditor) AuditAuditLogFollow(context.Context, int64, int64) error { return nil }

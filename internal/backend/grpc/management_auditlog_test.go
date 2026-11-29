@@ -503,6 +503,10 @@ func (a *auditLogAccessAuditor) AuditTalosconfigIssuance(context.Context, auditl
 	return nil
 }
 
+func (a *auditLogAccessAuditor) AuditOIDCAuthentication(context.Context, auditlog.OIDCAuthentication) error {
+	return nil
+}
+
 func (a *auditLogAccessAuditor) AuditAuditLogAccess(_ context.Context, filters auditlog.ReadFilters) error {
 	a.accessFilters = &filters
 
