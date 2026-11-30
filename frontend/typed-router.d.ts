@@ -104,6 +104,7 @@ declare module 'vue-router/auto-routes' {
       | 'NodeOverview'
       | 'NodePatches'
       | 'NodePendingUpdates'
+      | 'NodeVirtualMachines'
       | 'Nodes'
       | 'Pods'
       | 'ServiceAccounts'
@@ -152,6 +153,7 @@ declare module 'vue-router/auto-routes' {
       | 'NodeOverview'
       | 'NodePatches'
       | 'NodePendingUpdates'
+      | 'NodeVirtualMachines'
       | 'Nodes'
       | 'Pods'
     >,
@@ -187,6 +189,7 @@ declare module 'vue-router/auto-routes' {
       | 'NodeOverview'
       | 'NodePatches'
       | 'NodePendingUpdates'
+      | 'NodeVirtualMachines'
     >,
     'NodeOverview': RouteRecordInfo<
       'NodeOverview',
@@ -275,6 +278,13 @@ declare module 'vue-router/auto-routes' {
     'NodePendingUpdates': RouteRecordInfo<
       'NodePendingUpdates',
       '/clusters/:cluster/machine/:machine/pending-updates',
+      { cluster: ParamValue<true>, machine: ParamValue<true> },
+      { cluster: ParamValue<false>, machine: ParamValue<false> },
+      | never
+    >,
+    'NodeVirtualMachines': RouteRecordInfo<
+      'NodeVirtualMachines',
+      '/clusters/:cluster/machine/:machine/virtual-machines',
       { cluster: ParamValue<true>, machine: ParamValue<true> },
       { cluster: ParamValue<false>, machine: ParamValue<false> },
       | never
@@ -813,6 +823,7 @@ declare module 'vue-router/auto-routes' {
         | 'NodeOverview'
         | 'NodePatches'
         | 'NodePendingUpdates'
+        | 'NodeVirtualMachines'
         | 'Nodes'
         | 'Pods'
         | 'ServiceAccounts'
@@ -894,6 +905,7 @@ declare module 'vue-router/auto-routes' {
         | 'NodeOverview'
         | 'NodePatches'
         | 'NodePendingUpdates'
+        | 'NodeVirtualMachines'
         | 'Nodes'
         | 'Pods'
         | 'ServiceAccounts'
@@ -946,6 +958,7 @@ declare module 'vue-router/auto-routes' {
         | 'NodeOverview'
         | 'NodePatches'
         | 'NodePendingUpdates'
+        | 'NodeVirtualMachines'
         | 'Nodes'
         | 'Pods'
       views:
@@ -985,6 +998,7 @@ declare module 'vue-router/auto-routes' {
         | 'NodeOverview'
         | 'NodePatches'
         | 'NodePendingUpdates'
+        | 'NodeVirtualMachines'
       views:
         | 'default'
       pathParamNames:
@@ -1089,6 +1103,14 @@ declare module 'vue-router/auto-routes' {
     'src/pages/(authenticated)/clusters/[cluster]/machine/[machine]/pending-updates.vue': {
       routes:
         | 'NodePendingUpdates'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/(authenticated)/clusters/[cluster]/machine/[machine]/virtual-machines.vue': {
+      routes:
+        | 'NodeVirtualMachines'
       views:
         | never
       pathParamNames:

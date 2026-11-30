@@ -11,6 +11,7 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/resources/config"
 	"github.com/siderolabs/talos/pkg/machinery/resources/containers"
 	"github.com/siderolabs/talos/pkg/machinery/resources/hardware"
+	"github.com/siderolabs/talos/pkg/machinery/resources/hypervisor"
 	"github.com/siderolabs/talos/pkg/machinery/resources/k8s"
 	"github.com/siderolabs/talos/pkg/machinery/resources/kubespan"
 	"github.com/siderolabs/talos/pkg/machinery/resources/network"
@@ -75,6 +76,12 @@ const (
 	_ = containers.ContainerImageStatusType
 	// tsgen:TalosContainerInstanceStatusType
 	_ = containers.ContainerInstanceStatusType
+	// tsgen:TalosVirtualMachineSpecType
+	_ = hypervisor.VirtualMachineSpecType
+	// tsgen:TalosVirtualMachineStatusType
+	_ = hypervisor.VirtualMachineStatusType
+	// tsgen:TalosVirtualMachinePowerOverrideType
+	_ = hypervisor.VirtualMachinePowerOverrideType
 
 	// Resource ids.
 	// tsgen:TalosNodenameID
@@ -117,4 +124,6 @@ const (
 	_ = constants.TalosContainersContainerdNamespace
 	// tsgen:TalosContainersLogPrefix
 	_ = constants.TalosContainersLogPrefix
+	// tsgen:TalosHypervisorNamespace
+	_ = hypervisor.NamespaceName
 )

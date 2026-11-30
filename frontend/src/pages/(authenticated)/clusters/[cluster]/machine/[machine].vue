@@ -26,6 +26,7 @@ import { useResourceWatch } from '@/methods/useResourceWatch'
 import { provideMachineContainers } from '@/views/Containers/lib/machineContainers'
 import MachinePageNav, { type MachinePageTab } from '@/views/Machines/components/MachinePageNav.vue'
 import NodesHeader from '@/views/Nodes/NodesHeader.vue'
+import { provideMachineVirtualMachines } from '@/views/VirtualMachines/lib/machineVirtualMachines'
 
 definePage({ name: 'NodeDetails' })
 
@@ -79,9 +80,28 @@ const containersTab = computed<MachinePageTab[]>(() =>
     : [],
 )
 
+const { data: virtualMachines } = provideMachineVirtualMachines(
+  machineId,
+  () => machine.value?.spec.talos_version,
+)
+
+// Virtual Machines shows only when the machine has some, or when its page is open by URL
+const virtualMachinesTab = computed<MachinePageTab[]>(() =>
+  virtualMachines.value.length || route.name === 'NodeVirtualMachines'
+    ? [
+        {
+          name: 'Virtual Machines',
+          count: virtualMachines.value.length || undefined,
+          pages: [{ name: 'Virtual Machines', route: 'NodeVirtualMachines' }],
+        },
+      ]
+    : [],
+)
+
 const tabs = computed<MachinePageTab[]>(() => [
   { name: 'Overview', pages: [{ name: 'Overview', route: 'NodeOverview' }] },
   ...containersTab.value,
+  ...virtualMachinesTab.value,
   { name: 'Monitor', pages: [{ name: 'Monitor', route: 'NodeMonitor' }] },
   { name: 'Logs', pages: [{ name: 'Logs', route: 'NodeLogs' }] },
   {

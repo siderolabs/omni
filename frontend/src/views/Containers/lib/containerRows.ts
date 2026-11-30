@@ -11,8 +11,8 @@ import type {
   ContainerInstanceStatusSpec,
   ContainerStatusSpec,
 } from '@/api/talos/containers.pb'
+import { formatSince } from '@/methods/time'
 import { type ContainerMetrics, formatCPU, statsKey } from '@/views/Containers/lib/containerStats'
-import { formatSince } from '@/views/Containers/lib/containerStatus'
 
 /** A container, with what Talos reports about its image and its newest instance. */
 export interface ContainerRow {

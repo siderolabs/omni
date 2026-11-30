@@ -32,12 +32,13 @@ import TAlert from '@/components/TAlert.vue'
 import TInput from '@/components/TInput/TInput.vue'
 import { useResourceSearch } from '@/methods/resource/useResourceSearch'
 import { useResourceSort } from '@/methods/resource/useResourceSort'
+import { formatSince } from '@/methods/time'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 import ContainerDetailCell from '@/views/Containers/components/ContainerDetailCell.vue'
 import ContainerImage from '@/views/Containers/components/ContainerImage.vue'
 import { containerRows, imageRef, rowSummary } from '@/views/Containers/lib/containerRows'
 import { formatCPU } from '@/views/Containers/lib/containerStats'
-import { formatSince, stateAppearance, stateName } from '@/views/Containers/lib/containerStatus'
+import { stateAppearance, stateName } from '@/views/Containers/lib/containerStatus'
 import {
   containerHealthFilterOptions,
   containerSortOptions,
