@@ -173,7 +173,10 @@ func (sp *SessionProvider) CreateSession(w http.ResponseWriter, r *http.Request,
 
 	samlAssertion := auth.NewSAMLAssertion(session)
 
-	samlAssertion.TypedSpec().Value.Data, err = json.Marshal(assertion)
+	stored := *assertion
+	stored.Signature = nil // already verified, and an etree element does not survive a JSON round trip
+
+	samlAssertion.TypedSpec().Value.Data, err = json.Marshal(stored)
 	if err != nil {
 		return err
 	}

@@ -2,15 +2,8 @@ module github.com/siderolabs/omni
 
 go 1.27.4
 
-replace (
-	// forked saml library that has the fix for Fusion Auth ACS parsing (crewjam/saml#626)
-	// signs the HTTP-Redirect binding for AuthnRequest and LogoutRequest correctly,
-	// and rejects an empty LogoutResponse instead of panicking
-	github.com/crewjam/saml => github.com/oguzkilcan/saml v0.0.0-20260930104004-b436c893de5c
-
-	// use nested module
-	github.com/siderolabs/omni/client => ./client
-)
+// use nested module
+replace github.com/siderolabs/omni/client => ./client
 
 tool github.com/atombender/go-jsonschema
 
@@ -218,7 +211,6 @@ require (
 	github.com/lestrrat-go/jwx/v3 v3.1.1 // indirect
 	github.com/lestrrat-go/option/v2 v2.0.0 // indirect
 	github.com/liggitt/tabwriter v0.0.0-20181228230101-89fcab3d43de // indirect
-	github.com/mattermost/xml-roundtrip-validator v0.1.0 // indirect
 	github.com/mattn/go-colorable v0.1.16 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/mdlayher/ethtool v0.7.0 // indirect
@@ -302,7 +294,6 @@ require (
 	gopkg.in/inf.v0 v0.9.1 // indirect
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
-	gotest.tools/v3 v3.5.2 // indirect
 	k8s.io/apiextensions-apiserver v0.37.2 // indirect
 	k8s.io/cli-runtime v0.37.2 // indirect
 	k8s.io/component-base v0.37.2 // indirect

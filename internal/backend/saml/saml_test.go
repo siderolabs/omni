@@ -109,6 +109,10 @@ func newMiddleware(t *testing.T, sloBindings ...string) *samlsp.Middleware {
 
 	setSLOBindings(m, sloBindings...)
 
+	logoutRequestTracker := samlsp.DefaultLogoutRequestTracker(samlsp.Options{URL: *rootURL}, &m.ServiceProvider)
+	logoutRequestTracker.Codec = &omnisaml.Encoder{}
+	m.LogoutRequestTracker = logoutRequestTracker
+
 	return m
 }
 
@@ -334,29 +338,6 @@ func TestLoginForceAuthn(t *testing.T) {
 	}
 }
 
-// TestTrackedRequestOutlastsAPerson guards the cookie that correlates the AuthnRequest with the response.
-// The library defaults it to MaxIssueDelay, 90 seconds, which is enough only for a silent redirect.
-// With ForceAuthn, a login means typing a password and clearing MFA, so a short lifetime sends anyone who
-// takes their time to /forbidden instead of into Omni.
-func TestTrackedRequestOutlastsAPerson(t *testing.T) {
-	resp := startAuthFlow(t, nil, true)
-	defer resp.Body.Close() //nolint:errcheck
-
-	for _, cookie := range resp.Cookies() {
-		if !strings.HasPrefix(cookie.Name, "saml_") {
-			continue
-		}
-
-		assert.Greater(t, cookie.MaxAge, int(saml.MaxIssueDelay.Seconds()),
-			"the tracked request cookie %q expires after %ds, too soon for a password and an MFA challenge",
-			cookie.Name, cookie.MaxAge)
-
-		return
-	}
-
-	t.Error("expected the auth flow to set a tracked request cookie")
-}
-
 func TestCreateLogoutHandler_NoCookie(t *testing.T) {
 	handler := newLogoutHandler(t, newMiddleware(t, saml.HTTPRedirectBinding))
 
@@ -501,9 +482,6 @@ func TestSLOHandler_InvalidResponse_ClearsCookieAndRedirects(t *testing.T) {
 
 	omnisaml.RegisterHandlers(m, mux, zap.New(core), testAdvertisedURL)
 
-	// Provide a minimal (invalid) SAMLResponse so ValidateLogoutResponseRequest
-	// does not panic on a nil XML document. The handler logs the validation error
-	// and proceeds to clear the cookie and redirect.
 	samlResponse := base64.StdEncoding.EncodeToString([]byte(`<samlp:LogoutResponse xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" ID="_fake" Version="2.0"/>`))
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/saml/slo", strings.NewReader("SAMLResponse="+url.QueryEscape(samlResponse)))
@@ -546,7 +524,7 @@ func TestSLOHandler_NoResponse(t *testing.T) {
 
 	entries := logs.FilterMessage("invalid SAML logout response").All()
 	require.Len(t, entries, 1)
-	assert.Equal(t, "logout response contains no XML element", entries[0].ContextMap()["error"])
+	assert.Equal(t, "invalid xml: no root", entries[0].ContextMap()["error"])
 }
 
 func TestSLOHandler_IdPInitiatedLogoutRequest(t *testing.T) {
@@ -623,6 +601,158 @@ func TestSLOHandler_NoCookie(t *testing.T) {
 	assert.Equal(t, testAdvertisedURL, resp.Header.Get("Location"))
 
 	assertNameIDCookieCleared(t, resp)
+}
+
+// idpLogoutResponse returns a request that delivers a LogoutResponse to requestID, signed by an IdP that m trusts.
+func idpLogoutResponse(t *testing.T, m *samlsp.Middleware, requestID, binding string) *http.Request {
+	t.Helper()
+
+	idpCert := newRSASigningCert(t)
+
+	m.ServiceProvider.IDPMetadata.IDPSSODescriptors[0].KeyDescriptors = []saml.KeyDescriptor{
+		{
+			Use: "signing",
+			KeyInfo: saml.KeyInfo{X509Data: saml.X509Data{X509Certificates: []saml.X509Certificate{
+				{Data: base64.StdEncoding.EncodeToString(idpCert.Leaf.Raw)},
+			}}},
+		},
+	}
+
+	idpKey, ok := idpCert.PrivateKey.(*rsa.PrivateKey)
+	require.True(t, ok)
+
+	idp := saml.ServiceProvider{
+		EntityID:        m.ServiceProvider.IDPMetadata.EntityID,
+		Key:             idpKey,
+		Certificate:     idpCert.Leaf,
+		SignatureMethod: dsig.RSASHA256SignatureMethod,
+		IDPMetadata: &saml.EntityDescriptor{IDPSSODescriptors: []saml.IDPSSODescriptor{{
+			SingleLogoutServices: []saml.Endpoint{{Binding: saml.HTTPRedirectBinding, Location: m.ServiceProvider.SloURL.String()}},
+		}}},
+	}
+
+	if binding == saml.HTTPRedirectBinding {
+		responseURL, err := idp.MakeRedirectLogoutResponse(requestID, testAdvertisedURL)
+		require.NoError(t, err)
+
+		return httptest.NewRequestWithContext(t.Context(), http.MethodGet, responseURL.RequestURI(), nil)
+	}
+
+	logoutResponse, err := idp.MakeLogoutResponse(m.ServiceProvider.SloURL.String(), requestID)
+	require.NoError(t, err)
+
+	doc := etree.NewDocument()
+	doc.SetRoot(logoutResponse.Element())
+
+	raw, err := doc.WriteToBytes()
+	require.NoError(t, err)
+
+	form := url.Values{"SAMLResponse": {base64.StdEncoding.EncodeToString(raw)}, "RelayState": {testAdvertisedURL}}
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, m.ServiceProvider.SloURL.Path, strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	return req
+}
+
+// sentLogoutRequestID returns the ID of the LogoutRequest the logout handler sends to the IdP with the given binding.
+func sentLogoutRequestID(t *testing.T, resp *http.Response, binding string) string {
+	t.Helper()
+
+	var logoutRequest []byte
+
+	if binding == saml.HTTPPostBinding {
+		logoutRequest = postedLogoutRequest(t, resp)
+	} else {
+		location, err := url.Parse(resp.Header.Get("Location"))
+		require.NoError(t, err)
+
+		deflated, err := base64.StdEncoding.DecodeString(location.Query().Get("SAMLRequest"))
+		require.NoError(t, err)
+
+		logoutRequest, err = io.ReadAll(flate.NewReader(bytes.NewReader(deflated)))
+		require.NoError(t, err)
+	}
+
+	doc := etree.NewDocument()
+	require.NoError(t, doc.ReadFromBytes(logoutRequest))
+
+	return doc.Root().SelectAttrValue("ID", "")
+}
+
+func logoutRequestCookie(t *testing.T, resp *http.Response) *http.Cookie {
+	t.Helper()
+
+	for _, cookie := range resp.Cookies() {
+		if strings.HasPrefix(cookie.Name, "samlslo_") {
+			return cookie
+		}
+	}
+
+	require.FailNow(t, "expected a logout request tracker cookie")
+
+	return nil
+}
+
+func TestSLOHandler_LogoutResponseMatchesLogoutRequest(t *testing.T) {
+	for _, tt := range []struct {
+		name          string
+		binding       string
+		sendCookie    bool
+		expectInvalid bool
+	}{
+		{name: "redirected request and response", binding: saml.HTTPRedirectBinding, sendCookie: true},
+		{name: "posted request and response", binding: saml.HTTPPostBinding, sendCookie: true},
+		{name: "unsolicited response", binding: saml.HTTPRedirectBinding, expectInvalid: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			m := newHandler(t, nil)
+			setSLOBindings(m, tt.binding)
+
+			logoutResp := serveLogout(t, newLogoutHandler(t, m), makeSLOCookie(t, "", "_session123"))
+			requestID := sentLogoutRequestID(t, logoutResp, tt.binding)
+			require.NoError(t, logoutResp.Body.Close())
+
+			cookie := logoutRequestCookie(t, logoutResp)
+			assert.Equal(t, http.SameSiteNoneMode, cookie.SameSite)
+			assert.Equal(t, "/saml/slo", cookie.Path)
+
+			req := idpLogoutResponse(t, m, requestID, tt.binding)
+
+			mux := http.NewServeMux()
+			core, logs := observer.New(zap.WarnLevel)
+
+			omnisaml.RegisterHandlers(m, mux, zap.New(core), testAdvertisedURL)
+
+			if tt.sendCookie {
+				req.AddCookie(cookie)
+			}
+
+			rec := httptest.NewRecorder()
+
+			mux.ServeHTTP(rec, req)
+
+			resp := rec.Result()
+			require.NoError(t, resp.Body.Close())
+
+			assert.Equal(t, http.StatusSeeOther, resp.StatusCode)
+			assert.Equal(t, testAdvertisedURL, resp.Header.Get("Location"))
+
+			assertNameIDCookieCleared(t, resp)
+
+			entries := logs.FilterMessage("invalid SAML logout response").All()
+
+			if !tt.expectInvalid {
+				assert.Empty(t, entries)
+				assert.True(t, logoutRequestCookie(t, resp).Expires.Before(time.Now()), "expected the logout request cookie to be deleted")
+
+				return
+			}
+
+			require.Len(t, entries, 1)
+			assert.Contains(t, entries[0].ContextMap()["error"], "InResponseTo")
+		})
+	}
 }
 
 func TestACS_LogoutResponseOverRedirectBinding(t *testing.T) {

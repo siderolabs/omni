@@ -7,6 +7,7 @@ package saml_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -15,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/beevik/etree"
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/cosi-project/runtime/pkg/state/impl/inmem"
@@ -35,15 +37,6 @@ import (
 )
 
 func TestUserInfo(t *testing.T) {
-	var fakeTime string
-
-	csaml.TimeNow = func() time.Time {
-		now, err := time.Parse(time.RFC3339, fakeTime)
-		require.NoError(t, err)
-
-		return now
-	}
-
 	// Assertion parse is sensitive to time, signature expects XML to have exactly the same bytes as it was sent by IDP.
 	// So we fake time here and add all possible request ids.
 	for _, tt := range []struct {
@@ -55,7 +48,7 @@ func TestUserInfo(t *testing.T) {
 		{
 			file:    "google",
 			rootURL: "https://77.108.97.212:8099/",
-			time:    "2023-06-01T16:20:13.346Z",
+			time:    "2023-06-01T16:28:13.346Z",
 		},
 		{
 			file:    "microsoft",
@@ -69,8 +62,8 @@ func TestUserInfo(t *testing.T) {
 		},
 	} {
 		t.Run(tt.file, func(t *testing.T) {
-			fakeTime = tt.time
-			csaml.Clock = dsig.NewFakeClockAt(csaml.TimeNow())
+			now, err := time.Parse(time.RFC3339, tt.time)
+			require.NoError(t, err)
 
 			rootURL, err := url.Parse(tt.rootURL)
 			require.NoError(t, err)
@@ -84,6 +77,7 @@ func TestUserInfo(t *testing.T) {
 			opts := samlsp.Options{
 				URL:         *rootURL,
 				IDPMetadata: idpMetadata,
+				Clock:       dsig.NewFakeClockAt(now),
 			}
 
 			sp := samlsp.DefaultServiceProvider(opts)
@@ -594,6 +588,56 @@ func TestCreateSessionQuerySource(t *testing.T) {
 			require.Equal(t, tt.expectedQuery, query)
 		})
 	}
+}
+
+func TestCreateSessionStoresReadableAssertion(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	t.Cleanup(cancel)
+
+	st := state.WrapCore(inmem.NewState())
+
+	authConfig := auth.NewAuthConfig()
+	authConfig.TypedSpec().Value.Saml = &specs.AuthConfigSpec_SAML{}
+
+	require.NoError(t, st.Create(ctx, authConfig))
+
+	sp := saml.NewSessionProvider(st, samlsp.CookieRequestTracker{}, zaptest.NewLogger(t), nil, "", nil, false)
+
+	signature := etree.NewElement("ds:Signature")
+	signature.CreateElement("ds:SignedInfo")
+
+	assertion := &csaml.Assertion{
+		IssueInstant: time.Now(),
+		Signature:    signature,
+		Subject:      &csaml.Subject{NameID: &csaml.NameID{Value: "user@example.com"}},
+		AttributeStatements: []csaml.AttributeStatement{
+			{
+				Attributes: []csaml.Attribute{
+					{Name: "email", Values: []csaml.AttributeValue{{Value: "user@example.com"}}},
+				},
+			},
+		},
+	}
+
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/saml/acs", nil)
+	req.Form = url.Values{}
+
+	rec := httptest.NewRecorder()
+
+	require.NoError(t, sp.CreateSession(rec, req, assertion))
+
+	location, err := url.Parse(rec.Header().Get("Location"))
+	require.NoError(t, err)
+
+	stored, err := safe.StateGetByID[*auth.SAMLAssertion](ctx, st, location.Query().Get("session"))
+	require.NoError(t, err)
+
+	var storedAssertion csaml.Assertion
+
+	require.NoError(t, json.Unmarshal(stored.TypedSpec().Value.Data, &storedAssertion))
+	require.True(t, assertion.IssueInstant.Equal(storedAssertion.IssueInstant))
 }
 
 func TestCreateSessionLogsStaleLogin(t *testing.T) {

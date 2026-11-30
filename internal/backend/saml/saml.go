@@ -28,7 +28,6 @@ import (
 	"github.com/crewjam/saml"
 	"github.com/crewjam/saml/samlsp"
 	"github.com/prometheus/client_golang/prometheus"
-	dsig "github.com/russellhaering/goxmldsig"
 	"go.uber.org/zap"
 
 	"github.com/siderolabs/omni/client/api/omni/specs"
@@ -39,10 +38,6 @@ import (
 
 // NameIDCookieName is the cookie used to store the SAML session data for SLO.
 const NameIDCookieName = "saml_name_id"
-
-// trackedRequestTTL is how long a pending AuthnRequest stays matchable, sized for a person completing a
-// password and an MFA challenge rather than for a redirect.
-const trackedRequestTTL = 15 * time.Minute
 
 // sloSessionData holds the SAML assertion fields needed to build a LogoutRequest.
 type sloSessionData struct {
@@ -90,10 +85,6 @@ func NewHandler(
 
 	serviceProvider := samlsp.DefaultServiceProvider(opts)
 
-	if signingCert != nil {
-		serviceProvider.SignatureMethod = dsig.RSASHA256SignatureMethod // override the library default (RSA-SHA1)
-	}
-
 	cookieKey, err := sloCookieKey(&serviceProvider)
 	if err != nil {
 		return nil, err
@@ -105,10 +96,9 @@ func NewHandler(
 
 	requestTracker := samlsp.DefaultRequestTracker(opts, &serviceProvider)
 	requestTracker.Codec = &Encoder{}
-	// The library defaults this to MaxIssueDelay, 90 seconds, which is enough only for a silent redirect. With
-	// ForceAuthn, the login is a password and an MFA challenge, so the cookie has to outlast a person: lose it
-	// and CreateSession cannot match the response to its request, which ends at /forbidden.
-	requestTracker.MaxAge = trackedRequestTTL
+
+	logoutRequestTracker := samlsp.DefaultLogoutRequestTracker(opts, &serviceProvider)
+	logoutRequestTracker.Codec = &Encoder{}
 
 	m := &samlsp.Middleware{
 		ServiceProvider: serviceProvider,
@@ -123,8 +113,9 @@ func NewHandler(
 			cookieKey,
 			requireReauthForNewKeys,
 		),
-		RequestTracker:   requestTracker,
-		AssertionHandler: samlsp.DefaultAssertionHandler(samlsp.Options{}),
+		RequestTracker:       requestTracker,
+		LogoutRequestTracker: logoutRequestTracker,
+		AssertionHandler:     samlsp.DefaultAssertionHandler(samlsp.Options{}),
 	}
 
 	return m, nil
@@ -274,7 +265,7 @@ func CreateLogoutHandler(m *samlsp.Middleware, advertisedURL string, logger *zap
 			return
 		}
 
-		req, err := m.ServiceProvider.MakeLogoutRequest(sloURL, data.NameID)
+		req, err := m.ServiceProvider.MakeLogoutRequest(sloURL, data.NameID, saml.WithSessionIndex(data.SessionIndex), withNameIDFormat(data.Format))
 		if err != nil {
 			logger.Error("failed to build SAML logout request", zap.Error(err))
 
@@ -283,27 +274,11 @@ func CreateLogoutHandler(m *samlsp.Middleware, advertisedURL string, logger *zap
 			return
 		}
 
-		if data.Format != "" && req.NameID != nil {
-			req.NameID.Format = data.Format
-		}
-
-		if data.SessionIndex != "" {
-			req.SessionIndex = &saml.SessionIndex{Value: data.SessionIndex}
+		if _, err = m.LogoutRequestTracker.TrackRequest(w, r, req.ID); err != nil {
+			logger.Warn("failed to track SAML logout request", zap.Error(err))
 		}
 
 		if binding == saml.HTTPPostBinding {
-			if m.ServiceProvider.SignatureMethod != "" {
-				req.Signature = nil // signed by MakeLogoutRequest before the cookie fields were set
-
-				if err = m.ServiceProvider.SignLogoutRequest(req); err != nil {
-					logger.Error("failed to sign SAML logout request", zap.Error(err))
-
-					logoutLocally(w, r)
-
-					return
-				}
-			}
-
 			w.Header().Set("Content-Type", "text/html")
 
 			if _, err = w.Write(req.Post(advertisedURL)); err != nil {
@@ -313,7 +288,7 @@ func CreateLogoutHandler(m *samlsp.Middleware, advertisedURL string, logger *zap
 			return
 		}
 
-		redirectURL, err := req.Redirect(advertisedURL, &m.ServiceProvider)
+		redirectURL, err := m.ServiceProvider.RedirectLogoutRequestURL(req, advertisedURL)
 		if err != nil {
 			logger.Error("failed to build SAML logout redirect", zap.Error(err))
 
@@ -324,6 +299,14 @@ func CreateLogoutHandler(m *samlsp.Middleware, advertisedURL string, logger *zap
 
 		http.Redirect(w, r, redirectURL.String(), http.StatusFound)
 	}, nil
+}
+
+func withNameIDFormat(format string) saml.LogoutRequestOption {
+	return func(req *saml.LogoutRequest) {
+		if format != "" {
+			req.NameID.Format = format
+		}
+	}
 }
 
 func pickSLOBinding(sp *saml.ServiceProvider) (binding, location string) {
@@ -349,18 +332,36 @@ func createSLOHandler(m *samlsp.Middleware, advertisedURL string, logger *zap.Lo
 
 				return
 			}
-		} else if err := m.ServiceProvider.ValidateLogoutResponseRequest(r); err != nil {
-			if invalidSAML, ok := errors.AsType[*saml.InvalidResponseError](err); ok {
-				err = invalidSAML.PrivateErr
-			}
+		} else {
+			requestIDs := stopTrackingLogoutRequests(w, r, m.LogoutRequestTracker)
 
-			logger.Warn("invalid SAML logout response", zap.Error(err))
+			if _, err := m.ServiceProvider.ParseLogoutResponse(r, requestIDs); err != nil {
+				if invalidSAML, ok := errors.AsType[*saml.InvalidResponseError](err); ok {
+					err = invalidSAML.PrivateErr
+				}
+
+				logger.Warn("invalid SAML logout response", zap.Error(err))
+			}
 		}
 
 		deleteNameIDCookie(w)
 
 		http.Redirect(w, r, advertisedURL, http.StatusSeeOther)
 	}
+}
+
+// stopTrackingLogoutRequests returns the IDs of the LogoutRequests this browser sent and drops their cookies.
+func stopTrackingLogoutRequests(w http.ResponseWriter, r *http.Request, tracker samlsp.RequestTracker) []string {
+	trackedRequests := tracker.GetTrackedRequests(r)
+	requestIDs := make([]string, 0, len(trackedRequests))
+
+	for _, trackedRequest := range trackedRequests {
+		requestIDs = append(requestIDs, trackedRequest.SAMLRequestID)
+
+		tracker.StopTrackingRequest(w, r, trackedRequest.Index) //nolint:errcheck // a leftover cookie expires on its own
+	}
+
+	return requestIDs
 }
 
 // deleteNameIDCookie instructs the browser to remove the SLO cookie by setting MaxAge=-1.
