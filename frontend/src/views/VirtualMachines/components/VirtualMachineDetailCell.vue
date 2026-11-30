@@ -36,9 +36,10 @@ const override = computed(() => overrideText(row))
     />
   </span>
 
-  <!-- What a pending VM is waiting for, as Talos words it -->
+  <!-- Otherwise neutral: what a pending VM is waiting for, or why one is unknown, e.g. "domain
+  has not been observed", as Talos words it -->
   <WordHighlighter
-    v-else-if="row.state === 'pending' && row.status.error"
+    v-else-if="row.status.error"
     :query="search.trim()"
     :text-to-highlight="row.status.error"
     highlight-class="search-match"

@@ -18,6 +18,7 @@ export const virtualMachineStateFilterOptions = [
   { label: 'Stopped', value: 'stopped' },
   { label: 'Pending', value: 'pending' },
   { label: 'Error', value: 'error' },
+  { label: 'Unknown', value: 'unknown' },
 ]
 
 const byName = (a: VirtualMachineRow, b: VirtualMachineRow) => a.id.localeCompare(b.id)
