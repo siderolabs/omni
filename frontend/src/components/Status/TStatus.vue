@@ -39,17 +39,17 @@ const status = computed<StatusAppearance>(() => {
       return { tone: 'danger', glyph: 'danger' }
     case TCommonStatuses.DISCONNECTED:
       return { tone: 'danger', glyph: 'warning' }
-    case TCommonStatuses.PENDING:
-    case TCommonStatuses.PROVISIONED:
     case TCommonStatuses.PROVISIONING:
     case TCommonStatuses.DEPROVISIONING:
-    case TCommonStatuses.INITIALIZED:
     case TCommonStatuses.PREPARING:
     case TCommonStatuses.STARTING:
     case TCommonStatuses.STOPPING:
+      return { tone: 'info', glyph: 'working' }
+    case TCommonStatuses.PENDING:
+    case TCommonStatuses.PROVISIONED:
+    case TCommonStatuses.INITIALIZED:
     case TCommonStatuses.WAITING:
-    case TCommonStatuses.LOADING:
-      return { tone: 'info', glyph: 'progress' }
+      return { tone: 'info', glyph: 'waiting' }
     case TCommonStatuses.FINISHED:
     case TCommonStatuses.SKIPPED:
     case TCommonStatuses.EXPIRED:
@@ -61,6 +61,8 @@ const status = computed<StatusAppearance>(() => {
       return { tone: 'info', glyph: 'danger' }
     case TCommonStatuses.TRUE:
       return { tone: 'info', glyph: 'success' }
+    // a node not fetched yet, or one without conditions: its readiness is unknown
+    case TCommonStatuses.LOADING:
     default:
       return { tone: 'info', glyph: 'unknown' }
   }

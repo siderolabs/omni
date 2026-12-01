@@ -26,7 +26,7 @@ const { data } = useOngoingTasks()
       class="flex items-center gap-snug border-t border-border-default px-compact py-snug"
     >
       <StatusGlyph
-        glyph="progress"
+        glyph="working"
         class="size-4 shrink-0 text-status-info-default"
         aria-hidden="true"
       />

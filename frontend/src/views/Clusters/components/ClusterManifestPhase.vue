@@ -36,8 +36,9 @@ function manifestPhaseStatus(
     case ClusterKubernetesManifestsStatusSpecManifestStatusPhase.APPLIED:
       return { tone: 'success', glyph: 'success' }
     case ClusterKubernetesManifestsStatusSpecManifestStatusPhase.PENDING:
+      return { tone: 'info', glyph: 'waiting' }
     case ClusterKubernetesManifestsStatusSpecManifestStatusPhase.DELETING:
-      return { tone: 'info', glyph: 'progress' }
+      return { tone: 'info', glyph: 'working' }
     default:
       return { tone: 'info', glyph: 'unknown' }
   }

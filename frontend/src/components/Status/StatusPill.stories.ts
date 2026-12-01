@@ -14,7 +14,8 @@ const glyphs: Props['glyph'][] = [
   'success',
   'danger',
   'warning',
-  'progress',
+  'working',
+  'waiting',
   'neutral',
   'unknown',
   'dot',
@@ -52,7 +53,7 @@ export const Default: Story = {}
 export const AllPills: Story = {
   decorators: [
     // One column per glyph, after the column for the glyph the tone implies
-    () => ({ template: '<div class="grid grid-cols-8 items-center gap-tight"><story/></div>' }),
+    () => ({ template: '<div class="grid grid-cols-9 items-center gap-tight"><story/></div>' }),
   ],
   render: () => ({
     components: { StatusPill },
@@ -64,5 +65,17 @@ export const AllPills: Story = {
         ),
       ])
       .join(''),
+  }),
+}
+
+export const WorkingAndWaiting: Story = {
+  decorators: [() => ({ template: '<div class="flex items-center gap-tight"><story/></div>' })],
+  render: () => ({
+    components: { StatusPill },
+    template: `
+      <StatusPill tone="info" glyph="working">Upgrading</StatusPill>
+      <StatusPill tone="info" glyph="working">Pulling Image</StatusPill>
+      <StatusPill tone="info" glyph="waiting">Pending</StatusPill>
+    `,
   }),
 }

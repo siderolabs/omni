@@ -72,9 +72,10 @@ const groupPhaseStatus = (
     case ClusterKubernetesManifestsStatusSpecGroupStatusPhase.APPLIED:
       return { tone: 'success', glyph: 'success' }
     case ClusterKubernetesManifestsStatusSpecGroupStatusPhase.PENDING:
+      return { tone: 'info', glyph: 'waiting' }
     case ClusterKubernetesManifestsStatusSpecGroupStatusPhase.PROGRESSING:
     case ClusterKubernetesManifestsStatusSpecGroupStatusPhase.DELETING:
-      return { tone: 'info', glyph: 'progress' }
+      return { tone: 'info', glyph: 'working' }
     default:
       return { tone: 'info', glyph: 'unknown' }
   }

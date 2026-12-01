@@ -44,12 +44,15 @@ export function stateName(state?: string) {
 export function stateAppearance(state?: string, health?: string): StatusAppearance {
   switch (state) {
     case 'pending':
+      return health === 'degraded'
+        ? { tone: 'warning', glyph: 'warning' }
+        : { tone: 'info', glyph: 'waiting' }
     case 'pulling':
     case 'starting':
     case 'stopping':
       return health === 'degraded'
         ? { tone: 'warning', glyph: 'warning' }
-        : { tone: 'info', glyph: 'progress' }
+        : { tone: 'info', glyph: 'working' }
     case 'running':
     case 'completed':
     case 'succeeded':
@@ -93,8 +96,9 @@ export function healthAppearance(health?: string): StatusAppearance {
     case 'degraded':
       return { tone: 'warning', glyph: 'warning' }
     case 'pending':
+      return { tone: 'info', glyph: 'waiting' }
     case 'pulling':
-      return { tone: 'info', glyph: 'progress' }
+      return { tone: 'info', glyph: 'working' }
     default:
       return { tone: 'info', glyph: 'unknown' }
   }

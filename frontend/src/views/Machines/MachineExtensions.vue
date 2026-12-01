@@ -46,8 +46,8 @@ type PhaseStatus = StatusAppearance & { label: string }
 
 const extensionPhaseStatus: Record<MachineExtensionsStatusSpecItemPhase, PhaseStatus> = {
   [Phase.Installed]: { label: 'Installed', tone: 'success', glyph: 'success' },
-  [Phase.Installing]: { label: 'Installing', tone: 'info', glyph: 'progress' },
-  [Phase.Removing]: { label: 'Removing', tone: 'info', glyph: 'progress' },
+  [Phase.Installing]: { label: 'Installing', tone: 'info', glyph: 'working' },
+  [Phase.Removing]: { label: 'Removing', tone: 'info', glyph: 'working' },
 }
 
 const unknownPhaseStatus: PhaseStatus = { label: 'Unknown', tone: 'info', glyph: 'unknown' }

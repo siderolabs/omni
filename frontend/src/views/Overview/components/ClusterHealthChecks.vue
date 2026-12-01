@@ -41,7 +41,7 @@ const GLYPH_STATES: Record<
 > = {
   [State.PASSED]: { glyph: 'success', class: 'text-status-success-default', label: 'Passed' },
   [State.FAILED]: { glyph: 'danger', class: 'text-status-danger-default', label: 'Failed' },
-  [State.RUNNING]: { glyph: 'progress', class: 'text-status-info-default', label: 'Running' },
+  [State.RUNNING]: { glyph: 'working', class: 'text-status-info-default', label: 'Running' },
   [State.UNKNOWN]: { glyph: 'unknown', class: 'text-status-info-default', label: 'Not run' },
 }
 

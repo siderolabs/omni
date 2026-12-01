@@ -43,7 +43,7 @@ const tone = computed(() =>
 )
 
 const glyph = computed(() => {
-  if (machine.spec.tearing_down) return 'progress'
+  if (machine.spec.tearing_down) return 'working'
   if (!isConnected.value) return 'unknown'
 
   return status.value?.glyph ?? 'unknown'

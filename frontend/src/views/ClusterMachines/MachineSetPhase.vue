@@ -46,7 +46,7 @@ const phaseStatus = (machineset?: Resource<MachineSetStatusSpec>): StatusAppeara
     case MachineSetPhase.ScalingDown:
     case MachineSetPhase.Reconfiguring:
     case MachineSetPhase.Destroying:
-      return { tone: 'info', glyph: 'progress' }
+      return { tone: 'info', glyph: 'working' }
     case MachineSetPhase.Running:
       return machineset?.spec.ready
         ? { tone: 'success', glyph: 'success' }

@@ -22,6 +22,6 @@ const progress = defineModel<number>({ required: true })
         :style="{ transform: `scaleX(${progress}%)`, 'background-color': color }"
       />
     </ProgressRoot>
-    <div class="w-8 text-content-default">{{ progress.toFixed(0) }}%</div>
+    <div class="w-8 text-content-default">{{ Math.floor(progress) }}%</div>
   </div>
 </template>

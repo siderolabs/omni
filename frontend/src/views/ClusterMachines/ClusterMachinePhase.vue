@@ -75,9 +75,11 @@ const stageStatus = (machine: Resource<ClusterMachineStatusSpec>): StatusAppeara
     case ClusterMachineStatusSpecStage.REBOOTING:
     case ClusterMachineStatusSpecStage.POWERING_ON:
     case ClusterMachineStatusSpecStage.SHUTTING_DOWN:
-    case ClusterMachineStatusSpecStage.BEFORE_DESTROY:
     case ClusterMachineStatusSpecStage.DESTROYING:
-      return { tone: 'info', glyph: 'progress' }
+      return { tone: 'info', glyph: 'working' }
+    // removed from its machine set and waiting to be torn down
+    case ClusterMachineStatusSpecStage.BEFORE_DESTROY:
+      return { tone: 'info', glyph: 'waiting' }
     case ClusterMachineStatusSpecStage.POWERED_OFF:
       return { tone: 'info', glyph: 'neutral' }
     case ClusterMachineStatusSpecStage.RUNNING:
@@ -117,7 +119,7 @@ const phase = computed((): Phase => {
   if (operationName) {
     return {
       name: operationName,
-      appearance: { tone: 'info', glyph: 'progress' },
+      appearance: { tone: 'info', glyph: 'working' },
       operation,
     }
   }

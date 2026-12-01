@@ -24,10 +24,10 @@ const phaseAppearances: Record<string, VolumePhaseAppearance> = {
   ready: { label: 'Ready', tone: 'success', glyph: 'success' },
   failed: { label: 'Failed', tone: 'danger', glyph: 'danger' },
   // Discovery isn't complete yet, or an earlier provisioning wave isn't done.
-  waiting: { label: 'Waiting', tone: 'info', glyph: 'progress' },
-  located: { label: 'Located', tone: 'info', glyph: 'progress' },
-  provisioned: { label: 'Provisioned', tone: 'info', glyph: 'progress' },
-  prepared: { label: 'Prepared', tone: 'info', glyph: 'progress' },
+  waiting: { label: 'Waiting', tone: 'info', glyph: 'waiting' },
+  located: { label: 'Located', tone: 'info', glyph: 'waiting' },
+  provisioned: { label: 'Provisioned', tone: 'info', glyph: 'waiting' },
+  prepared: { label: 'Prepared', tone: 'info', glyph: 'waiting' },
   // Not found, and not configured to be created: expected before a machine is
   // installed, so not drawn as a problem.
   missing: { label: 'Missing', tone: 'info', glyph: 'neutral' },

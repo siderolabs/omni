@@ -9,7 +9,15 @@ import StatusGlyph from './StatusGlyph.vue'
 
 type Props = ComponentProps<typeof StatusGlyph>
 
-const glyphs: Props['glyph'][] = ['success', 'danger', 'warning', 'progress', 'neutral', 'unknown']
+const glyphs: Props['glyph'][] = [
+  'success',
+  'danger',
+  'warning',
+  'working',
+  'waiting',
+  'neutral',
+  'unknown',
+]
 
 const meta: Meta<typeof StatusGlyph> = {
   component: StatusGlyph,
@@ -32,7 +40,7 @@ type Story = StoryObj<typeof meta>
 
 export const AllGlyphs: Story = {
   decorators: [
-    () => ({ template: '<div class="grid grid-cols-6 items-center gap-tight"><story/></div>' }),
+    () => ({ template: '<div class="grid grid-cols-7 items-center gap-tight"><story/></div>' }),
   ],
   render: () => ({
     components: { StatusGlyph },

@@ -34,8 +34,8 @@ const rebuilding: Pick<DiskHealth, 'label' | 'tone' | 'glyph'> = {
 }
 
 const syncAppearances: Record<string, Pick<DiskHealth, 'label' | 'tone' | 'glyph'>> = {
-  check: { label: 'Checking', tone: 'info', glyph: 'progress' },
-  repair: { label: 'Repairing', tone: 'info', glyph: 'progress' },
+  check: { label: 'Checking', tone: 'info', glyph: 'working' },
+  repair: { label: 'Repairing', tone: 'info', glyph: 'working' },
   resync: { label: 'Resyncing', tone: 'warning', glyph: 'warning' },
   recover: rebuilding,
   reshape: { label: 'Reshaping', tone: 'warning', glyph: 'warning' },
@@ -49,7 +49,7 @@ export function getMDArrayHealth(array: MDArrayStatusSpec): DiskHealth {
   if (status === 'error')
     return { label: 'Failed', tone: 'danger', glyph: 'danger', message: error }
   if (status === 'waiting')
-    return { label: 'Waiting', tone: 'info', glyph: 'progress', message: error }
+    return { label: 'Waiting', tone: 'info', glyph: 'waiting', message: error }
 
   // raidDevices is the number of slots the array is configured with. Members
   // include spares, so this can miss a degraded array that has a spare, but

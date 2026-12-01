@@ -35,7 +35,7 @@ describe('stateAppearance', () => {
   })
 
   test('pending is in progress', () => {
-    expect(stateAppearance('pending')).toEqual({ tone: 'info', glyph: 'progress' })
+    expect(stateAppearance('pending')).toEqual({ tone: 'info', glyph: 'waiting' })
   })
 })
 

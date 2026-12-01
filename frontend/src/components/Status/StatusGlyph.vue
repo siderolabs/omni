@@ -8,8 +8,13 @@ included in the LICENSE file.
 /**
  * What a state means, drawn as a shape so it reads without its colour.
  * The set is closed: a new state takes the glyph of the kind it belongs to.
+ *
+ * In progress is drawn two ways with the same arrows: `working` turns them while
+ * something is doing the work, and `waiting` keeps them still while it waits its
+ * turn. When it isn't clear whether anything is acting, use `waiting`.
  */
-export type StatusGlyphType = 'success' | 'danger' | 'warning' | 'progress' | 'neutral' | 'unknown'
+export type StatusGlyphType =
+  'success' | 'danger' | 'warning' | 'working' | 'waiting' | 'neutral' | 'unknown'
 
 export type StatusTone = 'success' | 'warning' | 'danger' | 'info'
 </script>
@@ -31,7 +36,8 @@ const statusGlyphIcon: Record<StatusGlyphType, IconType> = {
   success: 'check-circle-solid',
   danger: 'x-circle-solid',
   warning: 'exclamation-triangle-solid',
-  progress: 'arrow-path',
+  working: 'arrow-path',
+  waiting: 'arrow-path',
   neutral: 'minus-circle-solid',
   unknown: 'question-mark-circle-solid',
 }
@@ -48,6 +54,13 @@ const statusGlyphClass: Record<StatusTone, string> = {
 <template>
   <TIcon
     :icon="statusGlyphIcon[glyph]"
-    :class="cn('size-3', tone && statusGlyphClass[tone], $props.class)"
+    :class="
+      cn(
+        'size-3',
+        tone && statusGlyphClass[tone],
+        glyph === 'working' && 'motion-safe:animate-spin',
+        $props.class,
+      )
+    "
   />
 </template>

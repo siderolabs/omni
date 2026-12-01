@@ -17,9 +17,9 @@ describe('stateAppearance', () => {
     ['running', 'healthy', { tone: 'success', glyph: 'success' }],
     ['succeeded', undefined, { tone: 'success', glyph: 'success' }],
     // in progress is info, whatever the health rollup says
-    ['pending', 'pending', { tone: 'info', glyph: 'progress' }],
-    ['pulling', 'pulling', { tone: 'info', glyph: 'progress' }],
-    ['stopping', 'healthy', { tone: 'info', glyph: 'progress' }],
+    ['pending', 'pending', { tone: 'info', glyph: 'waiting' }],
+    ['pulling', 'pulling', { tone: 'info', glyph: 'working' }],
+    ['stopping', 'healthy', { tone: 'info', glyph: 'working' }],
     ['backoff', 'degraded', { tone: 'danger', glyph: 'danger' }],
     // still running, but its health check fails
     ['running', 'degraded', { tone: 'warning', glyph: 'warning' }],
@@ -62,8 +62,8 @@ test.each([
 test.each([
   ['healthy', { tone: 'success', glyph: 'success' }],
   ['degraded', { tone: 'warning', glyph: 'warning' }],
-  ['pending', { tone: 'info', glyph: 'progress' }],
-  ['pulling', { tone: 'info', glyph: 'progress' }],
+  ['pending', { tone: 'info', glyph: 'waiting' }],
+  ['pulling', { tone: 'info', glyph: 'working' }],
   ['something-new', { tone: 'info', glyph: 'unknown' }],
 ])('healthAppearance(%s)', (health, expected) => {
   expect(healthAppearance(health)).toEqual(expected)

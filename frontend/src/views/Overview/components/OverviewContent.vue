@@ -445,7 +445,7 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
           />
           <StatusGlyph
             v-else
-            glyph="progress"
+            glyph="working"
             class="size-6 text-status-info-default"
             aria-hidden="true"
           />
@@ -508,7 +508,7 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
           <TIcon v-if="clusterLocked || talosUpgradePaused" icon="pause-circle" class="h-6 w-6" />
           <StatusGlyph
             v-else
-            glyph="progress"
+            glyph="working"
             class="size-6 text-status-info-default"
             aria-hidden="true"
           />
@@ -549,7 +549,7 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
           <TIcon v-if="clusterLocked || secretRotationPaused" icon="pause-circle" class="h-6 w-6" />
           <StatusGlyph
             v-else
-            glyph="progress"
+            glyph="working"
             class="size-6 text-status-info-default"
             aria-hidden="true"
           />

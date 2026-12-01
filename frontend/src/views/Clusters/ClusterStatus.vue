@@ -41,7 +41,7 @@ const phaseStatus = (cluster?: Resource<ClusterStatusSpec>): StatusAppearance =>
     case ClusterStatusSpecPhase.SCALING_UP:
     case ClusterStatusSpecPhase.SCALING_DOWN:
     case ClusterStatusSpecPhase.DESTROYING:
-      return { tone: 'info', glyph: 'progress' }
+      return { tone: 'info', glyph: 'working' }
     case ClusterStatusSpecPhase.RUNNING:
       return cluster?.spec.ready
         ? { tone: 'success', glyph: 'success' }

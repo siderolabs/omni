@@ -128,7 +128,7 @@ const download = async () => {
               states: [],
               currentNum: 0,
               progress: 0,
-              glyph: 'progress',
+              glyph: 'working',
               color: 'var(--color-status-info-default)',
               label: 'Collecting',
               info,
@@ -179,6 +179,15 @@ const download = async () => {
     showError('Download Failed', e.message)
   } finally {
     downloading.value = false
+
+    for (const current of Object.values(sourceToProgress.value)) {
+      if (current.glyph !== 'working') continue
+
+      // Switch still working items to unknown
+      current.glyph = 'unknown'
+      current.color = 'var(--color-status-info-default)'
+      current.label = 'Unknown'
+    }
   }
 }
 

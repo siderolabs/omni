@@ -49,7 +49,7 @@ export function stateAppearance(state: VirtualMachineState): StatusAppearance {
     case 'error':
       return { tone: 'danger', glyph: 'danger' }
     case 'pending':
-      return { tone: 'info', glyph: 'progress' }
+      return { tone: 'info', glyph: 'waiting' }
     case 'running':
       return { tone: 'success', glyph: 'success' }
     case 'stopped':

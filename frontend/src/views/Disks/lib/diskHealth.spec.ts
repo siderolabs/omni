@@ -53,8 +53,8 @@ describe('getMDArrayHealth', () => {
 
   // Amber always comes with the triangle; a routine scrub is in progress.
   test.each([
-    ['check', 'progress'],
-    ['repair', 'progress'],
+    ['check', 'working'],
+    ['repair', 'working'],
     ['recover', 'warning'],
     ['resync', 'warning'],
     ['reshape', 'warning'],

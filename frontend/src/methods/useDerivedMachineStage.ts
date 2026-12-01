@@ -23,12 +23,12 @@ const stageStatus: Partial<Record<MachineStatusEventMachineStage, StatusDescript
   [MachineStatusEventMachineStage.BOOTING]: {
     name: 'Booting',
     tone: 'info',
-    glyph: 'progress',
+    glyph: 'working',
   },
   [MachineStatusEventMachineStage.INSTALLING]: {
     name: 'Installing',
     tone: 'info',
-    glyph: 'progress',
+    glyph: 'working',
   },
   [MachineStatusEventMachineStage.MAINTENANCE]: {
     name: 'Maintenance',
@@ -43,22 +43,22 @@ const stageStatus: Partial<Record<MachineStatusEventMachineStage, StatusDescript
   [MachineStatusEventMachineStage.REBOOTING]: {
     name: 'Rebooting',
     tone: 'info',
-    glyph: 'progress',
+    glyph: 'working',
   },
   [MachineStatusEventMachineStage.SHUTTING_DOWN]: {
     name: 'Shutting Down',
     tone: 'info',
-    glyph: 'progress',
+    glyph: 'working',
   },
   [MachineStatusEventMachineStage.RESETTING]: {
     name: 'Resetting',
     tone: 'info',
-    glyph: 'progress',
+    glyph: 'working',
   },
   [MachineStatusEventMachineStage.UPGRADING]: {
     name: 'Upgrading',
     tone: 'info',
-    glyph: 'progress',
+    glyph: 'working',
   },
 }
 
@@ -71,7 +71,7 @@ const powerStageStatus: Partial<Record<MachineStatusSnapshotSpecPowerStage, Stat
   [MachineStatusSnapshotSpecPowerStage.POWER_STAGE_POWERING_ON]: {
     name: 'Powering On',
     tone: 'info',
-    glyph: 'progress',
+    glyph: 'working',
   },
 }
 
@@ -100,7 +100,7 @@ export function useDerivedMachineStage(
       return {
         name: operationName.value,
         tone: 'info',
-        glyph: 'progress',
+        glyph: 'working',
         operation: toValue(operation),
       }
     }
