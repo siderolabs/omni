@@ -10,25 +10,28 @@ import {
   parseISO,
 } from 'date-fns'
 
-export function relativeISO(input: string) {
-  return formatDistanceToNowStrict(parseISO(input), { addSuffix: true })
+type DateInput = Date | string | number
+
+export function relativeISO(input: DateInput) {
+  return formatDistanceToNowStrict(normalizeDate(input), { addSuffix: true })
 }
 
-export function formatISO(input: string, format = 'dd/MM/yyyy HH:mm:ss') {
-  return formatDate(parseISO(input), format)
+export function formatISO(input: DateInput, format = 'dd/MM/yyyy HH:mm:ss') {
+  return formatDate(normalizeDate(input), format)
 }
 
-export function formatFullDateTime(time?: string) {
-  if (!time) return 'Never'
+export function formatFullDateTime(input?: DateInput) {
+  if (!input) return 'Never'
 
-  const date = /^\d+$/.test(time) ? fromUnixTime(parseInt(time)) : parseISO(time)
-
-  return formatRFC7231(date)
+  return formatRFC7231(normalizeDate(input))
 }
 
 /** Time in a state, in at most two units: "12d 6h", "3h 5m", "3m", "41s". */
-export function formatSince(from: Date, now: Date) {
-  const seconds = Math.max(0, Math.floor((now.getTime() - from.getTime()) / 1000))
+export function formatSince(from: DateInput, now: DateInput) {
+  const seconds = Math.max(
+    0,
+    Math.floor((normalizeDate(now).getTime() - normalizeDate(from).getTime()) / 1000),
+  )
   const days = Math.floor(seconds / 86400)
   const hours = Math.floor((seconds % 86400) / 3600)
   const minutes = Math.floor((seconds % 3600) / 60)
@@ -38,4 +41,11 @@ export function formatSince(from: Date, now: Date) {
   if (minutes) return `${minutes}m`
 
   return `${seconds}s`
+}
+
+function normalizeDate(input: DateInput) {
+  if (input instanceof Date) return input
+  if (typeof input === 'number') return fromUnixTime(input)
+
+  return /^\d+$/.test(input) ? fromUnixTime(parseInt(input)) : parseISO(input)
 }

@@ -5,6 +5,7 @@ Use of this software is governed by the Business Source License
 included in the LICENSE file.
 -->
 <script setup lang="ts">
+import { computedAsync, useIntervalFn, useNow } from '@vueuse/core'
 import type { NodeSpec as V1NodeSpec, NodeStatus as V1NodeStatus } from 'kubernetes-types/core/v1'
 import prettyBytes from 'pretty-bytes'
 import { computed, useId } from 'vue'
@@ -16,6 +17,7 @@ import type { Resource } from '@/api/grpc'
 import type { MachineStatusLinkSpec } from '@/api/omni/specs/ephemeral.pb'
 import type { ClusterMachineStatusSpec, MachineOperationStatusSpec } from '@/api/omni/specs/omni.pb'
 import { ConfigApplyStatus } from '@/api/omni/specs/omni.pb'
+import { withAbortController, withContext, withRuntime } from '@/api/options'
 import {
   EphemeralNamespace,
   kubernetes,
@@ -34,6 +36,7 @@ import {
   TalosRuntimeNamespace,
 } from '@/api/resources'
 import type { NodenameSpec } from '@/api/talos/k8s.pb'
+import { MachineService } from '@/api/talos/machine/machine.pb'
 import type { NodeAddressSpec } from '@/api/talos/network.pb'
 import type { MachineStatusSpec } from '@/api/talos/runtime.pb'
 import TGroupAnimation from '@/components/Animation/TGroupAnimation.vue'
@@ -49,7 +52,7 @@ import { TCommonStatuses } from '@/constants'
 import { getStatus } from '@/methods'
 import { addMachineLabels, removeMachineLabels } from '@/methods/machine'
 import { clusterMachineShowsOperation, machineOperationProgress } from '@/methods/machineOperation'
-import { formatFullDateTime } from '@/methods/time'
+import { formatFullDateTime, formatSince } from '@/methods/time'
 import { useTitle } from '@/methods/title'
 import { supportsMaintenanceEvents, useMachineServices } from '@/methods/useMachineServices'
 import { useResourceWatch } from '@/methods/useResourceWatch'
@@ -137,6 +140,31 @@ const { data: talosMachineStatus } = useResourceWatch<MachineStatusSpec>(() => (
   context: context.value,
 }))
 
+// Uptime, as talosctl dashboard shows it: the time since the kernel's boot time from SystemStat.
+// The boot time only moves on a reboot, which also moves the Talos machine stage, so refetch on that.
+const systemStat = computedAsync(async (onCancel) => {
+  void talosMachineStatus.value?.spec.stage
+
+  const abortController = new AbortController()
+  onCancel(() => abortController.abort())
+
+  try {
+    const { messages: [stat] = [] } = await MachineService.SystemStat(
+      {},
+      withRuntime(Runtime.Talos),
+      withContext(context.value),
+      withAbortController(abortController),
+    )
+
+    return stat
+  } catch {
+    return undefined
+  }
+})
+
+const bootTime = computed(() => systemStat.value?.boot_time)
+const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 1000) })
+
 const { data: machineStatus } = useResourceWatch<MachineStatusLinkSpec>(() => ({
   runtime: Runtime.Omni,
   resource: {
@@ -190,30 +218,25 @@ const status = computed(() => getStatus(node.value!))
 
 const getCPUInfo = () => {
   const processors = machineStatus.value?.spec.message_status?.hardware?.processors
-  if (!processors) {
+  if (!processors?.length) {
     return 'Not Detected'
   }
 
-  const cpus: Record<string, number> = {}
+  const cpus = processors
+    .map(({ frequency, manufacturer, core_count }) => {
+      const freq = frequency ? `${frequency / 1000} GHz ` : ''
+      return `${freq}${manufacturer}, ${core_count} Cores`
+    })
+    .reduce<Record<string, number>>((counts, cpu) => {
+      counts[cpu] ??= 0
+      counts[cpu]++
 
-  for (const processor of processors) {
-    const frequency = processor.frequency ? `${processor.frequency / 1000} GHz ` : ''
-    const id = `${frequency}${processor.manufacturer}, ${processor.core_count} Cores`
+      return counts
+    }, {})
 
-    cpus[id] = (cpus[id] ?? 0) + 1
-  }
-
-  const parts: string[] = []
-
-  for (const id in cpus) {
-    if (cpus[id] > 1) {
-      parts.push(`${cpus[id]} x ${id}`)
-    }
-
-    parts.push(`${id}`)
-  }
-
-  return parts.join(', ')
+  return Object.entries(cpus)
+    .map(([cpu, count]) => (count > 1 ? `${count} x ${cpu}` : cpu))
+    .join(', ')
 }
 
 const getMemInfo = () => {
@@ -349,6 +372,15 @@ useTitle('Overview')
             <TIcon icon="check-circle" class="size-4" />
             None
           </div>
+        </div>
+        <div class="overview-data-row">
+          <p class="overview-data-name">Uptime</p>
+          <p
+            class="overview-data"
+            :title="bootTime ? `Booted ${formatFullDateTime(bootTime)}` : undefined"
+          >
+            {{ bootTime ? formatSince(bootTime, now) : 'Unknown' }}
+          </p>
         </div>
         <template v-if="machineStatus">
           <div class="overview-data-row">
