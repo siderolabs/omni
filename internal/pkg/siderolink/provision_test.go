@@ -2378,4 +2378,57 @@ func TestProvisionTalosVersionFloor(t *testing.T) {
 		_, err := disconnectingHandler.Provision(ctx, request("m1", genPublicKey(t), new("v1.6.0")))
 		require.NoError(t, err)
 	})
+
+	t.Run("input length limits", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		t.Cleanup(cancel)
+
+		_, allowingHandler, _ := setup(ctx, t)
+
+		key := genPublicKey(t)
+
+		_, err := allowingHandler.Provision(ctx, request(strings.Repeat("u", 1025), key, new("v1.10.0")))
+		require.Equal(t, codes.InvalidArgument, status.Code(err))
+
+		_, err = allowingHandler.Provision(ctx, request("m1", key, new("v1.10.0+"+strings.Repeat("x", 256))))
+		require.Equal(t, codes.InvalidArgument, status.Code(err))
+
+		req := request("m1", key, new("v1.10.0"))
+		req.NodeUniqueToken = new(strings.Repeat("t", 1025))
+		_, err = allowingHandler.Provision(ctx, req)
+		require.Equal(t, codes.InvalidArgument, status.Code(err))
+
+		req = request("m1", key, new("v1.10.0"))
+		req.JoinToken = new(strings.Repeat("j", 1025))
+		_, err = allowingHandler.Provision(ctx, req)
+		require.Equal(t, codes.InvalidArgument, status.Code(err))
+	})
+
+	t.Run("below floor cache evicts after limit", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		t.Cleanup(cancel)
+
+		st, _, _ := setup(ctx, t)
+
+		observedCore, logs := observer.New(zap.DebugLevel)
+		disconnectingHandler := siderolink.NewProvisionHandler(zap.New(observedCore), st, config.SiderolinkServiceJoinTokensModeLegacyAllowed, false, 0, true)
+
+		key := genPublicKey(t)
+
+		// Fill past the 1024-entry LRU cap so "m-0" is evicted and warns again on retry.
+		for i := range 1025 {
+			_, err := disconnectingHandler.Provision(ctx, request(fmt.Sprintf("m-%d", i), key, new("v1.0.0")))
+			require.Equal(t, codes.FailedPrecondition, status.Code(err))
+		}
+
+		_, err := disconnectingHandler.Provision(ctx, request("m-0", key, new("v1.0.0")))
+		require.Equal(t, codes.FailedPrecondition, status.Code(err))
+
+		rejections := logs.FilterMessage("rejected machine running a Talos version below the floor")
+		assert.Equal(t, 1026, rejections.FilterLevelExact(zap.WarnLevel).Len())
+	})
 }
