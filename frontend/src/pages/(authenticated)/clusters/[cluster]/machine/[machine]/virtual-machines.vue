@@ -14,5 +14,5 @@ useTitle('Virtual Machines')
 </script>
 
 <template>
-  <MachineVirtualMachines :machine-id="$route.params.machine" />
+  <MachineVirtualMachines :cluster-id="$route.params.cluster" :machine-id="$route.params.machine" />
 </template>

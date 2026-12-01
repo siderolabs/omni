@@ -4,14 +4,20 @@
 // included in the LICENSE file.
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, expect, test, vi } from 'vitest'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 
+import { RequestError } from '@/api/fetch.pb'
+import { Code } from '@/api/google/rpc/code.pb'
 import type { Resource } from '@/api/grpc'
 import type { ContainerStatusSpec } from '@/api/talos/containers.pb'
+import type { VirtualMachineStatusSpec } from '@/api/talos/hypervisor.pb'
+import { LogKind } from '@/api/talos/machine/machine.pb'
 
 const streamState = vi.hoisted(() => ({
   logs: [] as { msg: string }[],
   opened: 0,
+  params: undefined as unknown,
+  err: undefined as Error | undefined,
 }))
 
 vi.mock('@vueuse/router', () => ({ useRouteQuery: () => ref('') }))
@@ -30,12 +36,13 @@ vi.mock('@/methods/logs', async (importOriginal) => {
 
   return {
     ...actual,
-    setupLogStream: (logs: { value: { msg: string }[] }) => {
+    setupLogStream: (logs: { value: { msg: string }[] }, _method: unknown, params: unknown) => {
       streamState.opened++
+      streamState.params = params
       logs.value = [...streamState.logs]
 
       return {
-        stream: { err: ref(new Error('machine is unreachable')) },
+        stream: { err: ref(streamState.err ?? new Error('machine is unreachable')) },
         shutdown: vi.fn(),
       }
     },
@@ -47,14 +54,17 @@ import MachineLogsContainer from './MachineLogsContainer.vue'
 beforeEach(() => {
   streamState.logs = []
   streamState.opened = 0
+  streamState.params = undefined
+  streamState.err = undefined
 })
 
 function renderMachineLogs(
   service = 'controller-runtime',
   containers: Resource<ContainerStatusSpec>[] = [],
+  virtualMachines: Resource<VirtualMachineStatusSpec>[] = [],
 ) {
   return render(MachineLogsContainer, {
-    props: { machineId: 'offline-machine', service, containers },
+    props: { machineId: 'offline-machine', service, containers, virtualMachines },
     global: {
       stubs: ['TSelectList', 'TInput', 'LogViewer'],
     },
@@ -104,4 +114,46 @@ test('streams a Talos container that is starting again after a restart', async (
 
   expect(await screen.findByText('Failed to Fetch Logs')).toBeInTheDocument()
   expect(streamState.opened).toBe(1)
+})
+
+const virtualMachine = (powerState: string): Resource<VirtualMachineStatusSpec> => ({
+  metadata: { id: 'pos-gateway' },
+  spec: { stage: 'ready', powerState },
+})
+
+const serialLogAbsent = () =>
+  new RequestError('serial log file is absent', { code: Code.NOT_FOUND })
+
+test('streams a VM serial log by its name, with the VM log kind', async () => {
+  renderMachineLogs('vm:pos-gateway', [], [virtualMachine('running')])
+
+  await screen.findByText('Failed to Fetch Logs')
+  expect(streamState.params).toMatchObject({
+    namespace: 'system',
+    id: 'pos-gateway',
+    kind: LogKind.LOG_KIND_VM,
+  })
+})
+
+test('waits for a VM that has no serial log yet', async () => {
+  streamState.err = serialLogAbsent()
+
+  renderMachineLogs('vm:pos-gateway', [], [virtualMachine('stopped')])
+
+  expect(await screen.findByText('No serial log from pos-gateway yet')).toBeInTheDocument()
+  expect(screen.queryByText('Failed to Fetch Logs')).not.toBeInTheDocument()
+})
+
+test('asks again for a missing serial log when the VM starts', async () => {
+  streamState.err = serialLogAbsent()
+
+  const { rerender } = renderMachineLogs('vm:pos-gateway', [], [virtualMachine('stopped')])
+
+  await screen.findByText('No serial log from pos-gateway yet')
+  expect(streamState.opened).toBe(1)
+
+  await rerender({ virtualMachines: [virtualMachine('running')] })
+  await nextTick()
+
+  expect(streamState.opened).toBe(2)
 })

@@ -101,38 +101,38 @@ test('memoryText', () => {
 })
 
 describe('rowSummary', () => {
-  const now = new Date('2026-11-27T12:00:00Z')
-
-  test('size, addresses and time in state', () => {
+  test('size, then addresses in mono', () => {
     expect(
-      rowSummary(
-        {
-          id: 'camera-nvr',
-          state: 'running',
-          status: { addresses: ['10.20.0.12/24', 'fd00:20::12/64'] },
-          spec: {
-            cpu: { count: 4 },
-            memory: { size: 8 * GiB },
-            guest: { agent: { enabled: true } },
-          },
-          since: new Date('2026-11-27T09:55:00Z'),
+      rowSummary({
+        id: 'camera-nvr',
+        state: 'running',
+        status: { addresses: ['10.20.0.12/24', 'fd00:20::12/64'] },
+        spec: {
+          cpu: { count: 4 },
+          memory: { size: 8 * GiB },
+          guest: { agent: { enabled: true } },
         },
-        now,
-      ),
-    ).toBe('4 vCPU, 8 GiB, 10.20.0.12/24, fd00:20::12/64, 2h 5m in this state')
+      }),
+    ).toEqual([
+      { text: '4 vCPU' },
+      { text: '8 GiB' },
+      { text: '10.20.0.12/24', mono: true },
+      { text: 'fd00:20::12/64', mono: true },
+    ])
   })
 
   test('says when there is no guest agent', () => {
     expect(
-      rowSummary(
-        {
-          id: 'legacy-erp',
-          state: 'running',
-          status: {},
-          spec: { cpu: { count: 4 }, memory: { size: 16 * GiB } },
-        },
-        now,
-      ),
-    ).toBe('4 vCPU, 16 GiB, no guest agent')
+      rowSummary({
+        id: 'legacy-erp',
+        state: 'running',
+        status: {},
+        spec: { cpu: { count: 4 }, memory: { size: 16 * GiB } },
+      }),
+    ).toEqual([{ text: '4 vCPU' }, { text: '16 GiB' }, { text: 'no guest agent' }])
+  })
+
+  test('only what is known', () => {
+    expect(rowSummary({ id: 'db', state: 'pending', status: {} })).toEqual([])
   })
 })

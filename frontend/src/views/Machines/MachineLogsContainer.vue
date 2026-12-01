@@ -6,10 +6,11 @@ included in the LICENSE file.
 -->
 <script setup lang="ts">
 import { useRouteQuery } from '@vueuse/router'
-import { computed, ref, watchEffect } from 'vue'
+import { computed, ref, unref, watch, watchEffect } from 'vue'
 
 import type { Data } from '@/api/common/common.pb'
 import { Runtime } from '@/api/common/omni.pb'
+import { Code } from '@/api/google/rpc/code.pb'
 import type { Resource, Stream } from '@/api/grpc'
 import { ManagementService } from '@/api/omni/management/management.pb'
 import type { MachineStatusSpec } from '@/api/omni/specs/omni.pb'
@@ -21,29 +22,34 @@ import {
   TalosContainersLogPrefix,
 } from '@/api/resources'
 import type { ContainerStatusSpec } from '@/api/talos/containers.pb'
-import { type LogsRequest, MachineService } from '@/api/talos/machine/machine.pb'
+import type { VirtualMachineStatusSpec } from '@/api/talos/hypervisor.pb'
+import { LogKind, type LogsRequest, MachineService } from '@/api/talos/machine/machine.pb'
 import LogViewer from '@/components/LogViewer/LogViewer.vue'
 import TSelectList from '@/components/SelectList/TSelectList.vue'
 import TAlert from '@/components/TAlert.vue'
 import TInput from '@/components/TInput/TInput.vue'
-import { stripAnsiColours } from '@/methods/ansi'
+import { stripAnsiColours, terminalLineText } from '@/methods/ansi'
 import type { LogLine } from '@/methods/logs'
 import { DefaultLogParser, LineDelimitedLogParser, setupLogStream } from '@/methods/logs'
 import { formatISO } from '@/methods/time'
 import { supportsMaintenanceEvents, useMachineServices } from '@/methods/useMachineServices'
 import { useResourceWatch } from '@/methods/useResourceWatch'
+import { VirtualMachineLogPrefix } from '@/methods/virtualMachines'
 
 const {
   clusterId,
   machineId,
   service,
   containers = [],
+  virtualMachines = [],
 } = defineProps<{
   clusterId?: string
   machineId: string
   service?: string
   /** The Talos containers the machine declares, offered beside its services. */
   containers?: Resource<ContainerStatusSpec>[]
+  /** The machine's virtual machines, whose serial logs are offered beside its services. */
+  virtualMachines?: Resource<VirtualMachineStatusSpec>[]
 }>()
 
 const searchInput = useRouteQuery('q', '')
@@ -64,6 +70,13 @@ const isMachineLogs = computed(() => !service || service === MACHINE_LOGS)
 const container = computed(() =>
   service?.startsWith(TalosContainersLogPrefix)
     ? service.slice(TalosContainersLogPrefix.length)
+    : undefined,
+)
+
+// A virtual machine's serial log goes by its name, with a prefix of Omni's own
+const virtualMachine = computed(() =>
+  service?.startsWith(VirtualMachineLogPrefix)
+    ? service.slice(VirtualMachineLogPrefix.length)
     : undefined,
 )
 
@@ -94,6 +107,10 @@ const servicesSelectValues = computed(() => [
   ...containers.map(({ metadata: { id } }) => ({
     label: `${id} (container)`,
     value: `${TalosContainersLogPrefix}${id}`,
+  })),
+  ...virtualMachines.map(({ metadata: { id } }) => ({
+    label: `${id} (VM)`,
+    value: `${VirtualMachineLogPrefix}${id}`,
   })),
 ])
 
@@ -168,6 +185,9 @@ const plainText = (line: string) => {
 }
 
 const getLineParser = (svc: string) => {
+  // Serial output is a terminal's: firmware menus and shells redraw lines with escape sequences
+  if (virtualMachine.value) return (line: string): LogLine => ({ msg: terminalLineText(line) })
+
   return parsers[svc]
     ? (line: string): LogLine => {
         try {
@@ -193,7 +213,29 @@ const notStarted = computed(() => {
   )
 })
 
+// Talos has no serial log for a VM until it first starts, and answers NotFound until then. The
+// log is kept once written, also while the VM is stopped.
+const noSerialLogYet = computed(() => {
+  const err = unref(stream.value?.err)
+
+  return !!virtualMachine.value && !!err && 'code' in err && err.code === Code.NOT_FOUND
+})
+
+// The stream gives up on a NotFound, so ask again whenever the VM's power changes: it may have just
+// started. libvirt opens the log file before it reports the VM running, so one retry is enough.
+const reconnects = ref(0)
+const virtualMachinePower = computed(
+  () => virtualMachines.find((vm) => vm.metadata.id === virtualMachine.value)?.spec.powerState,
+)
+
+watch(virtualMachinePower, () => {
+  if (noSerialLogYet.value) reconnects.value++
+})
+
 watchEffect((onCleanup) => {
+  // Reopens the stream on a reconnect
+  void reconnects.value
+
   // Opens the stream the moment the container first starts, rather than waiting out a retry
   if (notStarted.value) {
     stream.value = undefined
@@ -230,12 +272,20 @@ watchEffect((onCleanup) => {
               follow: true,
               tail_lines: -1,
             }
-          : {
-              namespace: 'system',
-              id: service,
-              follow: true,
-              tail_lines: -1,
-            },
+          : virtualMachine.value
+            ? {
+                namespace: 'system',
+                id: virtualMachine.value,
+                kind: LogKind.LOG_KIND_VM,
+                follow: true,
+                tail_lines: -1,
+              }
+            : {
+                namespace: 'system',
+                id: service,
+                follow: true,
+                tail_lines: -1,
+              },
         new LineDelimitedLogParser(getLineParser(service!)),
         withRuntime(Runtime.Talos),
         withContext(context.value),
@@ -268,6 +318,14 @@ watchEffect((onCleanup) => {
       class="mb-tight"
     >
       Its log appears here as soon as it starts.
+    </TAlert>
+    <TAlert
+      v-else-if="noSerialLogYet"
+      :title="`No serial log from ${virtualMachine} yet`"
+      type="info"
+      class="mb-tight"
+    >
+      It appears here once the virtual machine starts with its serial console on.
     </TAlert>
     <TAlert
       v-else-if="stream?.err"

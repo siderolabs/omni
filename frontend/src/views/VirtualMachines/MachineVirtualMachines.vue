@@ -19,6 +19,7 @@ import type {
   VirtualMachinePowerOverrideSpec,
   VirtualMachineSpecSpec,
 } from '@/api/talos/hypervisor.pb'
+import TButton from '@/components/Button/TButton.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import TSelectList from '@/components/SelectList/TSelectList.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
@@ -31,6 +32,7 @@ import { useResourceSearch } from '@/methods/resource/useResourceSearch'
 import { useResourceSort } from '@/methods/resource/useResourceSort'
 import { formatSince } from '@/methods/time'
 import { useResourceWatch } from '@/methods/useResourceWatch'
+import { VirtualMachineLogPrefix } from '@/methods/virtualMachines'
 import VirtualMachineDetailCell from '@/views/VirtualMachines/components/VirtualMachineDetailCell.vue'
 import {
   filterVirtualMachines,
@@ -42,11 +44,13 @@ import {
   lacksGuestAgent,
   memoryText,
   rowSummary,
+  type VirtualMachineRow,
   virtualMachineRows,
 } from '@/views/VirtualMachines/lib/virtualMachineRows'
 import { stateAppearance, stateName } from '@/views/VirtualMachines/lib/virtualMachineStatus'
 
-const { machineId } = defineProps<{
+const { clusterId, machineId } = defineProps<{
+  clusterId: string
   machineId: string
 }>()
 
@@ -89,6 +93,17 @@ const {
   selectValues: sortValues,
   selectedValue: sortSelected,
 } = useResourceSort({ sortOptions: virtualMachineSortOptions })
+
+const logsRoute = (id: string) => ({
+  name: 'NodeLogs' as const,
+  params: { cluster: clusterId, machine: machineId, service: `${VirtualMachineLogPrefix}${id}` },
+})
+
+// Between the parts of a stacked row's summary. A constant, as formatting would trim it in markup.
+const summarySeparator = ', '
+
+// Talos only writes a serial log for a VM with its serial console on
+const hasSerialLog = (row: VirtualMachineRow) => !!row.spec?.console?.serial
 
 const rows = computed(() => virtualMachineRows(statuses.value, specs.value, overrides.value))
 
@@ -149,9 +164,9 @@ const visibleRows = computed(() =>
         No virtual machines match the filter and status.
       </TAlert>
 
-      <!-- 63rem: the fixed columns take 47rem, which leaves Detail 16rem, room for most errors on
+      <!-- 70rem: the fixed columns take 54rem, which leaves Detail 16rem, room for most errors on
       a line or two -->
-      <ResponsiveTable v-else :rows="visibleRows" :row-key="(row) => row.id" :min-width-rem="63">
+      <ResponsiveTable v-else :rows="visibleRows" :row-key="(row) => row.id" :min-width-rem="70">
         <template #head>
           <TableCell th class="w-48">Name</TableCell>
           <TableCell th class="w-28">State</TableCell>
@@ -160,6 +175,7 @@ const visibleRows = computed(() =>
           <TableCell th class="w-20">Memory</TableCell>
           <TableCell th class="w-56">Addresses</TableCell>
           <TableCell th>Detail</TableCell>
+          <TableCell th class="w-28"><span class="sr-only">Actions</span></TableCell>
         </template>
 
         <template #row="{ row }">
@@ -178,13 +194,14 @@ const visibleRows = computed(() =>
             </StatusPill>
           </TableCell>
 
-          <TableCell class="font-mono" :title="row.since?.toLocaleString()">
+          <!-- Counts and a duration are body text; only identifiers, like addresses, are mono -->
+          <TableCell :title="row.since?.toLocaleString()">
             {{ row.since && formatSince(row.since, now) }}
           </TableCell>
 
-          <TableCell class="font-mono">{{ row.spec?.cpu?.count }}</TableCell>
+          <TableCell>{{ row.spec?.cpu?.count }}</TableCell>
 
-          <TableCell class="font-mono">{{ memoryText(row) }}</TableCell>
+          <TableCell>{{ memoryText(row) }}</TableCell>
 
           <TableCell>
             <span v-if="lacksGuestAgent(row)">No guest agent</span>
@@ -202,10 +219,23 @@ const visibleRows = computed(() =>
           <TableCell>
             <VirtualMachineDetailCell :row :search />
           </TableCell>
+
+          <TableCell>
+            <TButton
+              is="router-link"
+              v-if="hasSerialLog(row)"
+              variant="secondary"
+              size="sm"
+              :to="logsRoute(row.id)"
+              :aria-label="`Serial log of ${row.id}`"
+            >
+              Serial log
+            </TButton>
+          </TableCell>
         </template>
 
-        <!-- Stacked: the name and state, the detail if there is one, then the size and addresses
-        as one phrase -->
+        <!-- Stacked: the name and state, the size and addresses, the detail if there is one, then
+        the time in state beside Serial log -->
         <template #stacked="{ row }">
           <div class="flex flex-col gap-tight">
             <div class="flex items-start justify-between gap-tight">
@@ -221,9 +251,34 @@ const visibleRows = computed(() =>
               </StatusPill>
             </div>
 
+            <!-- The addresses in mono at the text's size, the rest in the text's face. Each span on
+            one line, so no line break gets into the text -->
+            <p v-if="rowSummary(row).length" class="wrap-anywhere text-content-secondary">
+              <template v-for="(part, i) in rowSummary(row)" :key="i">
+                <span v-if="i">{{ summarySeparator }}</span>
+                <span :class="{ 'font-mono': part.mono }">{{ part.text }}</span>
+              </template>
+            </p>
+
             <VirtualMachineDetailCell :row :search />
 
-            <p class="wrap-anywhere text-content-secondary">{{ rowSummary(row, now) }}</p>
+            <div class="flex items-center justify-between gap-tight">
+              <p class="text-content-secondary">
+                {{ row.since && `${formatSince(row.since, now)} in this state` }}
+              </p>
+
+              <TButton
+                is="router-link"
+                v-if="hasSerialLog(row)"
+                variant="secondary"
+                size="sm"
+                class="shrink-0"
+                :to="logsRoute(row.id)"
+                :aria-label="`Serial log of ${row.id}`"
+              >
+                Serial log
+              </TButton>
+            </div>
           </div>
         </template>
       </ResponsiveTable>

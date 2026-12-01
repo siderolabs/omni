@@ -10,7 +10,6 @@ import type {
   VirtualMachineSpecSpec,
   VirtualMachineStatusSpec,
 } from '@/api/talos/hypervisor.pb'
-import { formatSince } from '@/methods/time'
 import {
   type VirtualMachineState,
   virtualMachineState,
@@ -90,20 +89,24 @@ export function overrideText({ override, spec }: Pick<VirtualMachineRow, 'overri
   }
 }
 
+/** A part of a row's summary; addresses are identifiers, so they're set in mono. */
+export interface SummaryPart {
+  text: string
+  mono?: boolean
+}
+
 /**
- * A row's numbers as one phrase, for a stacked row where they have no column headers: "2 vCPU,
- * 4 GiB, 10.20.0.11/24, 9d 2h in this state".
+ * A row's size, addresses and guest agent as one phrase, for a stacked row where they have no
+ * column headers: "2 vCPU, 4 GiB, 10.20.0.11/24", or "4 vCPU, 16 GiB, no guest agent".
  */
-export function rowSummary(row: VirtualMachineRow, now: Date) {
+export function rowSummary(row: VirtualMachineRow): SummaryPart[] {
   const cpus = row.spec?.cpu?.count
+  const memory = memoryText(row)
 
   return [
-    cpus && `${cpus} vCPU`,
-    memoryText(row),
-    ...(row.status.addresses ?? []),
-    lacksGuestAgent(row) && 'no guest agent',
-    row.since && `${formatSince(row.since, now)} in this state`,
+    ...(cpus ? [{ text: `${cpus} vCPU` }] : []),
+    ...(memory ? [{ text: memory }] : []),
+    ...(row.status.addresses ?? []).map((text) => ({ text, mono: true })),
+    ...(lacksGuestAgent(row) ? [{ text: 'no guest agent' }] : []),
   ]
-    .filter(Boolean)
-    .join(', ')
 }

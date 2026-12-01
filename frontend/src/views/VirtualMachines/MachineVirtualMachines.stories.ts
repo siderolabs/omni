@@ -63,10 +63,15 @@ const virtualMachineHandlers = (vms: MockVirtualMachine[]) => [
   ),
 ]
 
-const spec = (cpus: number, memoryGiB: number, agent = true): VirtualMachineSpecSpec => ({
+const spec = (
+  cpus: number,
+  memoryGiB: number,
+  { agent = true, serial = true } = {},
+): VirtualMachineSpecSpec => ({
   cpu: { count: cpus },
   memory: { size: memoryGiB * GiB },
   powerState: 'running',
+  console: { serial },
   guest: { agent: { enabled: agent } },
 })
 
@@ -92,13 +97,14 @@ const virtualMachines: MockVirtualMachine[] = [
     id: 'legacy-erp',
     inStateFor: 9 * 86400 + 2 * 3600,
     status: { stage: 'ready', powerState: 'running' },
-    spec: spec(4, 16, false),
+    spec: spec(4, 16, { agent: false }),
   },
   {
     id: 'win-kiosk',
     inStateFor: 2 * 3600 + 14 * 60,
     status: { stage: 'ready', powerState: 'stopped' },
-    spec: spec(2, 4),
+    // No serial console, so no Serial log
+    spec: spec(2, 4, { serial: false }),
     override: { powerState: 'stopped', stopRequest: 'graceful/1' },
   },
   {
@@ -121,7 +127,7 @@ const virtualMachines: MockVirtualMachine[] = [
 
 const meta: Meta<typeof MachineVirtualMachines> = {
   component: MachineVirtualMachines,
-  args: { machineId },
+  args: { clusterId: 'cluster', machineId },
   // The machine page provides the VM status watch; stand in for it, with the Talos version from
   // the story's parameters.
   decorators: [
