@@ -105,3 +105,48 @@ func TestCreateSchematicFromRawAuthorization(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateJSONSchemaLimits(t *testing.T) {
+	server := grpcomni.NewManagementServer(state.WrapCore(inmem.NewState()), nil, zaptest.NewLogger(t), false, nil, nil)
+	ctx := ctxstore.WithValue(t.Context(), auth.RoleContextKey{Role: role.None})
+
+	for _, tt := range []struct {
+		request *management.ValidateJsonSchemaRequest
+		name    string
+	}{
+		{
+			name: "schema too large",
+			request: &management.ValidateJsonSchemaRequest{
+				Schema: strings.Repeat("a", (1<<20)+1),
+				Data:   "{}",
+			},
+		},
+		{
+			name: "data too large",
+			request: &management.ValidateJsonSchemaRequest{
+				Schema: `{"type":"string"}`,
+				Data:   strings.Repeat("a", (4<<20)+1),
+			},
+		},
+		{
+			name: "invalid schema",
+			request: &management.ValidateJsonSchemaRequest{
+				Schema: "{invalid",
+				Data:   "{}",
+			},
+		},
+		{
+			name: "invalid data",
+			request: &management.ValidateJsonSchemaRequest{
+				Schema: `{"type":"object"}`,
+				Data:   ":\n\t[",
+			},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := server.ValidateJSONSchema(ctx, tt.request)
+			require.Error(t, err)
+			require.Equal(t, codes.InvalidArgument, status.Code(err))
+		})
+	}
+}
