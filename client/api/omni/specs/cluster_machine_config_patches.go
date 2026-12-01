@@ -12,6 +12,8 @@ import (
 
 	"github.com/siderolabs/gen/xslices"
 	"go.yaml.in/yaml/v4"
+
+	"github.com/siderolabs/omni/client/pkg/constants"
 )
 
 // MarshalJSON implements json.Marshaler interface.
@@ -90,11 +92,28 @@ func (x *ClusterMachineConfigPatchesSpec) GetUncompressedData(opts ...Compressio
 
 	buffers := make([]Buffer, 0, len(x.GetCompressedPatches()))
 	config := getCompressionConfig(opts)
+	totalSize := 0
+
+	freeBuffers := func() {
+		for _, b := range buffers {
+			b.Free()
+		}
+	}
 
 	for _, compressed := range x.GetCompressedPatches() {
 		buffer, err := doDecompress(compressed, config)
 		if err != nil {
+			freeBuffers()
+
 			return nil, err
+		}
+
+		totalSize += len(buffer.Data())
+		if totalSize > constants.MaxDecompressedSize {
+			buffer.Free()
+			freeBuffers()
+
+			return nil, fmt.Errorf("total decompressed patches size %d exceeds maximum allowed size %d", totalSize, constants.MaxDecompressedSize)
 		}
 
 		buffers = append(buffers, buffer)

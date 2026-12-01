@@ -91,5 +91,8 @@ const InfraProviderMetadataKey = "providerID"
 // CompressionThresholdBytes is the minimum marshaled size of the data to be considered for compression.
 const CompressionThresholdBytes = 2048
 
+// MaxDecompressedSize is the maximum uncompressed size accepted when decompressing resource specs.
+const MaxDecompressedSize = 64 * 1024 * 1024
+
 // InfraProviderHealthCheckInterval is the default interval of the infra provider health checks.
 const InfraProviderHealthCheckInterval = 30 * time.Second
