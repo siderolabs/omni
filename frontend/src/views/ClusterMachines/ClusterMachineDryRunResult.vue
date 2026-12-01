@@ -59,14 +59,19 @@ const detailed = computed(
       data-testid="cluster-machine-dry-run"
       @click.stop
     >
-      <span v-if="!standalone" class="text-content-muted" aria-hidden="true">·</span>
+      <span v-if="!standalone" class="hidden text-content-muted @sm:inline" aria-hidden="true">
+        ·
+      </span>
       <StatusGlyph
         :glyph="glyph"
         :class="tone"
         aria-hidden="true"
         :data-testid="`cluster-machine-dry-run-${glyph}`"
       />
-      {{ standalone ? `Pending config ${result}` : result }}
+      <span :class="standalone ? 'sr-only @sm:not-sr-only' : 'sr-only @sm:hidden'">
+        Pending config
+      </span>
+      {{ result }}
     </RouterLink>
 
     <template #description>

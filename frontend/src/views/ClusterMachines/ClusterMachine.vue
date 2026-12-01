@@ -33,6 +33,7 @@ import NodeContextMenu from '@/views/common/NodeContextMenu.vue'
 
 import ClusterMachineDryRunResult from './ClusterMachineDryRunResult.vue'
 import ClusterMachinePhase from './ClusterMachinePhase.vue'
+import { dryRunResult } from './dryRunSummary'
 import DryRunUnlockModal from './DryRunUnlockModal.vue'
 
 const { machine, dryRun } = defineProps<{
@@ -98,6 +99,10 @@ const lockIcon = computed(() => {
 
 const dryRunFailed = computed(() => dryRun?.outcome === DryRunStatusSpecOutcome.FAILED)
 
+const dryRunShown = computed(
+  () => !!dryRun && !!dryRunResult(dryRun) && (lockedUpdate.value || dryRunFailed.value),
+)
+
 const unlockModalOpen = ref(false)
 const updatingLock = ref(false)
 
@@ -149,19 +154,20 @@ const onLockClick = () => {
       </RouterLink>
     </div>
 
-    <div class="col-span-2 flex items-center gap-tight">
+    <div class="@container col-span-2 flex items-center gap-tight">
       <ClusterMachinePhase :machine="machine" :operation="operation" />
       <RouterLink
         v-if="lockedUpdate"
         :to="pendingUpdatesRoute"
-        class="flex items-center gap-micro truncate text-status-info-text hover:text-content-emphasis"
+        class="items-center gap-micro truncate text-status-info-text hover:text-content-emphasis"
+        :class="dryRunShown ? 'hidden @sm:flex' : 'flex'"
         @click.stop
       >
         <TIcon icon="time" class="size-4 min-w-max shrink-0" />
         <div class="flex-1 truncate">Pending Config Update</div>
       </RouterLink>
       <ClusterMachineDryRunResult
-        v-if="dryRun && (lockedUpdate || dryRunFailed)"
+        v-if="dryRun && dryRunShown"
         :dry-run="dryRun"
         :standalone="!lockedUpdate"
         :to="pendingUpdatesRoute"
@@ -169,11 +175,14 @@ const onLockClick = () => {
     </div>
 
     <div class="flex items-center justify-end">
-      <Tooltip
-        v-if="machine.spec.last_config_error"
-        :description="machine.spec.last_config_error.trim()"
-      >
+      <Tooltip v-if="machine.spec.last_config_error">
         <TIcon icon="x-circle" class="mx-micro size-4 shrink-0 text-status-danger-default" />
+
+        <template #description>
+          <p class="max-w-md font-mono wrap-anywhere whitespace-pre-wrap">
+            {{ machine.spec.last_config_error.trim() }}
+          </p>
+        </template>
       </Tooltip>
 
       <Tooltip
@@ -190,8 +199,8 @@ const onLockClick = () => {
         v-if="lockable && (!clusterLocked || lockedOnItsOwn)"
         :description="
           clusterLocked
-            ? 'The machine is locked on its own. Unlocking the cluster does not unlock it.'
-            : 'Lock machine config. Pause Kubernetes and Talos updates on the machine.'
+            ? 'The machine is locked on its own.\nUnlocking the cluster does not unlock it.'
+            : 'Lock machine config.\nPause Kubernetes and Talos updates on the machine.'
         "
       >
         <!-- a disabled button gets no pointer events, so the wrapper opens the tooltip -->

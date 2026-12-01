@@ -2,7 +2,7 @@
 //
 // Use of this software is governed by the Business Source License
 // included in the LICENSE file.
-import { fireEvent, render, screen } from '@testing-library/vue'
+import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import type { Resource } from '@/api/grpc'
@@ -185,7 +185,13 @@ describe('the machine row', () => {
     const result = screen.getByTestId('cluster-machine-dry-run')
 
     expect(result).toHaveTextContent('would fail')
-    expect(result).not.toHaveTextContent('Pending config')
+    expect(within(result).getByText('Pending config')).toHaveClass('sr-only', '@sm:hidden')
+  })
+
+  test('the pending config update link stays when no result replaces it', () => {
+    renderRow({ [UpdateLocked]: '' }, { outcome: DryRunStatusSpecOutcome.NO_PENDING_CHANGES })
+
+    expect(screen.getByText('Pending Config Update').closest('a')).toHaveClass('flex')
   })
 
   test('the result is a link that does not open the node', async () => {
@@ -203,9 +209,10 @@ describe('the machine row', () => {
   test('a failure without pending updates reads on its own', () => {
     renderRow({})
 
-    expect(screen.getByTestId('cluster-machine-dry-run')).toHaveTextContent(
-      'Pending config would fail',
-    )
+    const result = screen.getByTestId('cluster-machine-dry-run')
+
+    expect(result).toHaveTextContent('Pending config would fail')
+    expect(within(result).getByText('Pending config')).toHaveClass('sr-only', '@sm:not-sr-only')
   })
 
   test('a passed dry run without pending updates shows nothing', () => {
