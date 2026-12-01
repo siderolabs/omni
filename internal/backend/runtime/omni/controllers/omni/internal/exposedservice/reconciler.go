@@ -29,6 +29,11 @@ import (
 	"github.com/siderolabs/omni/internal/pkg/dnslabel"
 )
 
+const (
+	maxIconSize         = 1 << 20
+	maxExposedHostPorts = 100
+)
+
 // Reconciler is the reconciler for ExposedService resources.
 type Reconciler struct {
 	logger                 *zap.Logger
@@ -155,6 +160,12 @@ func parseHostPorts(annotationVal string, logger *zap.Logger) []int {
 
 		if _, ok := seen[port]; ok {
 			continue
+		}
+
+		if len(ports) >= maxExposedHostPorts {
+			logger.Warn("too many host ports in annotation, ignoring annotation", zap.Int("max_ports", maxExposedHostPorts))
+
+			return nil
 		}
 
 		seen[port] = struct{}{}
@@ -386,21 +397,19 @@ func (reconciler *Reconciler) parseIcon(iconBase64 string) (string, error) {
 		return "", fmt.Errorf("error decoding icon: %w", err)
 	}
 
-	extractGzip := func(data []byte) ([]byte, error) {
-		reader, readerErr := gzip.NewReader(bytes.NewReader(data))
-		if readerErr != nil {
-			return nil, fmt.Errorf("error creating gzip reader: %w", readerErr)
-		}
-
+	if reader, readerErr := gzip.NewReader(bytes.NewReader(iconBytes)); readerErr == nil {
 		defer reader.Close() //nolint:errcheck
 
-		return io.ReadAll(reader)
+		extractedBytes, readErr := io.ReadAll(io.LimitReader(reader, maxIconSize+1))
+		if readErr != nil {
+			return "", fmt.Errorf("error reading compressed icon: %w", readErr)
+		}
+
+		iconBytes = extractedBytes
 	}
 
-	extractedBytes, err := extractGzip(iconBytes)
-	if err == nil {
-		// svg is probably not compressed
-		iconBytes = extractedBytes
+	if len(iconBytes) > maxIconSize {
+		return "", fmt.Errorf("icon exceeds maximum size of %d bytes", maxIconSize)
 	}
 
 	isValidXML := func(data []byte) bool {
