@@ -529,7 +529,8 @@ func IsInfraProviderResource(ns resource.Namespace, resType resource.Type) bool 
 // getResourceConfig returns the configuration for the given resource type.
 func getResourceConfig(ns resource.Namespace, resType resource.Type) (config resourceConfig, isInfraProviderResource bool) {
 	if strings.HasPrefix(ns, resources.InfraProviderSpecificNamespacePrefix) {
-		return resourceConfig{}, true
+		// the data a provider keeps in its own namespace is for the provider itself and for admins
+		return resourceConfig{onlyAdminCanRead: true}, true
 	}
 
 	switch resType {
