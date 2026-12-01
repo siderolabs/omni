@@ -8,7 +8,6 @@ package grpc
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"strings"
 	"time"
@@ -128,27 +127,34 @@ func validatePGPPublicKey(armored []byte, opts ...pgp.ValidationOption) (publicK
 	}, nil
 }
 
+const (
+	maxValidateSchemaSize = 1 << 20
+	maxValidateDataSize   = 4 << 20
+)
+
 func (s *managementServer) ValidateJSONSchema(ctx context.Context, request *management.ValidateJsonSchemaRequest) (*management.ValidateJsonSchemaResponse, error) {
 	if _, err := auth.CheckGRPC(ctx, auth.WithValidSignature(true)); err != nil {
 		return nil, err
 	}
 
-	if len(request.Schema) > 1e6 {
-		return nil, fmt.Errorf("json schema can not be bigger than 1MB")
+	if len(request.Schema) > maxValidateSchemaSize {
+		return nil, status.Errorf(codes.InvalidArgument, "json schema size %d exceeds maximum allowed size %d", len(request.Schema), maxValidateSchemaSize)
 	}
 
-	var err error
+	if len(request.Data) > maxValidateDataSize {
+		return nil, status.Errorf(codes.InvalidArgument, "json data size %d exceeds maximum allowed size %d", len(request.Data), maxValidateDataSize)
+	}
 
 	schema, err := omnijsonschema.Parse("untitled", request.Schema)
 	if err != nil {
-		return nil, err
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
 	err = schema.Validate(request.Data)
 	if err != nil {
 		var validationError *jsonschema.ValidationError
 		if !errors.As(err, &validationError) {
-			return nil, err
+			return nil, status.Error(codes.InvalidArgument, err.Error())
 		}
 
 		res := &management.ValidateJsonSchemaResponse{}

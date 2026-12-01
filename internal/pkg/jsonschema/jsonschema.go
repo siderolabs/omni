@@ -66,6 +66,8 @@ func Parse(name string, data string) (*Schema, error) {
 	}
 
 	compiler := jsonschema.NewCompiler()
+	compiler.UseLoader(disabledLoader{})
+
 	if err = compiler.AddResource(filename, schema); err != nil {
 		return nil, err
 	}
@@ -334,14 +336,29 @@ func buildExtensionMaps(data string) (flagMap, patternMsgMap map[string]string, 
 	patternMsgMap = map[string]string{}
 
 	if props, ok := raw["properties"].(map[string]any); ok {
-		walkProperties(props, definitions, "", flagMap, patternMsgMap)
+		budget := maxPropertyBudgetBytes
+		if err := walkProperties(props, definitions, "", flagMap, patternMsgMap, &budget); err != nil {
+			return nil, nil, err
+		}
 	}
 
 	return flagMap, patternMsgMap, nil
 }
 
-func walkProperties(props, definitions map[string]any, pathPrefix string, flagMap, patternMsgMap map[string]string) {
+const (
+	maxPropertyBudgetBytes = 1 << 20
+	minPropertyVisitCost   = 64
+)
+
+func walkProperties(props, definitions map[string]any, pathPrefix string, flagMap, patternMsgMap map[string]string, budget *int) error {
 	for name, propRaw := range props {
+		cost := max(len(pathPrefix)+1+len(name), minPropertyVisitCost)
+		if *budget < cost {
+			return fmt.Errorf("schema exceeds maximum property traversal budget")
+		}
+
+		*budget -= cost
+
 		propObj, ok := propRaw.(map[string]any)
 		if !ok {
 			continue
@@ -352,21 +369,27 @@ func walkProperties(props, definitions map[string]any, pathPrefix string, flagMa
 		// Check extensions on the local property (takes precedence over resolved $ref)
 		collectExtensions(propObj, currentPath, flagMap, patternMsgMap)
 
-		resolved := resolveRef(propObj, definitions)
+		resolved := resolveRef(propObj, definitions, map[string]struct{}{})
 
 		// Check extensions on the resolved definition (only if not already set locally)
 		collectExtensions(resolved, currentPath, flagMap, patternMsgMap)
 
 		// Walk sub-properties from the resolved definition
 		if subProps, ok := resolved["properties"].(map[string]any); ok {
-			walkProperties(subProps, definitions, currentPath, flagMap, patternMsgMap)
+			if err := walkProperties(subProps, definitions, currentPath, flagMap, patternMsgMap, budget); err != nil {
+				return err
+			}
 		}
 
 		// Walk local property overrides (e.g., x-cli-flag on $ref sites), local takes precedence
 		if localProps, ok := propObj["properties"].(map[string]any); ok {
-			walkProperties(localProps, definitions, currentPath, flagMap, patternMsgMap)
+			if err := walkProperties(localProps, definitions, currentPath, flagMap, patternMsgMap, budget); err != nil {
+				return err
+			}
 		}
 	}
+
+	return nil
 }
 
 func collectExtensions(obj map[string]any, path string, flagMap, patternMsgMap map[string]string) {
@@ -383,7 +406,7 @@ func collectExtensions(obj map[string]any, path string, flagMap, patternMsgMap m
 	}
 }
 
-func resolveRef(obj, definitions map[string]any) map[string]any {
+func resolveRef(obj, definitions map[string]any, visited map[string]struct{}) map[string]any {
 	ref, ok := obj["$ref"].(string)
 	if !ok {
 		return obj
@@ -396,6 +419,11 @@ func resolveRef(obj, definitions map[string]any) map[string]any {
 	}
 
 	defName := ref[len(prefix):]
+	if _, seen := visited[defName]; seen {
+		return obj
+	}
+
+	visited[defName] = struct{}{}
 
 	def, ok := definitions[defName].(map[string]any)
 	if !ok {
@@ -403,5 +431,11 @@ func resolveRef(obj, definitions map[string]any) map[string]any {
 	}
 
 	// Recurse in case the definition itself has a $ref
-	return resolveRef(def, definitions)
+	return resolveRef(def, definitions, visited)
+}
+
+type disabledLoader struct{}
+
+func (disabledLoader) Load(url string) (any, error) {
+	return nil, fmt.Errorf("external schema references are not allowed: %s", url)
 }
