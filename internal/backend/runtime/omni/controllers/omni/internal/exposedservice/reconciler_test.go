@@ -6,8 +6,12 @@
 package exposedservice_test
 
 import (
+	"bytes"
+	"compress/gzip"
+	"encoding/base64"
 	"fmt"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -533,6 +537,75 @@ func TestReconcilerSinglePortUnchangedDefaultLabel(t *testing.T) {
 
 	require.Len(t, exposedServices, 1)
 	assert.Equal(t, "grafana.default", exposedServices[0].TypedSpec().Value.Label)
+}
+
+func TestReconcilerIconLimit(t *testing.T) {
+	logger := zaptest.NewLogger(t)
+
+	gzipBase64 := func(payload string) string {
+		var buf bytes.Buffer
+
+		gz := gzip.NewWriter(&buf)
+		_, err := gz.Write([]byte(payload))
+		require.NoError(t, err)
+		require.NoError(t, gz.Close())
+
+		return base64.StdEncoding.EncodeToString(buf.Bytes())
+	}
+
+	smallSVG := `<svg xmlns="http://www.w3.org/2000/svg"></svg>`
+	oversizedSVG := `<svg xmlns="http://www.w3.org/2000/svg">` + strings.Repeat("a", (1<<20)+1) + `</svg>`
+
+	smallSvc := makeKubernetesServices(kubernetesService{ns: "default", name: "small", port: "8080"})[0]
+	smallSvc.Annotations[constants.ExposedServiceIconAnnotationKey] = gzipBase64(smallSVG)
+
+	largeSvc := makeKubernetesServices(kubernetesService{ns: "default", name: "large", port: "8081"})[0]
+	largeSvc.Annotations[constants.ExposedServiceIconAnnotationKey] = gzipBase64(oversizedSVG)
+
+	reconciler, err := exposedservice.NewReconciler(testClusterName, "test", "https://api.test", false, nil, []*corev1.Service{smallSvc, largeSvc}, logger)
+	require.NoError(t, err)
+
+	exposedServices, err := reconciler.ReconcileServices()
+	require.NoError(t, err)
+	require.Len(t, exposedServices, 2)
+
+	assert.Equal(t, base64.StdEncoding.EncodeToString([]byte(smallSVG)), exposedServices[0].TypedSpec().Value.IconBase64)
+	assert.Empty(t, exposedServices[1].TypedSpec().Value.IconBase64)
+}
+
+func TestReconcilerHostPortLimit(t *testing.T) {
+	logger := zaptest.NewLogger(t)
+
+	ports := make([]string, 0, 150)
+	for i := 1; i <= 150; i++ {
+		ports = append(ports, strconv.Itoa(i))
+	}
+
+	services := makeKubernetesServices(kubernetesService{
+		ns:   "default",
+		name: "many-ports",
+		port: strings.Join(ports, ","),
+	})
+
+	reconciler, err := exposedservice.NewReconciler(testClusterName, "test", "https://api.test", false, nil, services, logger)
+	require.NoError(t, err)
+
+	exposedServices, err := reconciler.ReconcileServices()
+	require.NoError(t, err)
+	assert.Empty(t, exposedServices)
+
+	// Existing ExposedServices stay intact when an edit pushes the port count over the limit.
+	existing := omni.NewExposedService(testClusterName + "/many-ports.default/80")
+	existing.Metadata().Labels().Set(omni.LabelCluster, testClusterName)
+	existing.TypedSpec().Value.Port = 80
+
+	reconciler, err = exposedservice.NewReconciler(testClusterName, "test", "https://api.test", false, []*omni.ExposedService{existing}, services, logger)
+	require.NoError(t, err)
+
+	exposedServices, err = reconciler.ReconcileServices()
+	require.NoError(t, err)
+	require.Len(t, exposedServices, 1)
+	assert.Equal(t, existing.Metadata().ID(), exposedServices[0].Metadata().ID())
 }
 
 //nolint:unparam
