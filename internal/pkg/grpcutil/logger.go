@@ -33,6 +33,8 @@ const (
 	//
 	// Should only be used in debug mode.
 	LogLevelOverrideMetadataKey = "log-level-override"
+
+	maxLoggedProtoSize = 64 << 10
 )
 
 // Hook is a function that can be used to modify the request or response before it is logged.
@@ -120,17 +122,25 @@ func SetUserAgent() grpc.UnaryServerInterceptor {
 // InterceptBodyToTags returns a new unary server interceptor that adds request and response body to the list ctxtags.
 func InterceptBodyToTags(hook Hook, bodyLimit int) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
-		if r, ok := req.(proto.Message); ok {
+		if r, ok := req.(proto.Message); ok && protoMessageSize(r) <= maxLoggedProtoSize {
 			grpc_ctxtags.Extract(ctx).Set("grpc.request.content", &jsonpbObjectMarshaler{pb: hook(r), bodyLimit: bodyLimit})
 		}
 
 		resp, err := handler(ctx, req)
-		if r, ok := resp.(proto.Message); ok {
+		if r, ok := resp.(proto.Message); ok && protoMessageSize(r) <= maxLoggedProtoSize {
 			grpc_ctxtags.Extract(ctx).Set("grpc.response.content", &jsonpbObjectMarshaler{pb: hook(r), bodyLimit: bodyLimit})
 		}
 
 		return resp, err
 	}
+}
+
+func protoMessageSize(msg proto.Message) int {
+	if vt, ok := msg.(interface{ SizeVT() int }); ok {
+		return vt.SizeVT()
+	}
+
+	return proto.Size(msg)
 }
 
 func setRealIPAddress(ctx context.Context) {

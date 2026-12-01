@@ -22,6 +22,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/siderolabs/omni/client/api/talos/machine"
+	"github.com/siderolabs/omni/client/pkg/constants"
 	"github.com/siderolabs/omni/client/pkg/imagefactory"
 	"github.com/siderolabs/omni/internal/backend/dns"
 	"github.com/siderolabs/omni/internal/backend/grpc/cookies"
@@ -37,6 +38,8 @@ import (
 	"github.com/siderolabs/omni/internal/pkg/config"
 	"github.com/siderolabs/omni/internal/pkg/siderolink"
 )
+
+const maxGatewayRequestBodyBytes = 2 * constants.GRPCMaxMessageSize
 
 // ServiceServer is a gRPC service server.
 type ServiceServer interface {
@@ -175,15 +178,18 @@ func RegisterGateway(
 
 	registerTo.Handle(
 		"/api/",
-		compress.Handler(
-			monitoring.NewHandler(
-				logging.NewHandler(
-					http.StripPrefix("/api", runtimeMux),
-					logger.With(zap.String("handler", "grpc_gateway")),
+		http.MaxBytesHandler(
+			compress.Handler(
+				monitoring.NewHandler(
+					logging.NewHandler(
+						http.StripPrefix("/api", runtimeMux),
+						logger.With(zap.String("handler", "grpc_gateway")),
+					),
+					prometheus.Labels{"handler": "grpc_gateway"},
 				),
-				prometheus.Labels{"handler": "grpc_gateway"},
+				gzip.DefaultCompression,
 			),
-			gzip.DefaultCompression,
+			maxGatewayRequestBodyBytes,
 		),
 	)
 

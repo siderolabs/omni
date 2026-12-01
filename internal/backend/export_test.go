@@ -10,3 +10,9 @@ var ClientAddress = clientAddress
 
 // SetClientAddress is exposed for testing.
 var SetClientAddress = setClientAddress
+
+// IsSensitiveResource is exposed for testing.
+var IsSensitiveResource = isSensitiveResource
+
+// IsSensitiveSpec is exposed for testing.
+var IsSensitiveSpec = isSensitiveSpec

@@ -71,3 +71,60 @@ func TestGatewayForwardsMetadataHeaders(t *testing.T) {
 
 	assert.Contains(t, string(body), `unknown runtime \"Omni\"`)
 }
+
+func TestGatewayRejectsOversizedBody(t *testing.T) {
+	logger := zaptest.NewLogger(t)
+
+	st, err := omniruntime.NewTestState(logger)
+	require.NoError(t, err)
+
+	resourceServer := grpcomni.NewResourceServer(st.Default(), map[string]runtime.Runtime{}, nil, nil)
+
+	servers := func(yield func(grpcomni.ServiceServer, error) bool) {
+		yield(resourceServer, nil)
+	}
+
+	mux := http.NewServeMux()
+
+	transport, err := grpcomni.RegisterGateway(t.Context(), servers, mux, logger)
+	require.NoError(t, err)
+
+	grpcServer, err := grpcomni.NewServer(servers)
+	require.NoError(t, err)
+
+	listener, err := transport.Listener()
+	require.NoError(t, err)
+
+	go grpcServer.Serve(listener) //nolint:errcheck
+
+	t.Cleanup(grpcServer.Stop)
+
+	oversized := &zeroReader{remaining: (64 << 20) + 1024}
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/omni.resources.ResourceService/Create", oversized)
+	rec := httptest.NewRecorder()
+
+	mux.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusBadRequest, rec.Code)
+	assert.Contains(t, rec.Body.String(), "request body too large")
+}
+
+type zeroReader struct {
+	remaining int
+}
+
+func (z *zeroReader) Read(p []byte) (int, error) {
+	if z.remaining <= 0 {
+		return 0, io.EOF
+	}
+
+	n := min(len(p), z.remaining)
+	for i := range n {
+		p[i] = ' '
+	}
+
+	z.remaining -= n
+
+	return n, nil
+}
