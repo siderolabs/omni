@@ -513,6 +513,55 @@ type eventInfo struct {
 	Type state.EventType
 }
 
+func TestProviderNamespaceRead(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	t.Cleanup(cancel)
+
+	persistentState := inmem.NewState()
+	st := state.WrapCore(infraprovider.NewState(persistentState, inmem.NewState(), zaptest.NewLogger(t)))
+
+	require.NoError(t, persistentState.Create(ctx, infra.NewProvider(infraProviderID)))
+
+	res := newTestRes(infraProviderResNamespace, "test-res", testResSpec{str: "foo"})
+
+	require.NoError(t, persistentState.Create(ctx, res))
+
+	read := func(ctx context.Context) []error {
+		_, getErr := st.Get(ctx, res.Metadata())
+		_, listErr := st.List(ctx, res.Metadata())
+
+		watchCtx, watchCancel := context.WithCancel(ctx)
+		defer watchCancel()
+
+		return []error{
+			getErr,
+			listErr,
+			st.Watch(watchCtx, res.Metadata(), make(chan state.Event, 1)),
+			st.WatchKind(watchCtx, res.Metadata(), make(chan state.Event, 1)),
+			st.WatchKindAggregated(watchCtx, res.Metadata(), make(chan []state.Event, 1)),
+		}
+	}
+
+	for _, r := range []role.Role{role.Reader, role.Auditor, role.Operator} {
+		for _, err := range read(prepareRole(ctx, r)) {
+			assert.Equal(t, codes.PermissionDenied, status.Code(err), "role %s", r)
+		}
+
+		res.Metadata().Labels().Set("foo", "bar")
+
+		assert.Equal(t, codes.PermissionDenied, status.Code(st.Update(prepareRole(ctx, r), res)), "role %s", r)
+	}
+
+	// the provider reads its own namespace, and an admin can read it too
+	for _, r := range []role.Role{role.InfraProvider, role.Admin} {
+		for _, err := range read(prepareRole(ctx, r)) {
+			assert.NoError(t, err, "role %s", r)
+		}
+	}
+}
+
 func assertEvents(ctx context.Context, t *testing.T, eventCh chan state.Event, expectedEvents []eventInfo) {
 	for {
 		select {
