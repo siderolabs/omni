@@ -11,11 +11,18 @@ export type ConfigSpec = {
   tunnel?: boolean
 }
 
+export type ProvisionStatusSpec = {
+  linkName?: string
+  nodeAddress?: string
+  grpcTunnel?: boolean
+}
+
 export type StatusSpec = {
   host?: string
   connected?: boolean
   linkName?: string
   grpcTunnel?: boolean
+  nodeAddress?: string
 }
 
 export type TunnelSpec = {

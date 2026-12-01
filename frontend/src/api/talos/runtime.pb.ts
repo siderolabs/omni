@@ -8,6 +8,8 @@ export type APIServiceConfigSpec = {
   nodeRoutingDisabled?: boolean
   readonlyRoleMode?: boolean
   skipVerifyingClientCert?: boolean
+  sideroLinkInterface?: string
+  sideroLinkInterfaceIndex?: number
 }
 
 export type BootIDSpec = {
@@ -136,6 +138,8 @@ export type MachineStatusSpec = {
 export type MaintenanceServiceConfigSpec = {
   listenAddress?: string
   reachableAddresses?: string[]
+  sideroLinkInterface?: string
+  sideroLinkInterfaceIndex?: number
 }
 
 export type MetaKeySpec = {

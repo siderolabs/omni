@@ -25,10 +25,7 @@ export interface VirtualMachineRow {
   spec?: VirtualMachineSpecSpec
   /** A temporary start or stop, which lasts until the machine reboots. */
   override?: VirtualMachinePowerOverrideSpec
-  /**
-   * When Talos last changed the status. Close to when the VM entered its state, but a change of
-   * its addresses or its config also moves it: the status has no transition time of its own.
-   */
+  /** When the VM's power state or stage last changed, as Talos reports it. */
   since?: Date
 }
 
@@ -43,6 +40,7 @@ export function virtualMachineRows(
 
   return statuses.map(({ metadata, spec: status }) => {
     const id = metadata.id!
+    const { stateSince } = status
 
     return {
       id,
@@ -50,7 +48,7 @@ export function virtualMachineRows(
       status,
       spec: specById.get(id),
       override: overrideById.get(id),
-      since: metadata.updated ? new Date(metadata.updated) : undefined,
+      since: stateSince ? new Date(stateSince) : undefined,
     }
   })
 }

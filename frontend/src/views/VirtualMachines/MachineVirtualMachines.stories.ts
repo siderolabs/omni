@@ -30,17 +30,17 @@ interface MockVirtualMachine {
   status: VirtualMachineStatusSpec
   spec: VirtualMachineSpecSpec
   override?: VirtualMachinePowerOverrideSpec
-  /** How long ago Talos last changed its status, in seconds. */
-  updatedAgo: number
+  /** How long the VM has been in its state, in seconds. */
+  inStateFor: number
 }
 
 const ago = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString()
 
-const watchHandler = <T>(type: string, resources: { id: string; spec: T; updated?: string }[]) =>
+const watchHandler = <T>(type: string, resources: { id: string; spec: T }[]) =>
   createWatchStreamHandler<T>({
     expectedOptions: { namespace: TalosHypervisorNamespace, type },
-    initialResources: resources.map(({ id, spec, updated }) => ({
-      metadata: { id, namespace: TalosHypervisorNamespace, type, updated },
+    initialResources: resources.map(({ id, spec }) => ({
+      metadata: { id, namespace: TalosHypervisorNamespace, type },
       spec,
     })),
   }).handler
@@ -48,7 +48,10 @@ const watchHandler = <T>(type: string, resources: { id: string; spec: T; updated
 const virtualMachineHandlers = (vms: MockVirtualMachine[]) => [
   watchHandler(
     TalosVirtualMachineStatusType,
-    vms.map(({ id, status, updatedAgo }) => ({ id, spec: status, updated: ago(updatedAgo) })),
+    vms.map(({ id, status, inStateFor }) => ({
+      id,
+      spec: { ...status, stateSince: ago(inStateFor) },
+    })),
   ),
   watchHandler(
     TalosVirtualMachineSpecType,
@@ -71,13 +74,13 @@ const spec = (cpus: number, memoryGiB: number, agent = true): VirtualMachineSpec
 const virtualMachines: MockVirtualMachine[] = [
   {
     id: 'pos-gateway',
-    updatedAgo: 9 * 86400 + 2 * 3600,
+    inStateFor: 9 * 86400 + 2 * 3600,
     status: { stage: 'ready', powerState: 'running', addresses: ['10.20.0.11/24'] },
     spec: spec(2, 4),
   },
   {
     id: 'camera-nvr',
-    updatedAgo: 9 * 86400 + 2 * 3600,
+    inStateFor: 9 * 86400 + 2 * 3600,
     status: {
       stage: 'ready',
       powerState: 'running',
@@ -87,26 +90,26 @@ const virtualMachines: MockVirtualMachine[] = [
   },
   {
     id: 'legacy-erp',
-    updatedAgo: 9 * 86400 + 2 * 3600,
+    inStateFor: 9 * 86400 + 2 * 3600,
     status: { stage: 'ready', powerState: 'running' },
     spec: spec(4, 16, false),
   },
   {
     id: 'win-kiosk',
-    updatedAgo: 2 * 3600 + 14 * 60,
+    inStateFor: 2 * 3600 + 14 * 60,
     status: { stage: 'ready', powerState: 'stopped' },
     spec: spec(2, 4),
     override: { powerState: 'stopped', stopRequest: 'graceful/1' },
   },
   {
     id: 'build-runner',
-    updatedAgo: 60,
+    inStateFor: 60,
     status: { stage: 'pending', powerState: 'unknown', error: 'waiting for disk root' },
     spec: spec(8, 16),
   },
   {
     id: 'scada-hmi',
-    updatedAgo: 6 * 60,
+    inStateFor: 6 * 60,
     status: {
       stage: 'error',
       powerState: 'unknown',

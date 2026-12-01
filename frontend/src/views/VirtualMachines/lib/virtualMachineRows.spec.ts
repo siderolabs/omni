@@ -17,7 +17,7 @@ import {
   virtualMachineRows,
 } from '@/views/VirtualMachines/lib/virtualMachineRows'
 
-const resource = <T>(id: string, spec: T, updated?: string) => ({ metadata: { id, updated }, spec })
+const resource = <T>(id: string, spec: T) => ({ metadata: { id }, spec })
 
 const GiB = 2 ** 30
 
@@ -25,11 +25,11 @@ describe('virtualMachineRows', () => {
   test('joins the spec and override of each status by name', () => {
     const rows = virtualMachineRows(
       [
-        resource<VirtualMachineStatusSpec>(
-          'web',
-          { stage: 'ready', powerState: 'stopped' },
-          '2026-11-27T10:00:00Z',
-        ),
+        resource<VirtualMachineStatusSpec>('web', {
+          stage: 'ready',
+          powerState: 'stopped',
+          stateSince: '2026-11-27T10:00:00Z',
+        }),
         resource<VirtualMachineStatusSpec>('db', { stage: 'pending', powerState: 'unknown' }),
       ],
       [resource<VirtualMachineSpecSpec>('web', { cpu: { count: 2 }, powerState: 'running' })],
@@ -40,7 +40,7 @@ describe('virtualMachineRows', () => {
       {
         id: 'web',
         state: 'stopped',
-        status: { stage: 'ready', powerState: 'stopped' },
+        status: { stage: 'ready', powerState: 'stopped', stateSince: '2026-11-27T10:00:00Z' },
         spec: { cpu: { count: 2 }, powerState: 'running' },
         override: { powerState: 'stopped' },
         since: new Date('2026-11-27T10:00:00Z'),

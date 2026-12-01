@@ -231,4 +231,5 @@ export type VirtualMachineStatusSpec = {
   addresses?: string[]
   interfaces?: VirtualMachineGuestInterfaceSpec[]
   observedGeneration?: string
+  stateSince?: string
 }
