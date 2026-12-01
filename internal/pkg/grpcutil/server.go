@@ -12,12 +12,26 @@ import (
 	"net"
 	"time"
 
+	grpc_recovery "github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors/recovery"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/siderolabs/omni/client/pkg/panichandler"
 	"github.com/siderolabs/omni/internal/pkg/errgroup"
 )
+
+// RecoveryOption returns a gRPC recovery option that logs the panic stack and returns a generic internal error.
+func RecoveryOption(logger *zap.Logger) grpc_recovery.Option {
+	return grpc_recovery.WithRecoveryHandler(func(p any) error {
+		if logger != nil {
+			logger.Error("grpc panic", zap.Any("panic", p), zap.Stack("stack"))
+		}
+
+		return status.Error(codes.Internal, "internal error")
+	})
+}
 
 // RunServer starts gRPC server on top of the provided listener, stops it when the context is done.
 func RunServer(ctx context.Context, server *grpc.Server, lis net.Listener, eg *errgroup.Group, logger *zap.Logger) {

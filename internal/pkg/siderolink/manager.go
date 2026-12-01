@@ -21,6 +21,7 @@ import (
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
+	grpc_recovery "github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors/recovery"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/siderolabs/gen/channel"
 	"github.com/siderolabs/go-retry/retry"
@@ -499,7 +500,12 @@ func (manager *Manager) startWireguard(ctx context.Context, eg *errgroup.Group, 
 }
 
 func (manager *Manager) startEventsGRPC(ctx context.Context, eg *errgroup.Group, listener net.Listener) {
-	server := grpc.NewServer()
+	recoveryOpt := grpcutil.RecoveryOption(manager.logger)
+
+	server := grpc.NewServer(
+		grpc.UnaryInterceptor(grpc_recovery.UnaryServerInterceptor(recoveryOpt)),
+		grpc.StreamInterceptor(grpc_recovery.StreamServerInterceptor(recoveryOpt)),
+	)
 	sink := events.NewSink(manager.machineEventHandler, []proto.Message{
 		&machineapi.MachineStatusEvent{},
 		&machineapi.SequenceEvent{}, // used to detect if Talos was installed on the disk, which is used by static infra providers (e.g., bare-metal infra provider)

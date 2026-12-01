@@ -25,24 +25,13 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
-	"google.golang.org/grpc/status"
 
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
+	"github.com/siderolabs/omni/internal/pkg/grpcutil"
 	grpc_ctxtags "github.com/siderolabs/omni/internal/pkg/grpcutil/grpctags"
 	grpc_zap "github.com/siderolabs/omni/internal/pkg/grpcutil/grpczap"
 )
-
-func recoveryHandler(logger *zap.Logger) grpc_recovery.RecoveryHandlerFunc {
-	return func(p any) error {
-		if logger != nil {
-			logger.Error("grpc panic", zap.Any("panic", p), zap.Stack("stack"))
-		}
-
-		return status.Errorf(codes.Internal, "internal error")
-	}
-}
 
 // getCertificate provides dynamic server certificate for trustd based on the calling cluster member.
 func getCertificate(st state.State, serverAddr net.IP) func(info *tls.ClientHelloInfo) (*tls.Certificate, error) {
@@ -99,7 +88,7 @@ func issueServerCertificate(osCA *x509.PEMEncodedCertificateAndKey, serverAddr n
 
 // NewServer initializes grpc server for trustd.
 func NewServer(logger *zap.Logger, st state.State, serverAddr net.IP) *grpc.Server {
-	recoveryOpt := grpc_recovery.WithRecoveryHandler(recoveryHandler(logger))
+	recoveryOpt := grpcutil.RecoveryOption(logger)
 
 	unaryInterceptors := []grpc.UnaryServerInterceptor{
 		grpc_ctxtags.UnaryServerInterceptor(),
