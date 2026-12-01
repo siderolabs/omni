@@ -15,10 +15,14 @@ import (
 	"github.com/siderolabs/kms-client/pkg/server"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/internal/pkg/auth/actor"
 )
+
+const maxNodeUUIDLength = 1024
 
 // Manager handles disk encryption keys seal/unseal operations using COSI state and existing machines.
 type Manager struct {
@@ -49,5 +53,35 @@ func (m *Manager) Register(srv *grpc.Server) {
 		return res.TypedSpec().Value.Data, nil
 	})
 
-	kms.RegisterKMSServiceServer(srv, grpcServer)
+	kms.RegisterKMSServiceServer(srv, &boundedKMSServer{server: grpcServer})
+}
+
+type boundedKMSServer struct {
+	kms.UnimplementedKMSServiceServer
+
+	server kms.KMSServiceServer
+}
+
+func (s *boundedKMSServer) Seal(ctx context.Context, req *kms.Request) (*kms.Response, error) {
+	if err := validateNodeUUID(req.GetNodeUuid()); err != nil {
+		return nil, err
+	}
+
+	return s.server.Seal(ctx, req)
+}
+
+func (s *boundedKMSServer) Unseal(ctx context.Context, req *kms.Request) (*kms.Response, error) {
+	if err := validateNodeUUID(req.GetNodeUuid()); err != nil {
+		return nil, err
+	}
+
+	return s.server.Unseal(ctx, req)
+}
+
+func validateNodeUUID(nodeUUID string) error {
+	if len(nodeUUID) > maxNodeUUIDLength {
+		return status.Errorf(codes.InvalidArgument, "node uuid length %d exceeds limit %d", len(nodeUUID), maxNodeUUIDLength)
+	}
+
+	return nil
 }

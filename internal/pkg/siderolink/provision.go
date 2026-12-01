@@ -20,6 +20,8 @@ import (
 	"github.com/cosi-project/runtime/pkg/resource/protobuf"
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
+	lru "github.com/hashicorp/golang-lru/v2"
+	"github.com/siderolabs/gen/ensure"
 	pb "github.com/siderolabs/siderolink/api/siderolink"
 	"github.com/siderolabs/siderolink/pkg/wireguard"
 	"go.uber.org/zap"
@@ -79,6 +81,13 @@ func (pc *provisionContext) isAuthorizedSecureFlow() bool {
 	return pc.hasValidJoinToken || pc.hasValidNodeUniqueToken
 }
 
+const (
+	maxProvisionNodeUUIDLength        = 1024
+	maxProvisionTalosVersionLength    = 256
+	maxProvisionNodeUniqueTokenLength = 1024
+	rejectedBelowFloorMachinesLimit   = 1024
+)
+
 // NewProvisionHandler creates a new ProvisionHandler.
 func NewProvisionHandler(logger *zap.Logger, state state.State, joinTokenMode config.SiderolinkServiceJoinTokensMode,
 	forceWireguardOverGRPC bool, maxRegisteredMachines uint32, disconnectBelowTalosVersionFloor bool,
@@ -86,6 +95,7 @@ func NewProvisionHandler(logger *zap.Logger, state state.State, joinTokenMode co
 	return &ProvisionHandler{
 		logger:                           logger,
 		state:                            state,
+		rejectedBelowFloorMachines:       ensure.Value(lru.New[string, struct{}](rejectedBelowFloorMachinesLimit)),
 		joinTokenMode:                    joinTokenMode,
 		forceWireguardOverGRPC:           forceWireguardOverGRPC,
 		maxRegisteredMachines:            maxRegisteredMachines,
@@ -101,7 +111,7 @@ type ProvisionHandler struct {
 	state  state.State
 
 	// rejectedBelowFloorMachines holds the IDs of the machines rejected for the Talos version floor, to warn only once per machine
-	rejectedBelowFloorMachines sync.Map
+	rejectedBelowFloorMachines *lru.Cache[string, struct{}]
 
 	joinTokenMode          config.SiderolinkServiceJoinTokensMode
 	registrationMu         sync.Mutex
@@ -150,13 +160,29 @@ func (h *ProvisionHandler) isBelowTalosVersionFloor(logger *zap.Logger, talosVer
 
 // Provision handles the requests from Talos nodes.
 func (h *ProvisionHandler) Provision(ctx context.Context, req *pb.ProvisionRequest) (*pb.ProvisionResponse, error) {
+	if len(req.GetNodeUuid()) > maxProvisionNodeUUIDLength {
+		return nil, status.Errorf(codes.InvalidArgument, "node uuid length %d exceeds maximum allowed length %d", len(req.GetNodeUuid()), maxProvisionNodeUUIDLength)
+	}
+
+	if len(req.GetTalosVersion()) > maxProvisionTalosVersionLength {
+		return nil, status.Errorf(codes.InvalidArgument, "talos version length %d exceeds maximum allowed length %d", len(req.GetTalosVersion()), maxProvisionTalosVersionLength)
+	}
+
+	if len(req.GetNodeUniqueToken()) > maxProvisionNodeUniqueTokenLength {
+		return nil, status.Errorf(codes.InvalidArgument, "node unique token length %d exceeds maximum allowed length %d", len(req.GetNodeUniqueToken()), maxProvisionNodeUniqueTokenLength)
+	}
+
+	if len(req.GetJoinToken()) > jointoken.MaxEncodedTokenLen {
+		return nil, status.Errorf(codes.InvalidArgument, "join token length %d exceeds maximum allowed length %d", len(req.GetJoinToken()), jointoken.MaxEncodedTokenLen)
+	}
+
 	ctx = actor.MarkContextAsInternalActor(ctx)
 
 	logger := h.logger.With(zap.String("machine", req.GetNodeUuid()))
 
 	if h.disconnectBelowTalosVersionFloor && h.isBelowTalosVersionFloor(logger, req.GetTalosVersion()) {
 		logLevel := zap.DebugLevel
-		if _, alreadyRejected := h.rejectedBelowFloorMachines.LoadOrStore(req.GetNodeUuid(), struct{}{}); !alreadyRejected {
+		if alreadyRejected, _ := h.rejectedBelowFloorMachines.ContainsOrAdd(req.GetNodeUuid(), struct{}{}); !alreadyRejected {
 			logLevel = zap.WarnLevel
 		}
 
