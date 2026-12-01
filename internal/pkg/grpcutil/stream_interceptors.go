@@ -80,7 +80,7 @@ func StreamInterceptRequestBodyToTags(hook Hook, bodyLimit int) RecvMsgHook {
 
 		result := handler(msg)
 
-		if actualMsg, ok := msg.(proto.Message); ok {
+		if actualMsg, ok := msg.(proto.Message); ok && protoMessageSize(actualMsg) <= maxLoggedProtoSize {
 			grpc_ctxtags.Extract(ctx).Set("grpc.request.content", &jsonpbObjectMarshaler{
 				pb:        hook(actualMsg),
 				bodyLimit: bodyLimit,

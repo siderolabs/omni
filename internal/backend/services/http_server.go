@@ -23,6 +23,11 @@ import (
 	"github.com/siderolabs/omni/internal/pkg/xcontext"
 )
 
+const (
+	readHeaderTimeout = 30 * time.Second
+	idleTimeout       = 2 * time.Minute
+)
+
 // NewFromConfig creates a new Server from the config.Service.
 func NewFromConfig(service config.HTTPService, handler http.Handler) *Server {
 	var cert *certData
@@ -36,8 +41,10 @@ func NewFromConfig(service config.HTTPService, handler http.Handler) *Server {
 
 	return &Server{
 		server: &http.Server{
-			Addr:    service.GetBindEndpoint(),
-			Handler: handler,
+			Addr:              service.GetBindEndpoint(),
+			Handler:           handler,
+			ReadHeaderTimeout: readHeaderTimeout,
+			IdleTimeout:       idleTimeout,
 		},
 		certData: cert,
 	}
@@ -47,8 +54,10 @@ func NewFromConfig(service config.HTTPService, handler http.Handler) *Server {
 func NewInsecure(endpoint string, handler http.Handler) *Server {
 	return &Server{
 		server: &http.Server{
-			Addr:    endpoint,
-			Handler: handler,
+			Addr:              endpoint,
+			Handler:           handler,
+			ReadHeaderTimeout: readHeaderTimeout,
+			IdleTimeout:       idleTimeout,
 		},
 	}
 }

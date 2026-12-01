@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -25,6 +26,7 @@ import (
 	"google.golang.org/grpc/interop/grpc_testing"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/siderolabs/omni/internal/pkg/grpcutil"
 	grpc_ctxtags "github.com/siderolabs/omni/internal/pkg/grpcutil/grpctags"
@@ -168,3 +170,42 @@ var expectedOutput = func() map[string]any {
 
 	return dst
 }()
+
+func TestInterceptBodyToTagsSkipsOversizedMessages(t *testing.T) {
+	t.Parallel()
+
+	var hookCalls int
+
+	hook := grpcutil.Hook(func(msg proto.Message) proto.Message {
+		hookCalls++
+
+		return msg
+	})
+
+	unary := grpcutil.InterceptBodyToTags(hook, 1024)
+	oversized := &grpc_testing.SimpleRequest{
+		Payload: &grpc_testing.Payload{
+			Body: bytes.Repeat([]byte("a"), (64<<10)+1),
+		},
+	}
+
+	ctx := grpc_ctxtags.SetInContext(t.Context(), grpc_ctxtags.NewTags())
+
+	_, err := unary(ctx, oversized, &grpc.UnaryServerInfo{}, func(context.Context, any) (any, error) {
+		return &grpc_testing.SimpleResponse{
+			Payload: &grpc_testing.Payload{
+				Body: bytes.Repeat([]byte("b"), (64<<10)+1),
+			},
+		}, nil
+	})
+	require.NoError(t, err)
+	assert.Zero(t, hookCalls)
+	assert.False(t, grpc_ctxtags.Extract(ctx).Has("grpc.request.content"))
+	assert.False(t, grpc_ctxtags.Extract(ctx).Has("grpc.response.content"))
+
+	streamHook := grpcutil.StreamInterceptRequestBodyToTags(hook, 1024)
+	err = streamHook(ctx, oversized, &grpc.StreamServerInfo{}, func(any) error { return nil })
+	require.NoError(t, err)
+	assert.Zero(t, hookCalls)
+	assert.False(t, grpc_ctxtags.Extract(ctx).Has("grpc.request.content"))
+}

@@ -754,23 +754,15 @@ func resourceServerUpdate(resCopy *resapi.UpdateRequest) (*resapi.UpdateRequest,
 }
 
 func isSensitiveResource(res *v1alpha1.Resource) bool {
-	protoR, err := protobuf.Unmarshal(res)
-	if err != nil {
+	if res == nil {
+		return false
+	}
+
+	if res.Metadata == nil {
 		return true
 	}
 
-	properResource, err := protobuf.UnmarshalResource(protoR)
-	if err != nil {
-		return true
-	}
-
-	resDef, ok := properResource.(meta.ResourceDefinitionProvider)
-	if !ok || resDef.ResourceDefinition().Sensitivity == meta.Sensitive {
-		// If we have !ok we do not know if this resource have Sensitive field, so we will mask it anyway.
-		return true
-	}
-
-	return false
+	return isSensitiveResourceType(res.Metadata.Type)
 }
 
 func isSensitiveSpec(resource *resapi.Resource) bool {
@@ -778,18 +770,23 @@ func isSensitiveSpec(resource *resapi.Resource) bool {
 		return false
 	}
 
-	res, err := grpcomni.CreateResource(resource)
+	if resource.Metadata == nil {
+		return true
+	}
+
+	return isSensitiveResourceType(resource.Metadata.Type)
+}
+
+func isSensitiveResourceType(resType string) bool {
+	res, err := protobuf.CreateResource(resType)
 	if err != nil {
 		return true
 	}
 
 	resDef, ok := res.(meta.ResourceDefinitionProvider)
-	if !ok || resDef.ResourceDefinition().Sensitivity == meta.Sensitive {
-		// If we have !ok we do not know if this resource have Sensitive field, so we will mask it anyway.
-		return true
-	}
 
-	return false
+	// Treat unknown definitions as sensitive so their specs stay masked in logs.
+	return !ok || resDef.ResourceDefinition().Sensitivity == meta.Sensitive
 }
 
 func makeMux(
