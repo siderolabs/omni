@@ -185,7 +185,7 @@ describe('the machine row', () => {
     const result = screen.getByTestId('cluster-machine-dry-run')
 
     expect(result).toHaveTextContent('would fail')
-    expect(within(result).getByText('Pending config')).toHaveClass('sr-only', '@sm:hidden')
+    expect(within(result).getByText('Pending config')).toHaveClass('sr-only', '@min-[22rem]:hidden')
   })
 
   test('the pending config update link stays when no result replaces it', () => {
@@ -212,7 +212,10 @@ describe('the machine row', () => {
     const result = screen.getByTestId('cluster-machine-dry-run')
 
     expect(result).toHaveTextContent('Pending config would fail')
-    expect(within(result).getByText('Pending config')).toHaveClass('sr-only', '@sm:not-sr-only')
+    expect(within(result).getByText('Pending config')).toHaveClass(
+      'sr-only',
+      '@min-[22rem]:not-sr-only',
+    )
   })
 
   test('a passed dry run without pending updates shows nothing', () => {

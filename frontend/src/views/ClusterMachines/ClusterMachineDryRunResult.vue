@@ -59,7 +59,11 @@ const detailed = computed(
       data-testid="cluster-machine-dry-run"
       @click.stop
     >
-      <span v-if="!standalone" class="hidden text-content-muted @sm:inline" aria-hidden="true">
+      <span
+        v-if="!standalone"
+        class="hidden text-content-muted @min-[22rem]:inline"
+        aria-hidden="true"
+      >
         ·
       </span>
       <StatusGlyph
@@ -68,7 +72,9 @@ const detailed = computed(
         aria-hidden="true"
         :data-testid="`cluster-machine-dry-run-${glyph}`"
       />
-      <span :class="standalone ? 'sr-only @sm:not-sr-only' : 'sr-only @sm:hidden'">
+      <span
+        :class="standalone ? 'sr-only @min-[22rem]:not-sr-only' : 'sr-only @min-[22rem]:hidden'"
+      >
         Pending config
       </span>
       {{ result }}

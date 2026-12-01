@@ -160,7 +160,7 @@ const onLockClick = () => {
         v-if="lockedUpdate"
         :to="pendingUpdatesRoute"
         class="items-center gap-micro truncate text-status-info-text hover:text-content-emphasis"
-        :class="dryRunShown ? 'hidden @sm:flex' : 'flex'"
+        :class="dryRunShown ? 'hidden @min-[22rem]:flex' : 'flex'"
         @click.stop
       >
         <TIcon icon="time" class="size-4 min-w-max shrink-0" />
