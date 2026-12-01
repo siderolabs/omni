@@ -6,14 +6,18 @@
 package compression_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
 
+	"github.com/klauspost/compress/zstd"
 	"github.com/stretchr/testify/require"
 	"go.yaml.in/yaml/v4"
 
 	"github.com/siderolabs/omni/client/api/omni/specs"
+	"github.com/siderolabs/omni/client/pkg/compression"
+	"github.com/siderolabs/omni/client/pkg/constants"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 )
 
@@ -106,4 +110,23 @@ func TestClusterMachineConfigPatchesJSON(t *testing.T) {
 
 	require.Empty(t, newSpec.Patches)
 	require.NotEmpty(t, newSpec.CompressedPatches)
+}
+
+func TestBuildConfigEnforcesDecoderMemoryLimit(t *testing.T) {
+	cfg, err := compression.BuildConfig(true, true, false)
+	require.NoError(t, err)
+
+	var buf bytes.Buffer
+
+	w, err := zstd.NewWriter(&buf)
+	require.NoError(t, err)
+
+	_, err = w.Write(bytes.Repeat([]byte("z"), constants.MaxDecompressedSize+1024))
+	require.NoError(t, err)
+	require.NoError(t, w.Close())
+
+	patch := &specs.ConfigPatchSpec{CompressedData: buf.Bytes()}
+
+	_, err = patch.GetUncompressedData(specs.WithConfigCompressionOption(cfg))
+	require.Error(t, err)
 }

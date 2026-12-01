@@ -6,7 +6,6 @@ package specs
 
 import (
 	"fmt"
-	"math"
 	"sync"
 
 	"github.com/klauspost/compress/zstd"
@@ -35,7 +34,7 @@ var (
 			zstd.WithEncoderConcurrency(2),
 			zstd.WithWindowSize(1<<18), // 256 KB
 		)),
-		ZstdDecoder:  ensure.Value(zstd.NewReader(nil, zstd.WithDecoderConcurrency(0))),
+		ZstdDecoder:  ensure.Value(zstd.NewReader(nil, zstd.WithDecoderConcurrency(0), zstd.WithDecoderMaxMemory(constants.MaxDecompressedSize))),
 		BufferPool:   &NoOpBufferPool{},
 		Enabled:      true,
 		MinThreshold: constants.CompressionThresholdBytes,
@@ -117,6 +116,8 @@ func doDecompress(data []byte, config CompressionConfig) (Buffer, error) {
 
 	decoded, err := config.ZstdDecoder.DecodeAll(data, *dataRef)
 	if err != nil {
+		buffer.Free()
+
 		return Buffer{}, err
 	}
 
@@ -143,9 +144,8 @@ func decompressedMaxSize(src []byte) (int, error) {
 		return 256, nil
 	}
 
-	// check for overflow
-	if header.FrameContentSize > uint64(math.MaxInt) {
-		return 0, fmt.Errorf("frame content size %d is too large", header.FrameContentSize)
+	if header.FrameContentSize > constants.MaxDecompressedSize {
+		return 0, fmt.Errorf("frame content size %d exceeds maximum allowed size %d", header.FrameContentSize, constants.MaxDecompressedSize)
 	}
 
 	return int(header.FrameContentSize), nil

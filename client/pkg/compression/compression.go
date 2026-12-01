@@ -46,6 +46,7 @@ func BuildConfig(enabled, useDict, usePool bool) (specs.CompressionConfig, error
 
 	decoderOpts := []zstd.DOption{
 		zstd.WithDecoderConcurrency(0),
+		zstd.WithDecoderMaxMemory(constants.MaxDecompressedSize),
 	}
 
 	if useDict {
