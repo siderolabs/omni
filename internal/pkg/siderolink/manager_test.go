@@ -6,11 +6,20 @@
 package siderolink_test
 
 import (
+	"context"
+	"net"
 	"testing"
 
+	eventsapi "github.com/siderolabs/siderolink/api/events"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"go.uber.org/zap/zaptest"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/protobuf/types/known/anypb"
 
 	"github.com/siderolabs/omni/client/api/omni/specs"
+	"github.com/siderolabs/omni/internal/pkg/errgroup"
 	"github.com/siderolabs/omni/internal/pkg/siderolink"
 )
 
@@ -47,4 +56,38 @@ func TestDisconnectedBelowFloor(t *testing.T) {
 			assert.Equal(t, tt.expected, disconnected)
 		})
 	}
+}
+
+func TestEventSinkEmptyRequest(t *testing.T) {
+	t.Parallel()
+
+	lis, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	eg, egCtx := errgroup.WithContext(ctx)
+
+	t.Cleanup(func() {
+		cancel()
+		require.NoError(t, eg.Wait())
+	})
+
+	siderolink.StartEventsGRPC(egCtx, eg, lis, zaptest.NewLogger(t))
+
+	conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	require.NoError(t, err)
+
+	defer conn.Close() //nolint:errcheck
+
+	client := eventsapi.NewEventSinkServiceClient(conn)
+
+	_, err = client.Publish(t.Context(), &eventsapi.EventRequest{}, grpc.WaitForReady(true))
+	require.NoError(t, err)
+
+	_, err = client.Publish(t.Context(), &eventsapi.EventRequest{
+		Data: &anypb.Any{
+			TypeUrl: "unknown",
+		},
+	})
+	require.NoError(t, err)
 }

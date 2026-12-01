@@ -46,8 +46,6 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 
 	resapi "github.com/siderolabs/omni/client/api/omni/resources"
 	"github.com/siderolabs/omni/client/pkg/access"
@@ -448,7 +446,7 @@ func (s *Server) makeProxyServer(ctx context.Context, eg *errgroup.Group) (*grpc
 // so that request in the form it was received and status sent on the wire is logged (error/success).
 // It also tracks the whole duration of the request, including other middleware overhead.
 func (s *Server) buildServerOptions(ctx context.Context) ([]grpc.ServerOption, error) {
-	recoveryOpt := grpc_recovery.WithRecoveryHandler(recoveryHandler(s.logger))
+	recoveryOpt := grpcutil.RecoveryOption(s.logger)
 	messageProducer := grpcutil.LogLevelOverridingMessageProducer(grpc_zap.DefaultMessageProducer)
 	logLevelOverrideUnaryInterceptor, logLevelOverrideStreamInterceptor := grpcutil.LogLevelInterceptors() //nolint:contextcheck
 
@@ -630,7 +628,11 @@ func (s *Server) runMachineAPI(ctx context.Context) error {
 
 	eg, groupCtx := errgroup.WithContext(ctx)
 
-	server := grpc.NewServer()
+	recoveryOpt := grpcutil.RecoveryOption(s.logger)
+	server := grpc.NewServer(
+		grpc.UnaryInterceptor(grpc_recovery.UnaryServerInterceptor(recoveryOpt)),
+		grpc.StreamInterceptor(grpc_recovery.StreamServerInterceptor(recoveryOpt)),
+	)
 
 	slink.Register(server)
 	kms.Register(server)
@@ -715,16 +717,6 @@ type apiServer struct {
 
 func (s *apiServer) Run(ctx context.Context) error {
 	return s.srv.Run(ctx, s.logger)
-}
-
-func recoveryHandler(logger *zap.Logger) grpc_recovery.RecoveryHandlerFunc {
-	return func(p any) error {
-		if logger != nil {
-			logger.Error("grpc panic", zap.Any("panic", p), zap.Stack("stack"))
-		}
-
-		return status.Errorf(codes.Internal, "%v", p)
-	}
 }
 
 func cosiResourceServerCreate(req *v1alpha1.CreateRequest) (*v1alpha1.CreateRequest, bool) {

@@ -8,6 +8,7 @@ package router
 import (
 	"context"
 
+	grpc_recovery "github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors/recovery"
 	"github.com/siderolabs/grpc-proxy/proxy"
 	_ "github.com/siderolabs/proto-codec/codec" // for encoding.CodecV2
 	"go.uber.org/zap"
@@ -47,6 +48,7 @@ func Interceptors(logger *zap.Logger) grpc.ServerOption {
 	return grpc.ChainStreamInterceptor(
 		grpc_ctxtags.StreamServerInterceptor(),
 		grpc_zap.StreamServerInterceptor(logger, grpc_zap.WithMessageProducer(msgProducer)),
+		grpc_recovery.StreamServerInterceptor(grpcutil.RecoveryOption(logger)),
 		grpcutil.StreamSetUserAgent(),
 		grpcutil.StreamSetRealPeerAddress(),
 	)
