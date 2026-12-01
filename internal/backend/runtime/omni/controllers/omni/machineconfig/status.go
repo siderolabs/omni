@@ -1896,7 +1896,7 @@ func (ctrl *StatusController) computePendingUpdates(ctx context.Context, r contr
 	}
 
 	// if no pending changes, delete the pending updates resource
-	if !upgradeDiff && configDiff == "" {
+	if rc.lastConfigError != "" || (!upgradeDiff && configDiff == "") {
 		_, err = helpers.TeardownAndDestroy(ctx, r, pendingUpdates.Metadata())
 
 		return false, err

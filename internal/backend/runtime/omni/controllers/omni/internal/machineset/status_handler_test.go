@@ -149,6 +149,42 @@ func TestStatusHandler(t *testing.T) {
 			},
 		},
 		{
+			name: "config generation error 2 machines",
+			machineSetNodes: []*omni.MachineSetNode{
+				omni.NewMachineSetNode("a", ms),
+				omni.NewMachineSetNode("b", ms),
+			},
+			machineStatuses: []*system.ResourceLabels[*omni.MachineStatus]{
+				system.NewResourceLabels[*omni.MachineStatus]("a"),
+				system.NewResourceLabels[*omni.MachineStatus]("b"),
+			},
+			clusterMachines: []*omni.ClusterMachine{
+				omni.NewClusterMachine("a"),
+				omni.NewClusterMachine("b"),
+			},
+			clusterMachineStatuses: []*omni.ClusterMachineStatus{
+				newClusterMachineStatus("a", specs.ClusterMachineStatusSpec_RUNNING, true, true),
+				newClusterMachineStatus("b", specs.ClusterMachineStatusSpec_RUNNING, true, true),
+			},
+			clusterMachineConfigStatuses: []*omni.ClusterMachineConfigStatus{
+				withSpecSetter(omni.NewClusterMachineConfigStatus("a"), func(r *omni.ClusterMachineConfigStatus) {
+					r.TypedSpec().Value.LastConfigError = "failed to apply config patch"
+				}),
+				omni.NewClusterMachineConfigStatus("b"),
+			},
+			expectedStatus: &specs.MachineSetStatusSpec{
+				Phase: specs.MachineSetPhase_Reconfiguring,
+				Ready: false,
+				Machines: &specs.Machines{
+					Total:     2,
+					Healthy:   2,
+					Connected: 2,
+					Requested: 2,
+				},
+				ConfigHash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			},
+		},
+		{
 			name: "scaling down",
 			machineSetNodes: []*omni.MachineSetNode{
 				omni.NewMachineSetNode("a", ms),

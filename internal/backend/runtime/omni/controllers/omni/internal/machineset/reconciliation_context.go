@@ -202,6 +202,11 @@ func NewReconciliationContext(
 
 		return m.TypedSpec().Value.HasConfigDiff()
 	}))
+
+	// there are no pending updates while the config cannot be generated, so a config error counts as well
+	rc.idsConfiguring = set.Union(rc.idsConfiguring, toSet(xslices.Filter(clusterMachineConfigStatuses, func(s *omni.ClusterMachineConfigStatus) bool {
+		return s.TypedSpec().Value.LastConfigError != "" && !lockedMachinesSet.Contains(s.Metadata().ID())
+	})))
 	rc.idsUpgrading = toSet(xslices.Filter(machinePendingUpdates, func(m *omni.MachinePendingUpdates) bool {
 		return m.TypedSpec().Value.Upgrade != nil
 	}))

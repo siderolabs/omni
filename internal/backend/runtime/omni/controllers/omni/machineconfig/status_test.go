@@ -751,6 +751,8 @@ func TestMachineConfigStatusController(t *testing.T) {
 
 			_, machines := createCluster(ctx, t, testContext.State, testutils.NewMachineServices(t, testContext.State), clusterName, 1, 0)
 
+			awaitAllMachinesConfigured(ctx, t, testContext.State, clusterName)
+
 			rmock.Mock[*omni.ClusterMachineConfig](
 				ctx, t, testContext.State,
 				options.WithID(machines[0].Metadata().ID()),
@@ -767,6 +769,8 @@ func TestMachineConfigStatusController(t *testing.T) {
 					assert.Equal("TestGenerationErrorPropagation error", res.TypedSpec().Value.LastConfigError)
 				},
 			)
+
+			rtestutils.AssertNoResource[*omni.MachinePendingUpdates](ctx, t, testContext.State, machines[0].Metadata().ID())
 		})
 	})
 
