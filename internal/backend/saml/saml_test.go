@@ -994,3 +994,93 @@ func TestCreateLogoutHandler_UnsignedFallsBackToPost(t *testing.T) {
 	assert.Contains(t, logoutRequest, "_session123")
 	assert.NotContains(t, logoutRequest, "Signature")
 }
+
+func TestACS_LimitsAndArtifactRejection(t *testing.T) {
+	t.Parallel()
+
+	core, logs := observer.New(zap.WarnLevel)
+	logger := zap.New(core)
+
+	st := state.WrapCore(inmem.NewState())
+
+	authConfig := auth.NewAuthConfig()
+	authConfig.TypedSpec().Value.Saml = &specs.AuthConfigSpec_SAML{}
+	require.NoError(t, st.Create(t.Context(), authConfig))
+
+	m, err := omnisaml.NewHandler(
+		st,
+		&specs.AuthConfigSpec_SAML{Metadata: "testdata/samlsp_metadata.xml"},
+		logger,
+		testAdvertisedURL,
+		"",
+		true,
+		false,
+		nil,
+	)
+	require.NoError(t, err)
+
+	mux := http.NewServeMux()
+	omnisaml.RegisterHandlers(m, mux, logger, testAdvertisedURL)
+
+	t.Run("rejects POST body larger than 1 MiB", func(t *testing.T) {
+		t.Parallel()
+
+		body := "SAMLResponse=" + strings.Repeat("A", (1<<20)+1)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/saml/acs", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+
+		assert.Equal(t, http.StatusBadRequest, rec.Code)
+	})
+
+	t.Run("rejects SAMLart on GET and POST", func(t *testing.T) {
+		t.Parallel()
+
+		getReq := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/saml/acs?SAMLart=artifact", nil)
+		getRec := httptest.NewRecorder()
+		mux.ServeHTTP(getRec, getReq)
+		assert.Equal(t, http.StatusBadRequest, getRec.Code)
+
+		postReq := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/saml/acs", strings.NewReader("SAMLart=artifact"))
+		postReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+		postRec := httptest.NewRecorder()
+		mux.ServeHTTP(postRec, postReq)
+		assert.Equal(t, http.StatusBadRequest, postRec.Code)
+	})
+
+	t.Run("truncates logged invalid SAML response", func(t *testing.T) {
+		payload := base64.StdEncoding.EncodeToString([]byte("<samlp:Response>" + strings.Repeat("x", 4096) + "</samlp:Response>"))
+		form := url.Values{"SAMLResponse": {payload}}.Encode()
+
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/saml/acs", strings.NewReader(form))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+
+		assert.Equal(t, http.StatusSeeOther, rec.Code)
+
+		entries := logs.FilterMessage("received invalid saml response").All()
+		require.NotEmpty(t, entries)
+
+		loggedResp, ok := entries[len(entries)-1].ContextMap()["response"].(string)
+		require.True(t, ok)
+		assert.Len(t, loggedResp, 1024)
+	})
+
+	t.Run("metadata advertises only HTTP-POST ACS binding", func(t *testing.T) {
+		t.Parallel()
+
+		acsList := omnisaml.Metadata(m).SPSSODescriptors[0].AssertionConsumerServices
+
+		bindings := make([]string, 0, len(acsList))
+		for _, acs := range acsList {
+			bindings = append(bindings, acs.Binding)
+		}
+
+		assert.Equal(t, []string{saml.HTTPPostBinding}, bindings)
+	})
+}

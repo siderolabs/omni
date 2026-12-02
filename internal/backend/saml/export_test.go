@@ -18,3 +18,6 @@ var MatchIdentityLabelRule = user.MatchIdentityLabelRule
 func (sp *SessionProvider) EnsureUser(ctx context.Context, email string, samlLabels map[string]string) error {
 	return sp.syncer.Sync(ctx, email, samlLabels)
 }
+
+// Metadata is exported for testing.
+var Metadata = metadata

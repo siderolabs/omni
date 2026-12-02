@@ -16,11 +16,13 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -52,7 +54,11 @@ type sloSessionData struct {
 	IssuedAt     int64  `json:"t,omitempty"`
 }
 
-const sloCookieKeyInfo = "omni saml slo cookie"
+const (
+	sloCookieKeyInfo           = "omni saml slo cookie"
+	maxSAMLRequestBodyBytes    = 1 << 20
+	maxLoggedSAMLResponseBytes = 1024
+)
 
 // NewHandler creates new SAML handler.
 //
@@ -186,7 +192,7 @@ func LoginHandler(m *samlsp.Middleware, requireReauthForNewKeys bool) http.Handl
 func RegisterHandlers(m *samlsp.Middleware, mux *http.ServeMux, logger *zap.Logger, advertisedURL string) {
 	logger = logger.With(zap.String("handler", "saml"))
 
-	md := http.HandlerFunc(m.ServeMetadata)
+	md := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { serveMetadata(m, w) })
 	promLabel := prometheus.Labels{"handler": "saml"}
 	sloHandler := createSLOHandler(m, advertisedURL, logger)
 
@@ -201,7 +207,7 @@ func RegisterHandlers(m *samlsp.Middleware, mux *http.ServeMux, logger *zap.Logg
 	))
 
 	mux.Handle("/saml/slo", monitoring.NewHandler(
-		logging.NewHandler(sloHandler, logger),
+		logging.NewHandler(http.MaxBytesHandler(sloHandler, maxSAMLRequestBodyBytes), logger),
 		promLabel,
 	))
 
@@ -209,9 +215,34 @@ func RegisterHandlers(m *samlsp.Middleware, mux *http.ServeMux, logger *zap.Logg
 	// giving it an entry of its own is what allows a LogoutResponse to be split off
 	// before the middleware tries to read it as a login response.
 	mux.Handle("/saml/acs", monitoring.NewHandler(
-		logging.NewHandler(routeLogoutResponse(m, sloHandler), logger),
+		logging.NewHandler(http.MaxBytesHandler(routeLogoutResponse(m, sloHandler), maxSAMLRequestBodyBytes), logger),
 		promLabel,
 	))
+}
+
+// metadata returns the service provider metadata with HTTP-POST as the only ACS binding, as the artifact binding is refused.
+func metadata(m *samlsp.Middleware) *saml.EntityDescriptor {
+	md := m.ServiceProvider.Metadata()
+
+	for i := range md.SPSSODescriptors {
+		md.SPSSODescriptors[i].AssertionConsumerServices = slices.DeleteFunc(md.SPSSODescriptors[i].AssertionConsumerServices, func(acs saml.IndexedEndpoint) bool {
+			return acs.Binding != saml.HTTPPostBinding
+		})
+	}
+
+	return md
+}
+
+func serveMetadata(m *samlsp.Middleware, w http.ResponseWriter) {
+	buf, err := xml.MarshalIndent(metadata(m), "", "  ")
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/samlmetadata+xml")
+	w.Write(buf) //nolint:errcheck
 }
 
 // routeLogoutResponse sends a LogoutResponse that arrives over the HTTP-Redirect
@@ -221,6 +252,18 @@ func RegisterHandlers(m *samlsp.Middleware, mux *http.ServeMux, logger *zap.Logg
 // falls back to a single SAML processing URL for every endpoint.
 func routeLogoutResponse(acs http.Handler, slo http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "invalid form request", http.StatusBadRequest)
+
+			return
+		}
+
+		if r.Form.Has("SAMLart") {
+			http.Error(w, "SAML artifact binding is not supported", http.StatusBadRequest)
+
+			return
+		}
+
 		if r.Method == http.MethodGet && r.URL.Query().Get("SAMLResponse") != "" {
 			slo(w, r)
 
@@ -498,7 +541,7 @@ func createErrorHandler(logger *zap.Logger, advertisedURL string) func(http.Resp
 
 			logger.Warn(
 				"received invalid saml response",
-				zap.String("response", invalidSAML.Response),
+				zap.String("response", invalidSAML.Response[:min(len(invalidSAML.Response), maxLoggedSAMLResponseBytes)]),
 				zap.Time("now", invalidSAML.Now),
 				zap.Error(invalidSAML.PrivateErr),
 			)
