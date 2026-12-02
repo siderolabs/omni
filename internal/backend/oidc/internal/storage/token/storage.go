@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -123,13 +124,19 @@ func (s *Storage) accessToken(applicationID, refreshTokenID, subject string, aud
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	now := time.Now()
+
+	maps.DeleteFunc(s.tokens, func(_ string, tok *models.Token) bool {
+		return now.After(tok.Expiration)
+	})
+
 	token := &models.Token{
 		ID:             uuid.NewString(),
 		ApplicationID:  applicationID,
 		RefreshTokenID: refreshTokenID,
 		Subject:        subject,
 		Audience:       audience,
-		Expiration:     time.Now().Add(Lifetime),
+		Expiration:     now.Add(Lifetime),
 		Scopes:         scopes,
 	}
 
@@ -145,22 +152,23 @@ func (s *Storage) SetUserinfoFromScopes(ctx context.Context, userinfo *oidc.User
 	return s.setUserInfo(ctx, userinfo, userID, scopes)
 }
 
+func (s *Storage) activeToken(tokenID string) (*models.Token, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	token, ok := s.tokens[tokenID]
+	if !ok || time.Now().After(token.Expiration) {
+		return nil, false
+	}
+
+	return token, true
+}
+
 // SetUserinfoFromToken implements the op.Storage interface.
 //
 // It will be called for the userinfo endpoint, so we read the token and pass the information from that to the private function.
 func (s *Storage) SetUserinfoFromToken(ctx context.Context, userinfo *oidc.UserInfo, tokenID, _, _ string) error {
-	token, ok := func() (*models.Token, bool) {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-
-		token, ok := s.tokens[tokenID]
-
-		if ok && time.Now().After(token.Expiration) {
-			return nil, false
-		}
-
-		return token, ok
-	}()
+	token, ok := s.activeToken(tokenID)
 	if !ok {
 		return errors.New("token is invalid or has expired")
 	}
@@ -172,14 +180,7 @@ func (s *Storage) SetUserinfoFromToken(ctx context.Context, userinfo *oidc.UserI
 //
 // It will be called for the introspection endpoint, so we read the token and pass the information from that to the private function.
 func (s *Storage) SetIntrospectionFromToken(ctx context.Context, introspection *oidc.IntrospectionResponse, tokenID, subject, clientID string) error {
-	token, ok := func() (*models.Token, bool) {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-
-		token, ok := s.tokens[tokenID]
-
-		return token, ok
-	}()
+	token, ok := s.activeToken(tokenID)
 	if !ok {
 		return errors.New("token is invalid or has expired")
 	}

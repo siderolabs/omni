@@ -296,11 +296,29 @@ func TestTokenIntrospection(t *testing.T) {
 			"groups":  []string{constants.DefaultAccessGroup},
 		}, ui.Claims)
 
+		ir := &oidc.IntrospectionResponse{}
+		err = s.SetIntrospectionFromToken(ctx, ir, tokenID, userIdentity, "test")
+		require.NoError(t, err)
+
+		tokenID2, _, err := s.CreateAccessToken(ctx, req)
+		require.NoError(t, err)
+		assert.NotEmpty(t, tokenID2)
+		assert.Equal(t, 2, s.TokenCount())
+
 		// advance time so that token expires
 		time.Sleep(token.Lifetime + time.Second)
 
 		err = s.SetUserinfoFromToken(ctx, ui, tokenID, "", "")
 		assert.Error(t, err)
+
+		err = s.SetIntrospectionFromToken(ctx, &oidc.IntrospectionResponse{}, tokenID, userIdentity, "test")
+		assert.Error(t, err)
+
+		// Issuing a new token removes both expired tokens.
+		freshTokenID, _, err := s.CreateAccessToken(ctx, req)
+		require.NoError(t, err)
+		assert.NotEmpty(t, freshTokenID)
+		assert.Equal(t, 1, s.TokenCount())
 
 		// invalid ID
 		err = s.SetUserinfoFromToken(ctx, ui, "invalid", "", "")

@@ -7,6 +7,7 @@ package oidc
 
 import (
 	"cmp"
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -29,6 +30,8 @@ import (
 
 // RedirectURL is the URL where OIDC flow consumes the resulting token.
 const RedirectURL = "/oidc/consume"
+
+const oauthExchangeTimeout = 30 * time.Second
 
 func randString(nByte int) (string, error) {
 	b := make([]byte, nByte)
@@ -215,7 +218,10 @@ func (h *Handler) OIDCConsume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	oauth2Token, err := h.oauth2Config.Exchange(ctx, r.URL.Query().Get("code"))
+	exchangeCtx, cancel := context.WithTimeout(ctx, oauthExchangeTimeout)
+	defer cancel()
+
+	oauth2Token, err := h.oauth2Config.Exchange(exchangeCtx, r.URL.Query().Get("code"))
 	if err != nil {
 		http.Error(w, "failed to exchange token: "+err.Error(), http.StatusInternalServerError)
 
