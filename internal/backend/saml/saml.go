@@ -47,7 +47,11 @@ type sloSessionData struct {
 	IssuedAt     int64  `json:"t,omitempty"`
 }
 
-const sloCookieKeyInfo = "omni saml slo cookie"
+const (
+	sloCookieKeyInfo           = "omni saml slo cookie"
+	maxSAMLRequestBodyBytes    = 1 << 20
+	maxLoggedSAMLResponseBytes = 1024
+)
 
 // NewHandler creates new SAML handler.
 //
@@ -71,10 +75,11 @@ func NewHandler(
 	}
 
 	opts := samlsp.Options{
-		URL:               *rootURL,
-		IDPMetadata:       idpMetadata,
-		LogoutBindings:    []string{saml.HTTPRedirectBinding, saml.HTTPPostBinding},
-		AllowIDPInitiated: allowIDPInitiated,
+		URL:                              *rootURL,
+		IDPMetadata:                      idpMetadata,
+		LogoutBindings:                   []string{saml.HTTPRedirectBinding, saml.HTTPPostBinding},
+		AssertionConsumerServiceBindings: []string{saml.HTTPPostBinding},
+		AllowIDPInitiated:                allowIDPInitiated,
 	}
 
 	if signingCert != nil {
@@ -192,7 +197,7 @@ func RegisterHandlers(m *samlsp.Middleware, mux *http.ServeMux, logger *zap.Logg
 	))
 
 	mux.Handle("/saml/slo", monitoring.NewHandler(
-		logging.NewHandler(sloHandler, logger),
+		logging.NewHandler(http.MaxBytesHandler(sloHandler, maxSAMLRequestBodyBytes), logger),
 		promLabel,
 	))
 
@@ -200,7 +205,7 @@ func RegisterHandlers(m *samlsp.Middleware, mux *http.ServeMux, logger *zap.Logg
 	// giving it an entry of its own is what allows a LogoutResponse to be split off
 	// before the middleware tries to read it as a login response.
 	mux.Handle("/saml/acs", monitoring.NewHandler(
-		logging.NewHandler(routeLogoutResponse(m, sloHandler), logger),
+		logging.NewHandler(http.MaxBytesHandler(routeLogoutResponse(m, sloHandler), maxSAMLRequestBodyBytes), logger),
 		promLabel,
 	))
 }
@@ -212,6 +217,18 @@ func RegisterHandlers(m *samlsp.Middleware, mux *http.ServeMux, logger *zap.Logg
 // falls back to a single SAML processing URL for every endpoint.
 func routeLogoutResponse(acs http.Handler, slo http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "invalid form request", http.StatusBadRequest)
+
+			return
+		}
+
+		if r.Form.Has("SAMLart") {
+			http.Error(w, "SAML artifact binding is not supported", http.StatusBadRequest)
+
+			return
+		}
+
 		if r.Method == http.MethodGet && r.URL.Query().Get("SAMLResponse") != "" {
 			slo(w, r)
 
@@ -499,7 +516,7 @@ func createErrorHandler(logger *zap.Logger, advertisedURL string) func(http.Resp
 
 			logger.Warn(
 				"received invalid saml response",
-				zap.String("response", invalidSAML.Response),
+				zap.String("response", invalidSAML.Response[:min(len(invalidSAML.Response), maxLoggedSAMLResponseBytes)]),
 				zap.Time("now", invalidSAML.Now),
 				zap.Error(invalidSAML.PrivateErr),
 			)
