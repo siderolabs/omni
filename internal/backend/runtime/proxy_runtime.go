@@ -24,10 +24,7 @@ import (
 type proxyRuntime struct{ Runtime }
 
 func (p *proxyRuntime) Watch(ctx context.Context, responses chan<- WatchResponse, option ...QueryOption) error {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-
-	eg := panichandler.NewErrGroup()
+	eg, ctx := panichandler.ErrGroupWithContext(ctx)
 
 	opts := NewQueryOptions(option...)
 	cmp := MakeWatchResponseComparator(opts.SortField, opts.SortDescending)
@@ -35,8 +32,6 @@ func (p *proxyRuntime) Watch(ctx context.Context, responses chan<- WatchResponse
 	produce := watchResponseProducer(responses, opts, cmp)
 
 	eg.Go(func() error {
-		defer cancel()
-
 		slc, err := takeSorted(ctx, ch, cmp)
 		if err != nil {
 			return err
@@ -61,8 +56,6 @@ func (p *proxyRuntime) Watch(ctx context.Context, responses chan<- WatchResponse
 	})
 
 	eg.Go(func() error {
-		defer cancel()
-
 		return p.Runtime.Watch(ctx, ch, option...)
 	})
 

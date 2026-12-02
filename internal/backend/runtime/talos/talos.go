@@ -20,6 +20,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/siderolabs/omni/client/api/common"
+	"github.com/siderolabs/omni/client/api/omni/resources"
 	"github.com/siderolabs/omni/client/pkg/cosi/labels"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	pkgruntime "github.com/siderolabs/omni/client/pkg/runtime"
@@ -218,12 +219,12 @@ func (r *Runtime) list(ctx context.Context, machine string, opts *runtime.QueryO
 }
 
 // Create implements runtime.Runtime.
-func (r *Runtime) Create(context.Context, cosiresource.Resource, ...runtime.QueryOption) error {
+func (r *Runtime) Create(context.Context, *resources.Resource, ...runtime.QueryOption) error {
 	return status.Error(codes.Unimplemented, "not implemented")
 }
 
 // Update implements runtime.Runtime.
-func (r *Runtime) Update(context.Context, cosiresource.Resource, ...runtime.QueryOption) error {
+func (r *Runtime) Update(context.Context, *resources.Resource, ...runtime.QueryOption) error {
 	return status.Error(codes.Unimplemented, "not implemented")
 }
 

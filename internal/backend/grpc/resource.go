@@ -7,27 +7,24 @@ package grpc
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"time"
 
 	"github.com/cosi-project/runtime/pkg/controller"
-	cosiresource "github.com/cosi-project/runtime/pkg/resource"
-	"github.com/cosi-project/runtime/pkg/resource/protobuf"
 	"github.com/cosi-project/runtime/pkg/state"
 	gateway "github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"github.com/siderolabs/go-api-signature/pkg/message"
+	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/siderolabs/omni/client/api/common"
 	"github.com/siderolabs/omni/client/api/omni/resources"
 	"github.com/siderolabs/omni/client/pkg/panichandler"
 	"github.com/siderolabs/omni/internal/backend/grpc/router"
 	"github.com/siderolabs/omni/internal/backend/runtime"
+	"github.com/siderolabs/omni/internal/pkg/grpcutil/grpczap/ctxzap"
 )
 
 // DependencyGrapher provides access to the controller dependency graph.
@@ -212,6 +209,10 @@ func (s *ResourceServer) Watch(in *resources.WatchRequest, serv grpc.ServerStrea
 		return err
 	}
 
+	if in.Offset < 0 || in.Limit < 0 {
+		return status.Error(codes.InvalidArgument, "offset and limit must be non-negative")
+	}
+
 	opts := withContext(router.ExtractContext(ctx))
 
 	opts = append(opts, withResource(in)...)
@@ -277,7 +278,17 @@ func (s *ResourceServer) Watch(in *resources.WatchRequest, serv grpc.ServerStrea
 		return wrapError(r.Watch(ctx, events, opts...))
 	})
 
-	return eg.Wait()
+	if err = eg.Wait(); err != nil {
+		if errors.Is(err, panichandler.ErrPanic) {
+			ctxzap.Error(ctx, "watch goroutine panicked", zap.Error(err))
+
+			return status.Error(codes.Internal, "internal error")
+		}
+
+		return wrapError(err)
+	}
+
+	return nil
 }
 
 // Create a new resource in Omni runtime or Kubernetes.
@@ -287,14 +298,17 @@ func (s *ResourceServer) Create(ctx context.Context, in *resources.CreateRequest
 		return nil, err
 	}
 
-	opts := withContext(router.ExtractContext(ctx))
-
-	obj, err := CreateResource(in.Resource)
-	if err != nil {
-		return nil, err
+	if in.Resource == nil {
+		return nil, status.Error(codes.InvalidArgument, "resource is nil")
 	}
 
-	if err = r.Create(ctx, obj, opts...); err != nil {
+	if in.Resource.Metadata == nil {
+		return nil, status.Error(codes.InvalidArgument, "resource metadata is nil")
+	}
+
+	opts := withContext(router.ExtractContext(ctx))
+
+	if err = r.Create(ctx, in.Resource, opts...); err != nil {
 		return nil, wrapError(err)
 	}
 
@@ -308,18 +322,21 @@ func (s *ResourceServer) Update(ctx context.Context, in *resources.UpdateRequest
 		return nil, err
 	}
 
+	if in.Resource == nil {
+		return nil, status.Error(codes.InvalidArgument, "resource is nil")
+	}
+
+	if in.Resource.Metadata == nil {
+		return nil, status.Error(codes.InvalidArgument, "resource metadata is nil")
+	}
+
 	opts := withContext(router.ExtractContext(ctx))
 
 	if in.CurrentVersion != "" {
 		opts = append(opts, runtime.WithCurrentVersion(in.CurrentVersion))
 	}
 
-	obj, err := CreateResource(in.Resource)
-	if err != nil {
-		return nil, err
-	}
-
-	if err = r.Update(ctx, obj, opts...); err != nil {
+	if err = r.Update(ctx, in.Resource, opts...); err != nil {
 		return nil, wrapError(err)
 	}
 
@@ -402,46 +419,6 @@ func withResource(r res) []runtime.QueryOption {
 	}
 
 	return opts
-}
-
-// CreateResource creates a resource from a resource proto representation.
-func CreateResource(resource *resources.Resource) (cosiresource.Resource, error) { //nolint:ireturn
-	if resource == nil {
-		return nil, status.Error(codes.InvalidArgument, "resource is nil")
-	}
-
-	if resource.Metadata == nil {
-		return nil, status.Error(codes.InvalidArgument, "resource metadata is nil")
-	}
-
-	if resource.Metadata.Version == "" {
-		resource.Metadata.Version = "1"
-	}
-
-	resource.Metadata.Phase = "running"
-
-	obj, err := protobuf.CreateResource(resource.Metadata.Type)
-	if err != nil {
-		return nil, err
-	}
-
-	if resource.Spec != "" {
-		err = json.Unmarshal([]byte(resource.Spec), obj.Spec())
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	if resource.Metadata.Created.AsTime().Equal(time.Unix(0, 0)) {
-		resource.Metadata.Created = timestamppb.Now()
-	}
-
-	*obj.Metadata(), err = cosiresource.NewMetadataFromProto(resource.Metadata)
-	if err != nil {
-		return nil, err
-	}
-
-	return obj, nil
 }
 
 type gRPCError interface {

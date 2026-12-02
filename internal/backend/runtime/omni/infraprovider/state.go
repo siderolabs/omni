@@ -313,22 +313,42 @@ type accessCheckResult struct {
 	config          resourceConfig
 }
 
+// CheckWriteAccess checks whether the caller can write resources of resType in ns.
+func CheckWriteAccess(ctx context.Context, st state.CoreStateReader, ns resource.Namespace, resType resource.Type, verb state.Verb) error {
+	access, err := checkAccess(ctx, st, ns, resType, false)
+	if err != nil {
+		return err
+	}
+
+	if verb == state.Create && access.infraProviderID != "" && access.config.readOnlyForProviders {
+		return status.Errorf(codes.PermissionDenied, "infra providers are not allowed to create %q resources", resType)
+	}
+
+	return nil
+}
+
 func (st *State) checkAccess(ctx context.Context, ns resource.Namespace, resType resource.Type, isReadAccess bool) (accessCheckResult, error) {
+	access, err := checkAccess(ctx, st, ns, resType, isReadAccess)
+	if err != nil {
+		return accessCheckResult{}, err
+	}
+
+	access.targetState = st.persistentState
+	if access.config.ephemeral {
+		access.targetState = st.ephemeralState
+	}
+
+	return access, nil
+}
+
+func checkAccess(ctx context.Context, st state.CoreStateReader, ns resource.Namespace, resType resource.Type, isReadAccess bool) (accessCheckResult, error) {
 	config, ok := getResourceConfig(ns, resType)
 	if !ok {
 		return accessCheckResult{}, status.Errorf(codes.PermissionDenied, "internal error: resource %q is not an infra provider managed resource", resType)
 	}
 
-	targetState := st.persistentState
-	if config.ephemeral {
-		targetState = st.ephemeralState
-	}
-
 	if actor.ContextIsInternalActor(ctx) {
-		return accessCheckResult{
-			config:      config,
-			targetState: targetState,
-		}, nil
+		return accessCheckResult{config: config}, nil
 	}
 
 	checkResult, err := auth.CheckGRPC(ctx, auth.WithRole(role.InfraProvider))
@@ -353,7 +373,7 @@ func (st *State) checkAccess(ctx context.Context, ns resource.Namespace, resType
 
 		var checkLabel bool
 
-		checkLabel, err = st.checkNamespaceAndType(ns, checkResult.InfraProviderID, resType)
+		checkLabel, err = checkNamespaceAndType(ns, checkResult.InfraProviderID, resType)
 		if err != nil {
 			return accessCheckResult{}, err
 		}
@@ -368,7 +388,6 @@ func (st *State) checkAccess(ctx context.Context, ns resource.Namespace, resType
 		return accessCheckResult{
 			infraProviderID: infraProviderID,
 			config:          config,
-			targetState:     targetState,
 		}, nil
 	}
 
@@ -394,10 +413,7 @@ func (st *State) checkAccess(ctx context.Context, ns resource.Namespace, resType
 		return accessCheckResult{}, status.Errorf(codes.PermissionDenied, "only admins are allowed to read %q resources", resType)
 	}
 
-	return accessCheckResult{
-		config:      config,
-		targetState: targetState,
-	}, nil
+	return accessCheckResult{config: config}, nil
 }
 
 func (st *State) filterEvents(ctx context.Context, infraProviderID string, eventCh chan<- state.Event) chan state.Event {
@@ -474,7 +490,7 @@ func (st *State) shouldSendResource(res resource.Resource, infraProviderID strin
 	return ok && resInfraProviderID == infraProviderID
 }
 
-func (st *State) checkNamespaceAndType(ns resource.Namespace, infraProviderID string, resType resource.Type) (checkLabel bool, err error) {
+func checkNamespaceAndType(ns resource.Namespace, infraProviderID string, resType resource.Type) (checkLabel bool, err error) {
 	switch ns {
 	case resources.InfraProviderNamespace, resources.InfraProviderEphemeralNamespace:
 		return true, nil

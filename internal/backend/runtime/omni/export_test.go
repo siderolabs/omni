@@ -52,3 +52,8 @@ func CheckForKindAccess(ctx context.Context, st state.State, verb state.Verb, ki
 func AuthorizationValidationOptions(st state.State) []validated.StateOption {
 	return authorizationValidationOptions(st)
 }
+
+// NewRuntimeForTest creates a minimal Runtime backed by st for unit tests.
+func NewRuntimeForTest(st state.State) *Runtime {
+	return &Runtime{state: st}
+}
