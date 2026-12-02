@@ -73,12 +73,18 @@ func ValidationError(err error) error {
 // refusal returns the error of a validation that refused the request, which answers it on its own.
 func refusal(errs []error) error {
 	for _, err := range errs {
-		if code := status.Code(err); code == codes.Unauthenticated || code == codes.PermissionDenied {
+		if isRefusal(err) {
 			return err
 		}
 	}
 
 	return nil
+}
+
+func isRefusal(err error) bool {
+	code := status.Code(err)
+
+	return code == codes.Unauthenticated || code == codes.PermissionDenied
 }
 
 func distinct(slice []error) []error {
