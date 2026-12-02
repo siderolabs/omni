@@ -45,6 +45,8 @@ export KUBERNETES_VERSION=1.37.3
 # - Omni upgrade tests, to prevent Talos changes interfering with Omni changes
 # - Talos minor upgrade tests
 export STABLE_TALOS_VERSION=1.13.13
+# The latest patch of the MinTalosVersion of Omni, for the version contract bump tests.
+export MIN_TALOS_VERSION=1.10.9
 export ANOTHER_OMNI_VERSION="${ANOTHER_OMNI_VERSION:-$LATEST_STABLE_OMNI}"
 export ANOTHER_KUBERNETES_VERSION=1.36.7
 

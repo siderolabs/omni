@@ -329,6 +329,10 @@ func NewManager(state state.State, logger *zap.Logger) *Manager {
 				callback: setKubernetesEnabledOnStatuses,
 				name:     "setKubernetesEnabledOnStatuses",
 			},
+			{
+				callback: clusterConfigVersionsToContracts,
+				name:     "clusterConfigVersionsToContracts",
+			},
 		},
 	}
 }

@@ -27,6 +27,7 @@ var UserManagedResourceTypes = []resource.Type{
 	siderolink.DefaultJoinTokenType,
 	siderolink.GRPCTunnelConfigType,
 	omni.ClusterType,
+	omni.ClusterConfigVersionContractType,
 	omni.ConfigPatchType,
 	omni.EtcdManualBackupType,
 	omni.MachineClassType,

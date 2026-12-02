@@ -63,7 +63,7 @@ type Features struct { //nolint:govet // field order matches the serialized YAML
 	// UseEmbeddedDiscoveryService enables the use of embedded discovery service.
 	UseEmbeddedDiscoveryService bool `yaml:"useEmbeddedDiscoveryService,omitempty"`
 	// DisablePublicDiscoveryService turns the public discovery service off. It is on by default (unset or false),
-	// and can only be turned off for clusters created with Talos 1.14+.
+	// and can only be turned off for clusters on version contract 1.14+.
 	DisablePublicDiscoveryService *bool `yaml:"disablePublicDiscoveryService,omitempty"`
 	// EnableNodeAuditSkip allows the omni.sidero.dev/node-audit-skip annotation on Kubernetes nodes
 	// to exempt them from the Kubernetes node audit.

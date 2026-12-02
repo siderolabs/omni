@@ -10,6 +10,7 @@ import "github.com/siderolabs/omni/client/pkg/omni/resources/registry"
 func init() {
 	registry.MustRegisterResource(ClusterBootstrapStatusType, &ClusterBootstrapStatus{})
 	registry.MustRegisterResource(ClusterConfigVersionType, &ClusterConfigVersion{})
+	registry.MustRegisterResource(ClusterConfigVersionContractType, &ClusterConfigVersionContract{})
 	registry.MustRegisterResource(ClusterEndpointType, &ClusterEndpoint{})
 	registry.MustRegisterResource(ClusterDestroyStatusType, &ClusterDestroyStatus{})
 	registry.MustRegisterResource(ClusterWorkloadProxyStatusType, &ClusterWorkloadProxyStatus{})

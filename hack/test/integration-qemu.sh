@@ -16,8 +16,12 @@ WITH_QEMU_TALOS_VERSION_OVERRIDE="${WITH_QEMU_TALOS_VERSION_OVERRIDE:-false}"
 WITH_FACTORY_MIGRATION="${WITH_FACTORY_MIGRATION:-false}"
 WITH_TALOS_VERSION_FLOOR="${WITH_TALOS_VERSION_FLOOR:-false}"
 BELOW_FLOOR_TALOS_VERSION="${BELOW_FLOOR_TALOS_VERSION:-1.5.6}"
+WITH_QEMU_MIN_TALOS_VERSION="${WITH_QEMU_MIN_TALOS_VERSION:-false}"
 if [[ "${WITH_QEMU_TALOS_VERSION_OVERRIDE}" == "true" ]]; then
   QEMU_TALOS_VERSION="${STABLE_TALOS_VERSION}"
+fi
+if [[ "${WITH_QEMU_MIN_TALOS_VERSION}" == "true" ]]; then
+  QEMU_TALOS_VERSION="${MIN_TALOS_VERSION}"
 fi
 
 ENABLE_SECUREBOOT="${ENABLE_SECUREBOOT:-false}"
@@ -50,6 +54,17 @@ if [[ "${WITH_TALOS_VERSION_FLOOR}" == "true" ]]; then
 
   # Talos below 1.6 does not support the secure join tokens
   export OMNI_JOIN_TOKENS_MODE=legacyAllowed
+fi
+
+# the version contract bump test needs 2 machines, the embedded config needs Talos 1.12,
+# and in CI the SideroLink address 172.20.0.1 exists only on the partial config network
+if [[ "${WITH_QEMU_MIN_TALOS_VERSION}" == "true" ]]; then
+  TOTAL_MACHINES=2
+  PARTIAL_CONFIG_MACHINES=2
+  EMBEDDED_CONFIG_MACHINES=0
+  NON_UKI_MACHINES=0
+  KERNEL_ARGS_MACHINES=0
+  SECURE_BOOT_MACHINES=0
 fi
 
 if [[ $((PARTIAL_CONFIG_MACHINES + EMBEDDED_CONFIG_MACHINES + NON_UKI_MACHINES + KERNEL_ARGS_MACHINES + SECURE_BOOT_MACHINES + BELOW_FLOOR_MACHINES)) -ne $TOTAL_MACHINES ]]; then
@@ -176,6 +191,7 @@ function run_integration_test() { # args: omni_config, name, test args...
     "${ARTIFACTS}/integration-test-linux-amd64" \
     --omni.talos-version="${TALOS_VERSION}" \
     --omni.stable-talos-version="${STABLE_TALOS_VERSION}" \
+    --omni.min-talos-version="${MIN_TALOS_VERSION}" \
     --omni.kubernetes-version="${KUBERNETES_VERSION}" \
     --omni.another-kubernetes-version="${ANOTHER_KUBERNETES_VERSION}" \
     --omni.omnictl-path="${ARTIFACTS}/omnictl-linux-amd64" \

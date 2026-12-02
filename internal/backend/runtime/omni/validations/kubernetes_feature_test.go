@@ -127,7 +127,17 @@ func TestClusterKubernetesFeatureValidation(t *testing.T) {
 	t.Run("old talos", func(t *testing.T) {
 		t.Parallel()
 
-		assertValidationError(t, st.Create(ctx, newFeatureCluster("old-talos", "1.14.0", featureDisabled)), "created with Talos 1.15")
+		assertValidationError(t, st.Create(ctx, newFeatureCluster("old-talos", "1.14.0", featureDisabled)), "requires version contract 1.15 or newer")
+	})
+
+	t.Run("old version contract", func(t *testing.T) {
+		t.Parallel()
+
+		contract := omnires.NewClusterConfigVersionContract("old-contract")
+		contract.TypedSpec().Value.Version = "v1.14"
+		require.NoError(t, st.Create(ctx, contract))
+
+		assertValidationError(t, st.Create(ctx, newFeatureCluster("old-contract", "1.15.0", featureDisabled)), "requires version contract 1.15 or newer")
 	})
 
 	t.Run("kubernetes version", func(t *testing.T) {
@@ -283,19 +293,20 @@ func TestMachineSetKubernetesFeatureValidation(t *testing.T) {
 
 	assertValidationError(t,
 		st.Create(ctx, newFeatureMachineSet("old", "old-workers", false, featureDisabled)),
-		"created with Talos 1.15",
+		"requires version contract 1.15 or newer",
 	)
 
 	// the cluster was upgraded to Talos 1.15, but its config contract is still pinned to 1.14
 	require.NoError(t, st.Create(ctx, newFeatureCluster("upgraded", "1.15.0", featureUnset)))
 
 	configVersion := omnires.NewClusterConfigVersion("upgraded")
-	configVersion.TypedSpec().Value.Version = "v1.14.0"
+	configVersion.TypedSpec().Value.Version = "v1.14"
+	configVersion.TypedSpec().Value.InitialVersion = "v1.14"
 	require.NoError(t, st.Create(ctx, configVersion))
 
 	assertValidationError(t,
 		st.Create(ctx, newFeatureMachineSet("upgraded", "upgraded-workers", false, featureDisabled)),
-		"created with Talos 1.15",
+		"requires version contract 1.15 or newer",
 	)
 
 	// a cluster without Kubernetes has no etcd to restore from a backup
@@ -374,7 +385,8 @@ func TestMachineSetNodeKubernetesFeatureValidation(t *testing.T) {
 	require.NoError(t, st.Create(ctx, newFeatureCluster("upgraded", "1.15.0", featureUnset)))
 
 	configVersion := omnires.NewClusterConfigVersion("upgraded")
-	configVersion.TypedSpec().Value.Version = "v1.14.0"
+	configVersion.TypedSpec().Value.Version = "v1.14"
+	configVersion.TypedSpec().Value.InitialVersion = "v1.14"
 	require.NoError(t, st.Create(ctx, configVersion))
 
 	upgradedWorkers := newFeatureMachineSet("upgraded", "upgraded-workers", false, featureUnset)
@@ -382,7 +394,7 @@ func TestMachineSetNodeKubernetesFeatureValidation(t *testing.T) {
 
 	assertValidationError(t,
 		st.Create(ctx, newFeatureMachineSetNode("upgraded-1", upgradedWorkers, featureDisabled)),
-		"created with Talos 1.15",
+		"requires version contract 1.15 or newer",
 	)
 
 	assertValidationError(t,

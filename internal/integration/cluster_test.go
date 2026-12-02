@@ -8,6 +8,7 @@
 package integration_test
 
 import (
+	"cmp"
 	"context"
 	_ "embed"
 	"fmt"
@@ -19,7 +20,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/blang/semver/v4"
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/resource/rtestutils"
 	"github.com/cosi-project/runtime/pkg/safe"
@@ -64,6 +64,9 @@ type ClusterOptions struct {
 	EtcdBackup             *specs.EtcdBackupConf
 
 	MachineOptions MachineOptions
+
+	// VersionContract is the version contract the cluster is created with, empty means the Talos minor of the cluster.
+	VersionContract string
 
 	BeforeClusterCreateFunc BeforeClusterCreateFunc
 	PickFilterFunc          PickFilterFunc
@@ -111,6 +114,13 @@ func CreateCluster(testCtx context.Context, testOptions *TestOptions, options Cl
 			options.BeforeClusterCreateFunc(ctx, t, testOptions.omniClient, machineIDs)
 		}
 
+		if options.VersionContract != "" {
+			versionContract := omni.NewClusterConfigVersionContract(options.Name)
+			versionContract.TypedSpec().Value.Version = options.VersionContract
+
+			require.NoError(st.Create(ctx, versionContract))
+		}
+
 		cluster := omni.NewCluster(options.Name)
 		cluster.TypedSpec().Value.TalosVersion = options.MachineOptions.TalosVersion
 		cluster.TypedSpec().Value.KubernetesVersion = options.MachineOptions.KubernetesVersion
@@ -119,8 +129,10 @@ func CreateCluster(testCtx context.Context, testOptions *TestOptions, options Cl
 
 		require.NoError(st.Create(ctx, cluster))
 
+		configVersion := cmp.Or(options.VersionContract, options.MachineOptions.TalosVersion)
+
 		if options.AllowSchedulingOnControlPlanes {
-			ensureAllowSchedulingOnControlPlanesConfigPatch(ctx, t, st, options.Name, options.MachineOptions.TalosVersion)
+			ensureAllowSchedulingOnControlPlanesConfigPatch(ctx, t, st, options.Name, configVersion)
 		}
 
 		for i := range options.ControlPlanes {
@@ -130,7 +142,7 @@ func CreateCluster(testCtx context.Context, testOptions *TestOptions, options Cl
 				role:                           omni.LabelControlPlaneRole,
 				machineID:                      machineIDs[i],
 				restoreFromEtcdBackupClusterID: options.RestoreFromEtcdBackupClusterID,
-				talosVersion:                   options.MachineOptions.TalosVersion,
+				talosVersion:                   configVersion,
 			})
 		}
 
@@ -140,7 +152,7 @@ func CreateCluster(testCtx context.Context, testOptions *TestOptions, options Cl
 				clusterName:  options.Name,
 				role:         omni.LabelWorkerRole,
 				machineID:    machineIDs[i],
-				talosVersion: options.MachineOptions.TalosVersion,
+				talosVersion: configVersion,
 			})
 		}
 
@@ -249,6 +261,50 @@ labels:
   nodeLabels:
     %s: %s
 `, nodeLabel, machineID)
+}
+
+func machineHostname(clusterName, role, machineID string) string {
+	var shortRole string
+
+	switch role {
+	case omni.LabelControlPlaneRole:
+		shortRole = "cp"
+	case omni.LabelWorkerRole:
+		shortRole = "w"
+	}
+
+	hostname := fmt.Sprintf("%s-%s-%s", clusterName, shortRole, machineID)
+
+	if len(hostname) > 63 {
+		// trim left, to keep the UUID intact
+		hostname = hostname[len(hostname)-63:]
+	}
+
+	return hostname
+}
+
+func hostnamePatch(t *testing.T, talosVersion, hostname string) []byte {
+	patch := map[string]any{
+		"machine": map[string]any{
+			"network": map[string]any{
+				"hostname": hostname,
+			},
+		},
+	}
+
+	if talosVersionContract(t, talosVersion).MultidocNetworkConfigSupported() {
+		patch = map[string]any{
+			"apiVersion": "v1alpha1",
+			"kind":       "HostnameConfig",
+			"auto":       "off",
+			"hostname":   hostname,
+		}
+	}
+
+	patchBytes, err := yaml.Marshal(patch)
+	require.NoError(t, err)
+
+	return patchBytes
 }
 
 // untaintControlPlanesLegacyPatch removes the control plane taint on Talos versions without the multi-doc
@@ -812,50 +868,7 @@ func bindMachine(ctx context.Context, t *testing.T, st state.State, bindOpts bin
 		cps.Metadata().Labels().Set(omni.LabelCluster, bindOpts.clusterName)
 		cps.Metadata().Labels().Set(omni.LabelClusterMachine, bindOpts.machineID)
 
-		var shortRole string
-
-		switch bindOpts.role {
-		case omni.LabelControlPlaneRole:
-			shortRole = "cp"
-		case omni.LabelWorkerRole:
-			shortRole = "w"
-		}
-
-		hostname := fmt.Sprintf("%s-%s-%s", bindOpts.clusterName, shortRole, bindOpts.machineID)
-
-		if len(hostname) > 63 {
-			// trim left, to keep the UUID intact
-			hostname = hostname[len(hostname)-63:]
-		}
-
-		patch := map[string]any{
-			"apiVersion": "v1alpha1",
-			"kind":       "HostnameConfig",
-			"auto":       "off",
-			"hostname":   hostname,
-		}
-
-		version, err := semver.ParseTolerant(bindOpts.talosVersion)
-		if err != nil {
-			return fmt.Errorf("failed to parse Talos version %q: %w", bindOpts.talosVersion, err)
-		}
-
-		if version.Major == 1 && version.Minor < 12 {
-			patch = map[string]any{
-				"machine": map[string]any{
-					"network": map[string]any{
-						"hostname": hostname,
-					},
-				},
-			}
-		}
-
-		patchBytes, err := yaml.Marshal(patch)
-		if err != nil {
-			return err
-		}
-
-		return cps.TypedSpec().Value.SetUncompressedData(patchBytes)
+		return cps.TypedSpec().Value.SetUncompressedData(hostnamePatch(t, bindOpts.talosVersion, machineHostname(bindOpts.clusterName, bindOpts.role, bindOpts.machineID)))
 	})
 
 	id := omni.WorkersResourceID(bindOpts.clusterName)

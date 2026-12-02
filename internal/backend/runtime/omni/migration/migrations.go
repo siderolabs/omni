@@ -760,3 +760,42 @@ func enableKubernetesOnStatuses[T generic.ResourceWithRD](ctx context.Context, s
 
 	return nil
 }
+
+// clusterConfigVersionsToContracts sets the versions of ClusterConfigVersion to version contracts (e.g. "v1.14" instead of "v1.14.2").
+//
+// The version contract could not change before, so the version is also the initial one.
+func clusterConfigVersionsToContracts(ctx context.Context, st state.State, logger *zap.Logger, _ migrationContext) error {
+	clusterConfigVersions, err := safe.ReaderListAll[*omni.ClusterConfigVersion](ctx, st)
+	if err != nil {
+		return err
+	}
+
+	var updated int
+
+	for clusterConfigVersion := range clusterConfigVersions.All() {
+		spec := clusterConfigVersion.TypedSpec().Value
+		if spec.Version == "" {
+			continue
+		}
+
+		version, err := cluster.VersionContract(spec.Version)
+		if err != nil {
+			return err
+		}
+
+		if _, err = safe.StateUpdateWithConflicts(ctx, st, clusterConfigVersion.Metadata(), func(res *omni.ClusterConfigVersion) error {
+			res.TypedSpec().Value.Version = version
+			res.TypedSpec().Value.InitialVersion = version
+
+			return nil
+		}, state.WithUpdateOwner(clusterConfigVersion.Metadata().Owner()), state.WithExpectedPhaseAny()); err != nil {
+			return fmt.Errorf("failed to update the cluster config version %q: %w", clusterConfigVersion.Metadata().ID(), err)
+		}
+
+		updated++
+	}
+
+	logger.Info("set the version contracts on the cluster config versions", zap.Int("count", updated))
+
+	return nil
+}

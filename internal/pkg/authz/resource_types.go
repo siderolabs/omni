@@ -175,6 +175,7 @@ var resourceTypes = map[resource.Type]ResourceType{
 	oidcres.JWTPublicKeyType:                         {Verbs: Read | Destroy, Group: AccessControl},
 	omni.ClusterBootstrapStatusType:                  {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
 	omni.ClusterConfigVersionType:                    {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
+	omni.ClusterConfigVersionContractType:            {Cluster: ClusterByID, Verbs: AllVerbs, Group: Clusters},
 	omni.ClusterDestroyStatusType:                    {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
 	omni.ClusterDiagnosticsType:                      {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
 	omni.ClusterEndpointType:                         {Cluster: ClusterByID, Verbs: Read, Group: Clusters},

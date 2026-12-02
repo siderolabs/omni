@@ -28,6 +28,7 @@ import (
 	"github.com/siderolabs/omni/internal/backend/installimage"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/helpers"
 	omnictrl "github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni"
+	omnicluster "github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/cluster"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/installdisk"
 	machineconfigctrl "github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/machineconfig"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/secrets"
@@ -70,12 +71,6 @@ func init() {
 	addDefaults(func(_ context.Context, _ state.State, res *omni.Cluster) error {
 		res.TypedSpec().Value.KubernetesVersion = constants.DefaultKubernetesVersion
 		res.TypedSpec().Value.TalosVersion = constants.DefaultTalosVersion
-
-		return nil
-	})
-
-	addDefaults(func(_ context.Context, _ state.State, res *omni.ClusterConfigVersion) error {
-		res.TypedSpec().Value.Version = "v" + constants.DefaultTalosVersion
 
 		return nil
 	})
@@ -249,7 +244,11 @@ func init() {
 			return err
 		}
 
-		res.TypedSpec().Value.Version = "v" + cluster.TypedSpec().Value.TalosVersion
+		if res.TypedSpec().Value.Version, err = omnicluster.VersionContract(cluster.TypedSpec().Value.TalosVersion); err != nil {
+			return err
+		}
+
+		res.TypedSpec().Value.InitialVersion = res.TypedSpec().Value.Version
 
 		return nil
 	})

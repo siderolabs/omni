@@ -522,6 +522,7 @@ export type ClusterMachineConfigSpec = {
   without_comments?: boolean
   grub_use_uki_cmdline?: boolean
   install_disk?: string
+  version_contract?: string
 }
 
 export type RedactedClusterMachineConfigSpec = {
@@ -586,6 +587,11 @@ export type ClusterUUID = {
 
 export type ClusterConfigVersionSpec = {
   version?: string
+  initial_version?: string
+}
+
+export type ClusterConfigVersionContractSpec = {
+  version?: string
 }
 
 export type ClusterMachineConfigStatusSpec = {
@@ -601,6 +607,7 @@ export type ClusterMachineConfigStatusSpec = {
   image_factory_host?: string
   config_try?: ConfigTryStatus
   cordoned_node?: string
+  version_contract?: string
 }
 
 export type ConfigTryStatus = {

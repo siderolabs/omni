@@ -31,6 +31,7 @@ import (
 	"github.com/siderolabs/omni/client/pkg/omni/resources/siderolink"
 	"github.com/siderolabs/omni/internal/backend/logging"
 	omnictrl "github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni"
+	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/cluster"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/clustermachine"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/imagefactory"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/schematic"
@@ -509,6 +510,37 @@ func (suite *MigrationSuite) TestFillLinkTalosVersions() {
 		suite.Require().NoError(err)
 
 		suite.Assert().Equal(expected, link.TypedSpec().Value.TalosVersion, id)
+	}
+}
+
+func (suite *MigrationSuite) TestClusterConfigVersionsToContracts() {
+	ctx, cancel := context.WithTimeout(suite.T().Context(), 10*time.Second)
+	suite.T().Cleanup(cancel)
+
+	createClusterConfigVersion := func(id, version string) {
+		clusterConfigVersion := omni.NewClusterConfigVersion(id)
+		clusterConfigVersion.TypedSpec().Value.Version = version
+
+		suite.Require().NoError(suite.state.Create(ctx, clusterConfigVersion, state.WithCreateOwner(cluster.NewConfigVersionController().Name())))
+	}
+
+	createClusterConfigVersion("talos-version", "v1.13.5")
+	createClusterConfigVersion("empty", "")
+
+	suite.manager.SetFilter(filterWith("clusterConfigVersionsToContracts"))
+
+	_, err := suite.manager.Run(ctx)
+	suite.Require().NoError(err)
+
+	for id, expected := range map[string]string{
+		"talos-version": "v1.13",
+		"empty":         "",
+	} {
+		clusterConfigVersion, err := safe.ReaderGetByID[*omni.ClusterConfigVersion](ctx, suite.state, id)
+		suite.Require().NoError(err)
+
+		suite.Assert().Equal(expected, clusterConfigVersion.TypedSpec().Value.Version, id)
+		suite.Assert().Equal(expected, clusterConfigVersion.TypedSpec().Value.InitialVersion, id)
 	}
 }
 

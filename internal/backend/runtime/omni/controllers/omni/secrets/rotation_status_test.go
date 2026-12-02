@@ -43,7 +43,6 @@ import (
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/testutils/rmock"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/testutils/rmock/options"
 	omnicfg "github.com/siderolabs/omni/internal/pkg/config"
-	"github.com/siderolabs/omni/internal/pkg/constants"
 )
 
 // fastTryTimings keeps the machine config rollouts of these tests short, as every config change goes through try mode.
@@ -1348,11 +1347,7 @@ func createCluster(
 		clusterOptions...,
 	)
 
-	rmock.Mock[*omni.ClusterConfigVersion](ctx, t, st, options.SameID(cluster), options.Modify(func(res *omni.ClusterConfigVersion) error {
-		res.TypedSpec().Value.Version = "v" + constants.DefaultTalosVersion
-
-		return nil
-	}))
+	rmock.Mock[*omni.ClusterConfigVersion](ctx, t, st, options.SameID(cluster))
 	rmock.Mock[*omni.ClusterSecrets](ctx, t, st, options.SameID(cluster))
 	rmock.Mock[*omni.TalosConfig](ctx, t, st, options.SameID(cluster))
 	rmock.Mock[*omni.ClusterStatus](ctx, t, st, options.SameID(cluster))

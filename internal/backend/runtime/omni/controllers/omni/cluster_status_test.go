@@ -523,18 +523,19 @@ func TestClusterStatusConfigVersionContract(t *testing.T) {
 			)
 
 			clusterConfigVersion := omni.NewClusterConfigVersion(cluster.Metadata().ID())
-			clusterConfigVersion.TypedSpec().Value.Version = "v1.13.5"
+			clusterConfigVersion.TypedSpec().Value.Version = "v1.13"
+			clusterConfigVersion.TypedSpec().Value.InitialVersion = "v1.13"
 			require.NoError(t, testContext.State.Create(ctx, clusterConfigVersion))
 
 			rtestutils.AssertResources(ctx, t, testContext.State, []resource.ID{cluster.Metadata().ID()},
 				func(status *omni.ClusterStatus, a *assert.Assertions) {
-					a.Equal("1.13", status.TypedSpec().Value.ConfigVersionContract)
-					a.Equal("1.13.5", status.TypedSpec().Value.InitialTalosVersion)
+					a.Equal("v1.13", status.TypedSpec().Value.ConfigVersionContract)
+					a.Equal("v1.13", status.TypedSpec().Value.InitialTalosVersion)
 					a.False(status.TypedSpec().Value.DisablePublicDiscoveryService)
 				})
 
 			_, err := safe.StateUpdateWithConflicts(ctx, testContext.State, clusterConfigVersion.Metadata(), func(res *omni.ClusterConfigVersion) error {
-				res.TypedSpec().Value.Version = "v1.14.0"
+				res.TypedSpec().Value.Version = "v1.14"
 
 				return nil
 			})
@@ -542,8 +543,8 @@ func TestClusterStatusConfigVersionContract(t *testing.T) {
 
 			rtestutils.AssertResources(ctx, t, testContext.State, []resource.ID{cluster.Metadata().ID()},
 				func(status *omni.ClusterStatus, a *assert.Assertions) {
-					a.Equal("1.14", status.TypedSpec().Value.ConfigVersionContract)
-					a.Equal("1.13.5", status.TypedSpec().Value.InitialTalosVersion)
+					a.Equal("v1.14", status.TypedSpec().Value.ConfigVersionContract)
+					a.Equal("v1.13", status.TypedSpec().Value.InitialTalosVersion)
 					a.True(status.TypedSpec().Value.DisablePublicDiscoveryService)
 				})
 		},

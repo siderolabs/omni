@@ -427,6 +427,7 @@ func RuntimeCacheOptions() []options.Option {
 		safe.WithResourceCache[*omni.Cluster](),
 		safe.WithResourceCache[*omni.ClusterBootstrapStatus](),
 		safe.WithResourceCache[*omni.ClusterConfigVersion](),
+		safe.WithResourceCache[*omni.ClusterConfigVersionContract](),
 		safe.WithResourceCache[*omni.ClusterDestroyStatus](),
 		safe.WithResourceCache[*omni.ClusterEndpoint](),
 		safe.WithResourceCache[*omni.ClusterKubernetesNodes](),

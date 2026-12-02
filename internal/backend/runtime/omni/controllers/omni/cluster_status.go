@@ -9,7 +9,6 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"github.com/blang/semver/v4"
 	"github.com/cosi-project/runtime/pkg/controller"
@@ -85,16 +84,17 @@ func (ctrl *ClusterStatusController) reconcile(ctx context.Context, r controller
 		return err
 	}
 
-	var configVersion string
+	var configVersion, initialVersion string
 
 	if clusterConfigVersion != nil {
 		configVersion = clusterConfigVersion.TypedSpec().Value.Version
+		initialVersion = clusterConfigVersion.TypedSpec().Value.InitialVersion
 	}
 
-	// InitialTalosVersion is the creation version, pinned once and never changed.
+	// InitialTalosVersion is the initial version contract, pinned once and never changed.
 	initialTalosVersion := clusterStatus.TypedSpec().Value.GetInitialTalosVersion()
 	if initialTalosVersion == "" {
-		initialTalosVersion = strings.TrimPrefix(configVersion, "v")
+		initialTalosVersion = initialVersion
 	}
 
 	if configVersion == "" && cluster.Metadata().Phase() == resource.PhaseRunning {
@@ -116,7 +116,7 @@ func (ctrl *ClusterStatusController) reconcile(ctx context.Context, r controller
 			return fmt.Errorf("failed to parse Talos version contract: %w", err)
 		}
 
-		configVersionContract = fmt.Sprintf("%d.%d", vc.Major, vc.Minor)
+		configVersionContract = vc.String()
 	}
 
 	list, err := safe.ReaderListAll[*omni.MachineSetStatus](

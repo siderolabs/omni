@@ -247,28 +247,7 @@ resources:
         unsupported: [list, watch]
 
   - types:
-      - ClusterPermissions.omni.sidero.dev
-    cases:
-      - case: the resource "cluster-a"
-        allowed: [get]
-        denied: [create, update, destroy]
-        unsupported: [watch]
-      - case: a resource which does not exist
-        allowed: [get]
-        denied: [create, update, destroy]
-        unsupported: [watch]
-      - case: all resources
-        unsupported: [list, watch]
-      - case: all resources in cluster-a
-        unsupported: [list, watch]
-      - case: all resources in cluster-b
-        unsupported: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unsupported: [list, watch]
-      - case: all resources not in cluster-a
-        unsupported: [list, watch]
-
-  - types:
+      - ClusterConfigVersionContracts.omni.sidero.dev
       - Clusters.omni.sidero.dev
       - ConfigPatches.omni.sidero.dev
       - DefaultJoinTokens.omni.sidero.dev
@@ -312,6 +291,28 @@ resources:
         allowed: [list, watch]
       - case: all resources not in cluster-a
         allowed: [list, watch]
+
+  - types:
+      - ClusterPermissions.omni.sidero.dev
+    cases:
+      - case: the resource "cluster-a"
+        allowed: [get]
+        denied: [create, update, destroy]
+        unsupported: [watch]
+      - case: a resource which does not exist
+        allowed: [get]
+        denied: [create, update, destroy]
+        unsupported: [watch]
+      - case: all resources
+        unsupported: [list, watch]
+      - case: all resources in cluster-a
+        unsupported: [list, watch]
+      - case: all resources in cluster-b
+        unsupported: [list, watch]
+      - case: all resources in cluster-a or cluster-b
+        unsupported: [list, watch]
+      - case: all resources not in cluster-a
+        unsupported: [list, watch]
 
   - types:
       - ConfigPatchRequests.omni.sidero.dev

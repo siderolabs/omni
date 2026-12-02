@@ -248,6 +248,10 @@ func reconcileClusterMachineConfig(
 		return err
 	}
 
+	if clusterConfigVersion.TypedSpec().Value.InitialVersion == "" {
+		return xerrors.NewTagged[qtransform.SkipReconcileTag](errors.New("initial config version is not set yet"))
+	}
+
 	clusterMachineConfigPatches, err := safe.ReaderGet[*omni.ClusterMachineConfigPatches](
 		ctx,
 		r,
@@ -316,6 +320,11 @@ func reconcileClusterMachineConfig(
 		machineConfigGenOptions,
 		machineJoinConfig,
 		installDiskStatus,
+	}
+
+	// only after a contract bump, so that an Omni upgrade does not generate every config again
+	if clusterConfigVersion.TypedSpec().Value.Version != clusterConfigVersion.TypedSpec().Value.InitialVersion {
+		inputs = append(inputs, clusterConfigVersion)
 	}
 
 	imageFactories, err := safe.ReaderListAll[*omni.ImageFactoryAuth](ctx, r)
@@ -405,13 +414,14 @@ func reconcileClusterMachineConfig(
 		machineConfig.TypedSpec().Value.WithoutComments = true
 	}
 
-	useUKICmdline, err := grubUseUKICmdline(conf, clusterConfigVersion.TypedSpec().Value.Version)
+	versionContract, err := config.ParseContractFromVersion(clusterConfigVersion.TypedSpec().Value.Version)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to parse contract from version: %w", err)
 	}
 
 	machineConfig.TypedSpec().Value.GenerationError = ""
-	machineConfig.TypedSpec().Value.GrubUseUkiCmdline = useUKICmdline
+	machineConfig.TypedSpec().Value.GrubUseUkiCmdline = grubUseUKICmdline(conf, versionContract)
+	machineConfig.TypedSpec().Value.VersionContract = versionContract.String()
 
 	// The install uses this recorded value. Because it is recorded on the config itself, the disk
 	// the install uses and the config data can never disagree.
@@ -420,23 +430,18 @@ func reconcileClusterMachineConfig(
 	return nil
 }
 
-func grubUseUKICmdline(cfg config.Provider, initialTalosVersion string) (bool, error) {
-	versionContract, err := config.ParseContractFromVersion(initialTalosVersion)
-	if err != nil {
-		return false, fmt.Errorf("failed to parse contract from version: %w", err)
-	}
-
+func grubUseUKICmdline(cfg config.Provider, versionContract *config.VersionContract) bool {
 	// Talos 1.14 onwards does not support `machine.install` and grubUseUKICmdline is always set to true.
 	if versionContract.UnattendedInstallConfig() {
-		return true, nil
+		return true
 	}
 
 	// without an install section, the installer uses the UKI command line
 	if cfg.Machine() == nil || cfg.Machine().Install() == nil {
-		return true, nil
+		return true
 	}
 
-	return cfg.Machine().Install().GrubUseUKICmdline(), nil
+	return cfg.Machine().Install().GrubUseUKICmdline()
 }
 
 type clusterMachineConfigControllerHelper struct {
@@ -527,25 +532,16 @@ func (helper clusterMachineConfigControllerHelper) generateConfig(clusterMachine
 ) (config.Provider, error) {
 	clusterName := cluster.Metadata().ID()
 
-	// this is the version of Talos at the moment the cluster got created
-	//
-	// [NOTE]: this should be kept a constant for the lifetime of the cluster,
-	// as it dictates the Talos machinery config generation defaults.
-	// If this value is changed, it will cause the machine configuration to be regenerated
-	// with new version contract (defaults), and might cause unexpected issues.
+	// The version contract the config is generated with. It changes only when the contract of the cluster is bumped.
 	//
 	// The desired version of Talos for this machine (not for config generation), but for the
 	// e.g. install image is stored in MachineConfigGenOptions.
-	initialTalosVersion := clusterConfigVersion.TypedSpec().Value.Version
+	configVersion := clusterConfigVersion.TypedSpec().Value.Version
 
 	// [NOTE]: this is the version of Kubernetes of the cluster at the moment ClusterMachine was created.
 	// (i.e., the moment the Machine joined this cluster).
 	// Kubernetes upgrades are handled as config patches to the cluster machines.
 	initialKubernetesVersion := clusterMachine.TypedSpec().Value.KubernetesVersion
-
-	if initialTalosVersion == "" {
-		return nil, fmt.Errorf("talos version is not set on the resource %s", clusterConfigVersion.Metadata())
-	}
 
 	installImageSpec := configGenOptions.TypedSpec().Value.InstallImage
 
@@ -601,7 +597,7 @@ func (helper clusterMachineConfigControllerHelper) generateConfig(clusterMachine
 	genOutput, err := machineconfig.Generate(machineconfig.GenerateInput{
 		ClusterID:                clusterName,
 		MachineID:                clusterMachine.Metadata().ID(),
-		InitialTalosVersion:      initialTalosVersion,
+		InitialTalosVersion:      configVersion,
 		InitialKubernetesVersion: initialKubernetesVersion,
 		ExtraGenOptions:          extraGenOptions,
 		IsControlPlane:           machineType == machineapi.TypeControlPlane,

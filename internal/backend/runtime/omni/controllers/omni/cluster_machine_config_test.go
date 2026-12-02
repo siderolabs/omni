@@ -1208,3 +1208,48 @@ func TestClusterMachineConfigJoinConfigFollowsRunningVersion(t *testing.T) {
 		},
 	)
 }
+
+func TestClusterMachineConfigFollowsContractBump(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	t.Cleanup(cancel)
+
+	testutils.WithRuntime(
+		ctx, t, testutils.TestOptions{}, registerClusterMachineConfigControllers(t),
+		func(ctx context.Context, tc testutils.TestContext) {
+			cluster, machines := createConfigTestCluster(ctx, t, tc.State, "contract-bump", 0, "1.14.6")
+			machineID := machines[0].Metadata().ID()
+
+			setVersion := func(version string) {
+				_, err := safe.StateUpdateWithConflicts(ctx, tc.State, omni.NewClusterConfigVersion(cluster.Metadata().ID()).Metadata(),
+					func(res *omni.ClusterConfigVersion) error {
+						res.TypedSpec().Value.Version = version
+
+						return nil
+					})
+				require.NoError(t, err)
+			}
+
+			// the 1.14 contract moves the kubelet settings into their own document
+			assertKubeletDocument := func(expected bool, contract string) {
+				rtestutils.AssertResource(ctx, t, tc.State, machineID, func(res *omni.ClusterMachineConfig, assertions *assert.Assertions) {
+					hasDocument := slices.ContainsFunc(machineConfigOf(t, res).Documents(), func(document configconfig.Document) bool {
+						return document.Kind() == "KubeletConfig"
+					})
+
+					assertions.Equal(expected, hasDocument)
+					assertions.Equal(contract, res.TypedSpec().Value.VersionContract)
+				})
+			}
+
+			assertKubeletDocument(true, "v1.14")
+
+			setVersion("v1.13")
+			assertKubeletDocument(false, "v1.13")
+
+			setVersion("v1.14")
+			assertKubeletDocument(true, "v1.14")
+		},
+	)
+}

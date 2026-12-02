@@ -95,6 +95,7 @@ resources:
   - types:
       - AuthConfigs.omni.sidero.dev
       - ClusterBootstrapStatuses.omni.sidero.dev
+      - ClusterConfigVersionContracts.omni.sidero.dev
       - ClusterConfigVersions.omni.sidero.dev
       - ClusterDestroyStatuses.omni.sidero.dev
       - ClusterDiagnostics.omni.sidero.dev

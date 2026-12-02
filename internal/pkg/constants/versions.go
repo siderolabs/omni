@@ -24,6 +24,9 @@ const AnotherTalosVersion = "1.14.6"
 // StableTalosVersion is used in the integration tests for Talos upgrade between minor versions.
 const StableTalosVersion = "1.13.13"
 
+// MinTalosVersionLatestPatch is used in the integration tests for the version contract bumps, it is the latest patch of MinTalosVersion.
+const MinTalosVersionLatestPatch = "1.10.9"
+
 // MinDiscoveredTalosVersion makes Omni pull the versions from this point.
 const MinDiscoveredTalosVersion = "1.3.0"
 

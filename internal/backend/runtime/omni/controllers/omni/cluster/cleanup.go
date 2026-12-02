@@ -101,6 +101,7 @@ func NewCleanupController(kubernetesRuntime KubernetesRuntime) *CleanupControlle
 					&customcleanup.SameIDHandler[*omni.Cluster, *omni.ImportedClusterSecrets]{},
 					&customcleanup.SameIDHandler[*omni.Cluster, *omni.RotateTalosCA]{},
 					&customcleanup.SameIDHandler[*omni.Cluster, *omni.RotateKubernetesCA]{},
+					&customcleanup.SameIDHandler[*omni.Cluster, *omni.ClusterConfigVersionContract]{},
 				),
 			},
 		},

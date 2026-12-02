@@ -350,6 +350,7 @@ func (ctrl *StatusController) reconcileRunningConfig(
 	helpers.CopyLabels(machineConfig, machineConfigStatus, omni.LabelMachineSet, omni.LabelCluster, omni.LabelControlPlaneRole, omni.LabelWorkerRole)
 
 	machineConfigStatus.TypedSpec().Value.ClusterMachineConfigSha256 = shaSumString
+	machineConfigStatus.TypedSpec().Value.VersionContract = machineConfig.TypedSpec().Value.VersionContract
 
 	// The machine now carries the desired config (either just applied, or already in sync), so its
 	// high-priority config is up to date. Recording the hash clears highPriorityPending; it also

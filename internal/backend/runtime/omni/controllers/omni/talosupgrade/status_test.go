@@ -91,12 +91,7 @@ func TestStatusController(t *testing.T) {
 
 		cluster := rmock.Mock[*omni.Cluster](ctx, t, st, clusterOptions...)
 
-		rmock.Mock[*omni.ClusterConfigVersion](ctx, t, st, testoptions.SameID(cluster),
-			testoptions.Modify(func(res *omni.ClusterConfigVersion) error {
-				res.TypedSpec().Value.Version = cluster.TypedSpec().Value.TalosVersion
-
-				return nil
-			}))
+		rmock.Mock[*omni.ClusterConfigVersion](ctx, t, st, testoptions.SameID(cluster))
 
 		cpMachineSet := rmock.Mock[*omni.MachineSet](
 			ctx, t, st,

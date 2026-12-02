@@ -89,6 +89,10 @@ func RotateSecretsValidationOptions(st state.State) []validated.StateOption {
 	return rotateSecretsValidationOptions(st)
 }
 
+func ClusterConfigVersionContractValidationOptions(st state.State) []validated.StateOption {
+	return clusterConfigVersionContractValidationOptions(st)
+}
+
 func InstallationMediaConfigValidationOptions(st state.State) []validated.StateOption {
 	return installationMediaConfigValidationOptions(st)
 }

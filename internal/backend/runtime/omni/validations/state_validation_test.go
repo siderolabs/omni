@@ -413,7 +413,7 @@ func TestClusterValidation(t *testing.T) { //nolint:gocognit,maintidx
 				},
 				shouldFail:    true,
 				errorIs:       validated.IsValidationError,
-				errorContains: "downgrading from version \"1.5.0\" to \"1.4.0\" is not supported",
+				errorContains: "the Talos version cannot be older than the version contract \"v1.5\" of the cluster",
 			},
 			{
 				name: "talos and kubernetes update at the same time",
@@ -597,7 +597,8 @@ func TestClusterValidation(t *testing.T) { //nolint:gocognit,maintidx
 					initialTalosVersion = tc.from.talosVersion
 				}
 
-				clusterConfigVersion.TypedSpec().Value.Version = fmt.Sprintf("v%s", initialTalosVersion)
+				clusterConfigVersion.TypedSpec().Value.Version = initialTalosVersion
+				clusterConfigVersion.TypedSpec().Value.InitialVersion = initialTalosVersion
 
 				require.NoError(t, innerSt.Create(ctx, cluster))
 				require.NoError(t, innerSt.Create(ctx, clusterConfigVersion))
@@ -769,7 +770,7 @@ func TestClusterUseEmbeddedDiscoveryServiceValidation(t *testing.T) {
 		err := st.Create(ctx, cluster)
 
 		require.True(t, validated.IsValidationError(err), "expected validation error")
-		assert.ErrorContains(t, err, "Talos 1.14 or newer")
+		assert.ErrorContains(t, err, "version contract 1.14 or newer")
 	})
 
 	t.Run("disabling public accepted on Talos 1.14+", func(t *testing.T) {
@@ -795,6 +796,36 @@ func TestClusterUseEmbeddedDiscoveryServiceValidation(t *testing.T) {
 		require.NoError(t, st.Create(ctx, cluster))
 	})
 
+	t.Run("disabling public rejected on create with version contract < 1.14", func(t *testing.T) {
+		t.Parallel()
+
+		_, st := buildState(config.EmbeddedDiscoveryService{
+			Enabled: new(true),
+		})
+
+		talosVersion := omnires.NewTalosVersion("1.14.0")
+		talosVersion.TypedSpec().Value.CompatibleKubernetesVersions = []string{"1.30.1"}
+
+		require.NoError(t, st.Create(ctx, talosVersion))
+
+		contract := omnires.NewClusterConfigVersionContract("test")
+		contract.TypedSpec().Value.Version = "v1.13"
+		require.NoError(t, st.Create(ctx, contract))
+
+		cluster := omnires.NewCluster("test")
+		cluster.TypedSpec().Value.TalosVersion = "1.14.0"
+		cluster.TypedSpec().Value.KubernetesVersion = "1.30.1"
+		cluster.TypedSpec().Value.Features = &specs.ClusterSpec_Features{
+			UseEmbeddedDiscoveryService:   true,
+			DisablePublicDiscoveryService: true,
+		}
+
+		err := st.Create(ctx, cluster)
+
+		require.True(t, validated.IsValidationError(err), "expected validation error")
+		assert.ErrorContains(t, err, "version contract 1.14 or newer")
+	})
+
 	t.Run("disabling public rejected on Talos < 1.14 even without embedded", func(t *testing.T) {
 		t.Parallel()
 
@@ -818,7 +849,7 @@ func TestClusterUseEmbeddedDiscoveryServiceValidation(t *testing.T) {
 		err := st.Create(ctx, cluster)
 
 		require.True(t, validated.IsValidationError(err), "expected validation error")
-		assert.ErrorContains(t, err, "Talos 1.14 or newer")
+		assert.ErrorContains(t, err, "version contract 1.14 or newer")
 	})
 
 	t.Run("disabling public rejected when cluster was created before 1.14", func(t *testing.T) {
@@ -837,7 +868,8 @@ func TestClusterUseEmbeddedDiscoveryServiceValidation(t *testing.T) {
 
 		// the cluster was created at 1.13 (legacy base config), pinned by ClusterConfigVersion, then upgraded to 1.14
 		configVersion := omnires.NewClusterConfigVersion("test")
-		configVersion.TypedSpec().Value.Version = "v1.13.0"
+		configVersion.TypedSpec().Value.Version = "v1.13"
+		configVersion.TypedSpec().Value.InitialVersion = "v1.13"
 		require.NoError(t, innerSt.Create(ctx, configVersion))
 
 		cluster := omnires.NewCluster("test")
@@ -853,7 +885,7 @@ func TestClusterUseEmbeddedDiscoveryServiceValidation(t *testing.T) {
 		err := st.Update(ctx, cluster)
 
 		require.True(t, validated.IsValidationError(err), "expected validation error")
-		assert.ErrorContains(t, err, "created with Talos 1.14")
+		assert.ErrorContains(t, err, "version contract 1.14 or newer")
 	})
 
 	t.Run("disabling discovery entirely rejected on Talos 1.14+", func(t *testing.T) {

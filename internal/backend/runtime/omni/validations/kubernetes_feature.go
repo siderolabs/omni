@@ -6,6 +6,7 @@
 package validations
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -22,7 +23,7 @@ import (
 // validateClusterKubernetesFeature validates the Kubernetes feature of the cluster.
 //
 // The feature is immutable: Kubernetes can't be enabled or disabled after the cluster is created.
-func validateClusterKubernetesFeature(oldRes, newRes *omni.Cluster) error {
+func validateClusterKubernetesFeature(ctx context.Context, st state.State, oldRes, newRes *omni.Cluster) error {
 	if err := validateFeatureState(newRes.TypedSpec().Value.GetFeatures().GetKubernetes()); err != nil {
 		return err
 	}
@@ -53,10 +54,9 @@ func validateClusterKubernetesFeature(oldRes, newRes *omni.Cluster) error {
 		return errors.New("etcd backups can't be enabled for a cluster without Kubernetes")
 	}
 
-	// the feature is immutable, so the Talos version is checked only on create:
-	// the initial Talos version defines the config contract the machines are generated with
+	// the feature is immutable and the version contract never goes below the initial one, so it is checked only on create
 	if oldRes == nil {
-		return validateKubernetesDisabledTalosVersion(newRes.TypedSpec().Value.GetTalosVersion())
+		return validateKubernetesDisabledClusterConfigVersion(ctx, st, newRes)
 	}
 
 	return nil
@@ -71,35 +71,29 @@ func validateFeatureState(featureState specs.FeatureState) error {
 	return nil
 }
 
-func validateKubernetesDisabledTalosVersion(talosVersion string) error {
-	versionContract, err := machineryconfig.ParseContractFromVersion(talosVersion)
+func validateKubernetesDisabledTalosVersion(contract string) error {
+	versionContract, err := machineryconfig.ParseContractFromVersion(contract)
 	if err != nil {
-		return fmt.Errorf("failed to parse Talos version %q: %w", talosVersion, err)
+		return fmt.Errorf("failed to parse version contract %q: %w", contract, err)
 	}
 
 	if !versionContract.Greater(machineryconfig.TalosVersion1_14) {
-		return fmt.Errorf("disabling Kubernetes requires a cluster created with Talos 1.15 or newer, the cluster was created with %q", talosVersion)
+		return fmt.Errorf("disabling Kubernetes requires version contract 1.15 or newer, the cluster is on %q", contract)
 	}
 
 	return nil
 }
 
-// validateKubernetesDisabledClusterConfigVersion checks the Talos version the config contract of the existing cluster is pinned to.
+// validateKubernetesDisabledClusterConfigVersion checks the version contract of the cluster, the Talos minor when it is not known yet.
 //
-// The contract is pinned when the cluster is created, so a cluster upgraded to Talos 1.15 can still generate configs with an older contract.
+// A cluster upgraded to Talos 1.15 can still generate configs with an older contract.
 func validateKubernetesDisabledClusterConfigVersion(ctx context.Context, st state.State, cluster *omni.Cluster) error {
-	configVersion, err := safe.StateGetByID[*omni.ClusterConfigVersion](ctx, st, cluster.Metadata().ID())
-	if err != nil && !state.IsNotFoundError(err) {
+	contract, err := clusterVersionContract(ctx, st, cluster.Metadata().ID())
+	if err != nil {
 		return err
 	}
 
-	talosVersion := cluster.TypedSpec().Value.GetTalosVersion()
-
-	if configVersion != nil && configVersion.TypedSpec().Value.GetVersion() != "" {
-		talosVersion = configVersion.TypedSpec().Value.GetVersion()
-	}
-
-	return validateKubernetesDisabledTalosVersion(talosVersion)
+	return validateKubernetesDisabledTalosVersion(cmp.Or(contract, cluster.TypedSpec().Value.GetTalosVersion()))
 }
 
 // validateMachineSetKubernetesFeature validates the Kubernetes feature of the machine set.

@@ -578,6 +578,8 @@ func TestMachineConfigStatusController(t *testing.T) {
 				ctx, t, testContext.State,
 				options.WithID(id),
 				options.Modify(func(r *omni.ClusterMachineConfig) error {
+					r.TypedSpec().Value.VersionContract = "1.14"
+
 					return r.TypedSpec().Value.SetUncompressedData([]byte(`machine:
   network:
     kubespan:
@@ -586,9 +588,25 @@ func TestMachineConfigStatusController(t *testing.T) {
 			)
 
 			// Config change should be applied, schematic should stay empty
+			var sha256AfterPatch string
+
 			rtestutils.AssertResource(ctx, t, testContext.State, id, func(res *omni.ClusterMachineConfigStatus, assert *assert.Assertions) {
 				assert.NotEqual(sha256BeforePatch, res.TypedSpec().Value.ClusterMachineConfigSha256)
+				assert.Equal("1.14", res.TypedSpec().Value.VersionContract)
 				assert.Empty(res.TypedSpec().Value.SchematicId)
+
+				sha256AfterPatch = res.TypedSpec().Value.ClusterMachineConfigSha256
+			})
+
+			machineConfig, err := safe.StateGetByID[*omni.ClusterMachineConfig](ctx, testContext.State, id)
+			require.NoError(t, err)
+
+			machineConfig.TypedSpec().Value.VersionContract = "1.13"
+			require.NoError(t, testContext.State.Update(ctx, machineConfig, state.WithUpdateOwner(machineConfig.Metadata().Owner())))
+
+			rtestutils.AssertResource(ctx, t, testContext.State, id, func(res *omni.ClusterMachineConfigStatus, assert *assert.Assertions) {
+				assert.Equal(sha256AfterPatch, res.TypedSpec().Value.ClusterMachineConfigSha256)
+				assert.Equal("1.13", res.TypedSpec().Value.VersionContract)
 			})
 		})
 	})

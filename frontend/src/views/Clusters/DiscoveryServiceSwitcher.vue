@@ -17,7 +17,7 @@ type Props = {
   // or the cluster's Talos version does not support connecting to it (< v1.5.0). The Embedded and Both
   // options are disabled then. It is required so an omitted prop can't silently offer an unavailable option.
   embeddedAvailable: boolean
-  // publicConfigurable is true only for clusters created with Talos 1.14+ (the multi-doc DiscoveryServiceConfig).
+  // publicConfigurable is true only for clusters on version contract 1.14+ (the multi-doc DiscoveryServiceConfig).
   // Only there can the embedded service run alongside the public one, so the "Both" option is offered exclusively
   // for such clusters.
   publicConfigurable?: boolean
@@ -43,7 +43,7 @@ const mode = computed<string>({
       return 'public'
     }
 
-    // On Talos 1.14+ the embedded service is added alongside the public one unless the public one is turned off.
+    // On version contract 1.14+ the embedded service is added alongside the public one unless the public one is turned off.
     // On older clusters enabling the embedded service always replaces the public one (disablePublic is unused there).
     if (disablePublic || !publicConfigurable) {
       return 'embedded'
@@ -58,7 +58,7 @@ const mode = computed<string>({
 
         break
       case 'embedded':
-        // Turning the public service off is only meaningful on Talos 1.14+; older clusters replace it implicitly.
+        // Turning the public service off is only meaningful on version contract 1.14+, older clusters replace it implicitly.
         emit('change', { useEmbedded: true, disablePublic: publicConfigurable ?? false })
 
         break
@@ -73,7 +73,7 @@ const mode = computed<string>({
 const options = computed(() => {
   // The availability requirement is only worth showing when the option is disabled, to explain why; when the
   // embedded service is available the requirement is already met. The Talos >= v1.5.0 clause is dropped for
-  // Talos 1.14+ clusters (publicConfigurable), which always satisfy it.
+  // clusters on version contract 1.14+ (publicConfigurable), which always satisfy it.
   // Tooltips render with whitespace-pre (no auto-wrap), so the longer lines are broken by hand.
   const embeddedRequirement = publicConfigurable
     ? 'Available only when the embedded discovery service is\nenabled on this Omni instance.'

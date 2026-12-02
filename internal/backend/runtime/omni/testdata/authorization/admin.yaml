@@ -12,6 +12,7 @@
 resources:
   - types:
       - AccessPolicies.omni.sidero.dev
+      - ClusterConfigVersionContracts.omni.sidero.dev
       - Clusters.omni.sidero.dev
       - ConfigPatches.omni.sidero.dev
       - DefaultJoinTokens.omni.sidero.dev

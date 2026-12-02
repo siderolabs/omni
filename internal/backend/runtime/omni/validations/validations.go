@@ -46,6 +46,7 @@ func Options(st state.State, etcdBackupStoreFactory store.Factory, cfg *config.P
 		infraProviderValidationOptions(st),
 		installationMediaConfigValidationOptions(st),
 		rotateSecretsValidationOptions(st),
+		clusterConfigVersionContractValidationOptions(st),
 		kubernetesManifestsValidationOptions(st),
 		kernelArgsValidationOptions(),
 		machineInstallDiskConfigValidationOptions(),

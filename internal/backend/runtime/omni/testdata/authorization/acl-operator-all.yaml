@@ -233,6 +233,37 @@ resources:
         unsupported: [list, watch]
 
   - types:
+      - ClusterConfigVersionContracts.omni.sidero.dev
+      - Clusters.omni.sidero.dev
+      - EtcdManualBackups.omni.sidero.dev
+      - RotateKubernetesCAs.omni.sidero.dev
+      - RotateTalosCAs.omni.sidero.dev
+    cases:
+      - case: a resource in cluster-a
+        allowed: [get, watch, create, update, destroy]
+      - case: a resource in cluster-b
+        allowed: [get, watch, create, update, destroy]
+      - case: a resource of a machine in cluster-a
+        allowed: [get, watch, create, update, destroy]
+      - case: a resource of a machine in no cluster
+        allowed: [get, watch, create, update, destroy]
+      - case: moving a resource from cluster-a to cluster-b
+        allowed: [move]
+      - case: a resource which does not exist
+        allowed: [watch, create]
+        not-found: [get, update, destroy]
+      - case: all resources
+        allowed: [list, watch]
+      - case: all resources in cluster-a
+        allowed: [list, watch]
+      - case: all resources in cluster-b
+        allowed: [list, watch]
+      - case: all resources in cluster-a or cluster-b
+        allowed: [list, watch]
+      - case: all resources not in cluster-a
+        allowed: [list, watch]
+
+  - types:
       - ClusterMachineConfigPatches.omni.sidero.dev
       - ClusterMachineConfigStatuses.omni.sidero.dev
       - ClusterMachineIdentities.omni.sidero.dev
@@ -300,36 +331,6 @@ resources:
         unsupported: [list, watch]
       - case: all resources not in cluster-a
         unsupported: [list, watch]
-
-  - types:
-      - Clusters.omni.sidero.dev
-      - EtcdManualBackups.omni.sidero.dev
-      - RotateKubernetesCAs.omni.sidero.dev
-      - RotateTalosCAs.omni.sidero.dev
-    cases:
-      - case: a resource in cluster-a
-        allowed: [get, watch, create, update, destroy]
-      - case: a resource in cluster-b
-        allowed: [get, watch, create, update, destroy]
-      - case: a resource of a machine in cluster-a
-        allowed: [get, watch, create, update, destroy]
-      - case: a resource of a machine in no cluster
-        allowed: [get, watch, create, update, destroy]
-      - case: moving a resource from cluster-a to cluster-b
-        allowed: [move]
-      - case: a resource which does not exist
-        allowed: [watch, create]
-        not-found: [get, update, destroy]
-      - case: all resources
-        allowed: [list, watch]
-      - case: all resources in cluster-a
-        allowed: [list, watch]
-      - case: all resources in cluster-b
-        allowed: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        allowed: [list, watch]
-      - case: all resources not in cluster-a
-        allowed: [list, watch]
 
   - types:
       - ConfigPatches.omni.sidero.dev

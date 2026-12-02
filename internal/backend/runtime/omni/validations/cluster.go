@@ -6,12 +6,12 @@
 package validations
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"slices"
 
-	"github.com/blang/semver/v4"
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
@@ -52,24 +52,26 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 			return err
 		}
 
-		clusterConfigVersion, err := safe.StateGetByID[*omni.ClusterConfigVersion](ctx, st, res.Metadata().ID())
-		if err != nil && !state.IsNotFoundError(err) {
-			return fmt.Errorf("failed to get cluster config version: %w", err)
-		}
-
-		if existingRes != nil && clusterConfigVersion != nil {
-			initialTalosVersion, initialVersionErr := semver.ParseTolerant(clusterConfigVersion.TypedSpec().Value.Version)
-			if initialVersionErr != nil {
-				return fmt.Errorf("invalid initial talos version %q: %w", clusterConfigVersion.TypedSpec().Value.Version, initialVersionErr)
+		if !skipTalosVersion && existingRes != nil {
+			contractValue, contractValueErr := clusterVersionContract(ctx, st, res.Metadata().ID())
+			if contractValueErr != nil {
+				return contractValueErr
 			}
 
-			newTalosVersion, newVersionErr := semver.ParseTolerant(res.TypedSpec().Value.TalosVersion)
-			if newVersionErr != nil {
-				return fmt.Errorf("invalid current talos version %q: %w", res.TypedSpec().Value.TalosVersion, newVersionErr)
-			}
+			if contractValue != "" {
+				versionContract, contractErr := machineryconfig.ParseContractFromVersion(contractValue)
+				if contractErr != nil {
+					return fmt.Errorf("invalid version contract %q: %w", contractValue, contractErr)
+				}
 
-			if newTalosVersion.Major < initialTalosVersion.Major || (newTalosVersion.Major == initialTalosVersion.Major && newTalosVersion.Minor < initialTalosVersion.Minor) {
-				return fmt.Errorf("downgrading from version %q to %q is not supported", initialTalosVersion.String(), res.TypedSpec().Value.TalosVersion)
+				newTalosContract, newVersionErr := machineryconfig.ParseContractFromVersion(res.TypedSpec().Value.TalosVersion)
+				if newVersionErr != nil {
+					return fmt.Errorf("invalid current talos version %q: %w", res.TypedSpec().Value.TalosVersion, newVersionErr)
+				}
+
+				if versionContract.Greater(newTalosContract) {
+					return fmt.Errorf("the Talos version cannot be older than the version contract %q of the cluster", versionContract)
+				}
 			}
 		}
 
@@ -121,30 +123,22 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 	}
 
 	validateDiscoveryServiceSetting := func(ctx context.Context, oldRes, newRes *omni.Cluster) error {
-		// The public discovery service is on by default and can only be configured on the Talos 1.14+.
-		// On create the config version does not exist yet, so the cluster's Talos version is the effective
-		// one. Disabling it on an older cluster is rejected regardless of the embedded toggle.
+		// The public discovery service is on by default and can only be configured on version contract 1.14+.
+		// Disabling it on an older contract is rejected regardless of the embedded toggle.
 		if newRes.TypedSpec().Value.GetFeatures().GetDisablePublicDiscoveryService() {
-			talosVersion := newRes.TypedSpec().Value.GetTalosVersion()
-
-			if oldRes != nil {
-				clusterConfigVersion, err := safe.StateGetByID[*omni.ClusterConfigVersion](ctx, st, newRes.Metadata().ID())
-				if err != nil && !state.IsNotFoundError(err) {
-					return err
-				}
-
-				if clusterConfigVersion != nil && clusterConfigVersion.TypedSpec().Value.Version != "" {
-					talosVersion = clusterConfigVersion.TypedSpec().Value.Version
-				}
+			contract, err := clusterVersionContract(ctx, st, newRes.Metadata().ID())
+			if err != nil {
+				return err
 			}
 
-			vc, err := machineryconfig.ParseContractFromVersion(talosVersion)
+			// on create the initial version contract is not known yet, it is the Talos minor when no version contract is set
+			vc, err := machineryconfig.ParseContractFromVersion(cmp.Or(contract, newRes.TypedSpec().Value.GetTalosVersion()))
 			if err != nil {
 				return fmt.Errorf("failed to parse Talos version contract: %w", err)
 			}
 
 			if !vc.DiscoveryServiceMultidocConfig() {
-				return errors.New("the public discovery service can only be configured for clusters created with Talos 1.14 or newer")
+				return errors.New("the public discovery service can only be configured for clusters on version contract 1.14 or newer")
 			}
 
 			// Turning the public service off while the embedded one is not enabled would leave the cluster with no
@@ -204,7 +198,11 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 				multiErr = multierror.Append(multiErr, err)
 			}
 
-			if err := validateClusterKubernetesFeature(nil, res); err != nil {
+			if err := validateClusterKubernetesFeature(ctx, st, nil, res); err != nil {
+				multiErr = multierror.Append(multiErr, err)
+			}
+
+			if err := validateVersionContractOnCreate(ctx, st, res); err != nil {
 				multiErr = multierror.Append(multiErr, err)
 			}
 
@@ -272,7 +270,7 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 				multiErr = multierror.Append(multiErr, err)
 			}
 
-			if err := validateClusterKubernetesFeature(existingRes, newRes); err != nil {
+			if err := validateClusterKubernetesFeature(ctx, st, existingRes, newRes); err != nil {
 				multiErr = multierror.Append(multiErr, err)
 			}
 

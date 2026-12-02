@@ -243,6 +243,8 @@ func AssertKubernetesUpgradeFlow(testCtx context.Context, st state.State, manage
 			assert.Contains(r.TypedSpec().Value.Status, "locked", resourceDetails(r))
 		})
 
+		totalMachines := len(rtestutils.ResourceIDs[*omni.ClusterMachine](ctx, t, st, state.WithLabelQuery(resource.LabelEqual(omni.LabelCluster, clusterName))))
+
 		rtestutils.AssertResource(ctx, t, st, clusterName, func(r *omni.KubernetesStatus, assert *assert.Assertions) {
 			upgradedKubeletCount := 0
 			pendingKubeletCount := 0
@@ -258,7 +260,7 @@ func AssertKubernetesUpgradeFlow(testCtx context.Context, st state.State, manage
 			}
 
 			assert.Equal(1, pendingKubeletCount, "there should only one node pending upgrade for kubelet")
-			assert.Equal(4, upgradedKubeletCount, "there should be four nodes with upgraded kubelet")
+			assert.Equal(totalMachines-1, upgradedKubeletCount, "every node but the locked one should have upgraded kubelet")
 		})
 
 		// remove the lock from the machine in the machine set
@@ -320,7 +322,8 @@ func KubernetesBootstrapManifestSync(testCtx context.Context, managementClient *
 			return nil
 		}
 
-		err := retry.Constant(time.Minute).RetryWithContext(ctx, func(ctx context.Context) error {
+		// a config change, e.g. a version contract bump, can restart the API server while the sync runs
+		err := retry.Constant(5*time.Minute).RetryWithContext(ctx, func(ctx context.Context) error {
 			err := managementClient.WithCluster(clusterName).KubernetesSyncManifests(ctx, false, syncHandler)
 			if err != nil {
 				return retry.ExpectedError(err)

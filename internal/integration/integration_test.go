@@ -64,6 +64,7 @@ var (
 	talosVersion             string
 	anotherTalosVersion      string
 	stableTalosVersion       string
+	minTalosVersion          string
 	kubernetesVersion        string
 	anotherKubernetesVersion string
 	expectedMachines         int
@@ -240,6 +241,8 @@ func TestIntegration(t *testing.T) {
 		t.Run("ConfigPatching", testConfigPatching(testOptions))
 		t.Run("TalosUpgrades", testTalosUpgrades(testOptions, testOptions.AnotherTalosVersion))
 		t.Run("TalosUpgradesMinor", testTalosUpgrades(testOptions, testOptions.StableTalosVersion))
+		t.Run("VersionContractBumps", testVersionContractBumps(testOptions, minTalosVersion))
+		t.Run("VersionContractBumpFromStable", testVersionContractBumpFromStable(testOptions))
 		t.Run("KubernetesUpgrades", testKubernetesUpgrades(testOptions))
 		t.Run("EtcdBackupAndRestore", testEtcdBackupAndRestore(testOptions))
 		t.Run("MaintenanceUpgrade", testMaintenanceUpgrade(testOptions))
@@ -288,6 +291,11 @@ func init() {
 		&stableTalosVersion, "omni.stable-talos-version",
 		constants.StableTalosVersion,
 		"talos version for upgrade test. this should point to the latest Talos version under the previous minor",
+	)
+	flag.StringVar(
+		&minTalosVersion, "omni.min-talos-version",
+		constants.MinTalosVersionLatestPatch,
+		"talos version for the version contract bump test. this should point to the latest Talos version under the minimum supported minor",
 	)
 	flag.StringVar(&kubernetesVersion, "omni.kubernetes-version", constants.DefaultKubernetesVersion, "Kubernetes version for workload clusters")
 	flag.StringVar(&anotherKubernetesVersion, "omni.another-kubernetes-version", constants.AnotherKubernetesVersion, "Kubernetes version for upgrade tests")

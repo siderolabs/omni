@@ -28,7 +28,7 @@ const (
 	ClusterConfigVersionType = resource.Type("ClusterConfigVersions.omni.sidero.dev")
 )
 
-// ClusterConfigVersion contains the version contract for the time when the cluster was created initially.
+// ClusterConfigVersion contains the version contract the configs of the cluster are generated with.
 type ClusterConfigVersion = typed.Resource[ClusterConfigVersionSpec, ClusterConfigVersionExtension]
 
 // ClusterConfigVersionSpec wraps specs.ClusterConfigVersionSpec.
