@@ -27,6 +27,9 @@ type State struct {
 }
 
 // NewState creates a new validated state with the given underlying state and options.
+//
+// Validations run in the order they are registered and stop on the first refusal (Unauthenticated or PermissionDenied).
+// Register authorization checks before other validations.
 func NewState(st state.CoreState, opts ...StateOption) state.CoreState {
 	validatedState := &State{
 		st: st,
@@ -49,16 +52,10 @@ func (v *State) Get(ctx context.Context, pointer resource.Pointer, option ...sta
 	// if the existing resource was not found, instead of returning the not found error, run the validations first
 	// only if the validations pass, return the not found error
 
-	var validationErrs error
-
-	for _, validation := range v.getValidations {
-		if validationErr := validation(ctx, pointer, res, option...); validationErr != nil {
-			validationErrs = multierror.Append(validationErrs, validationErr)
-		}
-	}
-
-	if validationErrs != nil {
-		return nil, ValidationError(validationErrs)
+	if validationErr := runValidations(v.getValidations, func(validation GetValidation) error {
+		return validation(ctx, pointer, res, option...)
+	}); validationErr != nil {
+		return nil, validationErr
 	}
 
 	return res, err
@@ -66,16 +63,10 @@ func (v *State) Get(ctx context.Context, pointer resource.Pointer, option ...sta
 
 // List lists resources from the underlying state.
 func (v *State) List(ctx context.Context, kind resource.Kind, option ...state.ListOption) (resource.List, error) {
-	var validationErrs error
-
-	for _, validation := range v.listValidations {
-		if validationErr := validation(ctx, kind, option...); validationErr != nil {
-			validationErrs = multierror.Append(validationErrs, validationErr)
-		}
-	}
-
-	if validationErrs != nil {
-		return resource.List{}, ValidationError(validationErrs)
+	if validationErr := runValidations(v.listValidations, func(validation ListValidation) error {
+		return validation(ctx, kind, option...)
+	}); validationErr != nil {
+		return resource.List{}, validationErr
 	}
 
 	return v.st.List(ctx, kind, option...)
@@ -83,16 +74,10 @@ func (v *State) List(ctx context.Context, kind resource.Kind, option ...state.Li
 
 // Create creates a resource in the underlying state.
 func (v *State) Create(ctx context.Context, resource resource.Resource, option ...state.CreateOption) error {
-	var validationErrs error
-
-	for _, validation := range v.createValidations {
-		if validationErr := validation(ctx, resource, option...); validationErr != nil {
-			validationErrs = multierror.Append(validationErrs, validationErr)
-		}
-	}
-
-	if validationErrs != nil {
-		return ValidationError(validationErrs)
+	if validationErr := runValidations(v.createValidations, func(validation CreateValidation) error {
+		return validation(ctx, resource, option...)
+	}); validationErr != nil {
+		return validationErr
 	}
 
 	return v.st.Create(ctx, resource, option...)
@@ -110,10 +95,10 @@ func (v *State) Update(ctx context.Context, newResource resource.Resource, opts 
 	// if the existing resource was not found, instead of returning the not found error, run the validations first
 	// only if the validations pass, return the not found error
 
-	for _, validation := range v.updateValidations {
-		if validationErr := validation(ctx, existing, newResource, opts...); validationErr != nil {
-			validationErrs = multierror.Append(validationErrs, validationErr)
-		}
+	if refused := runUntilRefusal(&validationErrs, v.updateValidations, func(validation UpdateValidation) error {
+		return validation(ctx, existing, newResource, opts...)
+	}); refused != nil {
+		return ValidationError(refused)
 	}
 
 	// If the resource is tearing down, run the destroy validations as well
@@ -124,10 +109,10 @@ func (v *State) Update(ctx context.Context, newResource resource.Resource, opts 
 			opt(&updateOpts)
 		}
 
-		for _, validation := range v.destroyValidations {
-			if validationErr := validation(ctx, newResource.Metadata(), existing, state.WithDestroyOwner(updateOpts.Owner)); validationErr != nil {
-				validationErrs = multierror.Append(validationErrs, validationErr)
-			}
+		if refused := runUntilRefusal(&validationErrs, v.destroyValidations, func(validation DestroyValidation) error {
+			return validation(ctx, newResource.Metadata(), existing, state.WithDestroyOwner(updateOpts.Owner))
+		}); refused != nil {
+			return ValidationError(refused)
 		}
 	}
 
@@ -152,16 +137,10 @@ func (v *State) Destroy(ctx context.Context, pointer resource.Pointer, option ..
 	// if the existing resource was not found, instead of returning the not found error, run the validations first
 	// only if the validations pass, return the not found error
 
-	var validationErrs error
-
-	for _, validation := range v.destroyValidations {
-		if validationErr := validation(ctx, pointer, existing, option...); validationErr != nil {
-			validationErrs = multierror.Append(validationErrs, validationErr)
-		}
-	}
-
-	if validationErrs != nil {
-		return ValidationError(validationErrs)
+	if validationErr := runValidations(v.destroyValidations, func(validation DestroyValidation) error {
+		return validation(ctx, pointer, existing, option...)
+	}); validationErr != nil {
+		return validationErr
 	}
 
 	if err != nil {
@@ -194,16 +173,10 @@ func (v *State) Teardown(ctx context.Context, pointer resource.Pointer, option .
 
 	destroyOpts := []state.DestroyOption{state.WithDestroyOwner(opts.Owner)}
 
-	var validationErrs error
-
-	for _, validation := range v.destroyValidations {
-		if validationErr := validation(ctx, pointer, existing, destroyOpts...); validationErr != nil {
-			validationErrs = multierror.Append(validationErrs, validationErr)
-		}
-	}
-
-	if validationErrs != nil {
-		return false, ValidationError(validationErrs)
+	if validationErr := runValidations(v.destroyValidations, func(validation DestroyValidation) error {
+		return validation(ctx, pointer, existing, destroyOpts...)
+	}); validationErr != nil {
+		return false, validationErr
 	}
 
 	if err != nil {
@@ -240,16 +213,10 @@ func (v *State) TeardownAndDestroy(ctx context.Context, pointer resource.Pointer
 
 	destroyOpts := []state.DestroyOption{state.WithDestroyOwner(opts.Owner)}
 
-	var validationErrs error
-
-	for _, validation := range v.destroyValidations {
-		if validationErr := validation(ctx, pointer, existing, destroyOpts...); validationErr != nil {
-			validationErrs = multierror.Append(validationErrs, validationErr)
-		}
-	}
-
-	if validationErrs != nil {
-		return ValidationError(validationErrs)
+	if validationErr := runValidations(v.destroyValidations, func(validation DestroyValidation) error {
+		return validation(ctx, pointer, existing, destroyOpts...)
+	}); validationErr != nil {
+		return validationErr
 	}
 
 	if err != nil {
@@ -265,16 +232,10 @@ func (v *State) TeardownAndDestroy(ctx context.Context, pointer resource.Pointer
 
 // Watch watches a resource in the underlying state.
 func (v *State) Watch(ctx context.Context, pointer resource.Pointer, events chan<- state.Event, option ...state.WatchOption) error {
-	var validationErrs error
-
-	for _, validation := range v.watchValidations {
-		if validationErr := validation(ctx, pointer, option...); validationErr != nil {
-			validationErrs = multierror.Append(validationErrs, validationErr)
-		}
-	}
-
-	if validationErrs != nil {
-		return ValidationError(validationErrs)
+	if validationErr := runValidations(v.watchValidations, func(validation WatchValidation) error {
+		return validation(ctx, pointer, option...)
+	}); validationErr != nil {
+		return validationErr
 	}
 
 	return v.st.Watch(ctx, pointer, events, option...)
@@ -282,16 +243,10 @@ func (v *State) Watch(ctx context.Context, pointer resource.Pointer, events chan
 
 // WatchKind watches a resource kind in the underlying state.
 func (v *State) WatchKind(ctx context.Context, kind resource.Kind, events chan<- state.Event, option ...state.WatchKindOption) error {
-	var validationErrs error
-
-	for _, validation := range v.watchKindValidations {
-		if validationErr := validation(ctx, kind, option...); validationErr != nil {
-			validationErrs = multierror.Append(validationErrs, validationErr)
-		}
-	}
-
-	if validationErrs != nil {
-		return ValidationError(validationErrs)
+	if validationErr := runValidations(v.watchKindValidations, func(validation WatchKindValidation) error {
+		return validation(ctx, kind, option...)
+	}); validationErr != nil {
+		return validationErr
 	}
 
 	return v.st.WatchKind(ctx, kind, events, option...)
@@ -299,17 +254,43 @@ func (v *State) WatchKind(ctx context.Context, kind resource.Kind, events chan<-
 
 // WatchKindAggregated watches a resource kind in the underlying state.
 func (v *State) WatchKindAggregated(ctx context.Context, kind resource.Kind, c chan<- []state.Event, option ...state.WatchKindOption) error {
+	if validationErr := runValidations(v.watchKindValidations, func(validation WatchKindValidation) error {
+		return validation(ctx, kind, option...)
+	}); validationErr != nil {
+		return validationErr
+	}
+
+	return v.st.WatchKindAggregated(ctx, kind, c, option...)
+}
+
+func runValidations[T any](validations []T, call func(T) error) error {
 	var validationErrs error
 
-	for _, validation := range v.watchKindValidations {
-		if validationErr := validation(ctx, kind, option...); validationErr != nil {
-			validationErrs = multierror.Append(validationErrs, validationErr)
-		}
+	if refused := runUntilRefusal(&validationErrs, validations, call); refused != nil {
+		return ValidationError(refused)
 	}
 
 	if validationErrs != nil {
 		return ValidationError(validationErrs)
 	}
 
-	return v.st.WatchKindAggregated(ctx, kind, c, option...)
+	return nil
+}
+
+// runUntilRefusal stops on the first refusal so that later validations do not run for unauthorized callers.
+func runUntilRefusal[T any](validationErrs *error, validations []T, call func(T) error) error {
+	for _, validation := range validations {
+		err := call(validation)
+		if err == nil {
+			continue
+		}
+
+		if isRefusal(err) {
+			return err
+		}
+
+		*validationErrs = multierror.Append(*validationErrs, err)
+	}
+
+	return nil
 }
