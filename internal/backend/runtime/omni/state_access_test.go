@@ -6,8 +6,10 @@
 package omni_test
 
 import (
+	"context"
 	"testing"
 
+	"github.com/cosi-project/runtime/api/v1alpha1"
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/resource/protobuf"
 	"github.com/cosi-project/runtime/pkg/resource/typed"
@@ -18,6 +20,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	apiresources "github.com/siderolabs/omni/client/api/omni/resources"
 	"github.com/siderolabs/omni/client/api/omni/specs"
 	"github.com/siderolabs/omni/client/pkg/access"
 	"github.com/siderolabs/omni/client/pkg/access/role"
@@ -310,5 +313,198 @@ func TestOwner(t *testing.T) {
 
 		require.NoError(t, st.Create(ctx, configPatch, state.WithCreateOwner(owner)))
 		assert.NoError(t, st.Update(ctx, withOwner(t, configPatch.Metadata(), owner), state.WithUpdateOwner(owner)))
+	})
+}
+
+func TestRuntimeCreateUpdateWriteAccessBeforeDecode(t *testing.T) {
+	t.Parallel()
+
+	st := state.WrapCore(inmem.NewState())
+	rt := omni.NewRuntimeForTest(st)
+
+	ctxForRole := func(ctx context.Context, r role.Role) context.Context {
+		return ctxstore.WithValue(ctx, auth.RoleContextKey{Role: r})
+	}
+
+	t.Run("nil resource or metadata", func(t *testing.T) {
+		t.Parallel()
+
+		operatorCtx := ctxForRole(t.Context(), role.Operator)
+
+		assert.Equal(t, codes.InvalidArgument, status.Code(rt.Create(operatorCtx, nil)))
+		assert.Equal(t, codes.InvalidArgument, status.Code(rt.Update(operatorCtx, &apiresources.Resource{})))
+	})
+
+	t.Run("default namespace", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := t.Context()
+		operatorCtx := ctxForRole(ctx, role.Operator)
+
+		malformedPatch := &apiresources.Resource{
+			Metadata: &v1alpha1.Metadata{
+				Namespace: resources.DefaultNamespace,
+				Type:      omnires.ConfigPatchType,
+				Id:        "patch-1",
+				Labels: map[string]string{
+					omnires.LabelCluster: "cluster-1",
+				},
+			},
+			Spec: "{not-valid-json",
+		}
+
+		// Unauthorized callers must fail before JSON spec decoding.
+		assert.Equal(t, codes.Unauthenticated, status.Code(rt.Create(ctx, malformedPatch)))
+		assert.Equal(t, codes.PermissionDenied, status.Code(rt.Create(ctxForRole(ctx, role.Reader), malformedPatch)))
+		assert.Equal(t, codes.InvalidArgument, status.Code(rt.Create(operatorCtx, malformedPatch)))
+
+		assert.Equal(t, codes.Unauthenticated, status.Code(rt.Update(ctx, malformedPatch)))
+		assert.Equal(t, codes.PermissionDenied, status.Code(rt.Update(ctxForRole(ctx, role.Reader), malformedPatch)))
+		assert.Equal(t, codes.InvalidArgument, status.Code(rt.Update(operatorCtx, malformedPatch)))
+
+		unknownType := &apiresources.Resource{
+			Metadata: &v1alpha1.Metadata{
+				Namespace: resources.DefaultNamespace,
+				Type:      "UnknownType.omni.sidero.dev",
+				Id:        "unknown-1",
+			},
+		}
+
+		assert.Equal(t, codes.PermissionDenied, status.Code(rt.Create(ctxForRole(ctx, role.Admin), unknownType)))
+		assert.Equal(t, codes.InvalidArgument, status.Code(rt.Create(actor.MarkContextAsInternalActor(ctx), unknownType)))
+
+		validPatch := &apiresources.Resource{
+			Metadata: &v1alpha1.Metadata{
+				Namespace: resources.DefaultNamespace,
+				Type:      omnires.ConfigPatchType,
+				Id:        "patch-1",
+				Labels: map[string]string{
+					omnires.LabelCluster: "cluster-1",
+				},
+			},
+			Spec: "{}",
+		}
+
+		require.NoError(t, rt.Create(operatorCtx, validPatch))
+		require.NoError(t, rt.Update(operatorCtx, &apiresources.Resource{
+			Metadata: &v1alpha1.Metadata{
+				Namespace: resources.DefaultNamespace,
+				Type:      omnires.ConfigPatchType,
+				Id:        "patch-1",
+				Version:   "1",
+				Labels: map[string]string{
+					omnires.LabelCluster: "cluster-1",
+				},
+			},
+			Spec: "{}",
+		}))
+	})
+
+	t.Run("infra-provider namespace", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := t.Context()
+		operatorCtx := ctxForRole(ctx, role.Operator)
+
+		malformedMachineReq := &apiresources.Resource{
+			Metadata: &v1alpha1.Metadata{
+				Namespace: resources.InfraProviderNamespace,
+				Type:      infra.MachineRequestType,
+				Id:        "req-1",
+			},
+			Spec: "{not-valid-json",
+		}
+
+		malformedProvider := &apiresources.Resource{
+			Metadata: &v1alpha1.Metadata{
+				Namespace: resources.InfraProviderNamespace,
+				Type:      infra.ProviderType,
+				Id:        "qemu-1",
+			},
+			Spec: "{not-valid-json",
+		}
+
+		assert.Equal(t, codes.Unauthenticated, status.Code(rt.Create(ctx, malformedMachineReq)))
+		assert.Equal(t, codes.PermissionDenied, status.Code(rt.Create(ctxForRole(ctx, role.Reader), malformedMachineReq)))
+		assert.Equal(t, codes.InvalidArgument, status.Code(rt.Create(operatorCtx, malformedMachineReq)))
+
+		assert.Equal(t, codes.PermissionDenied, status.Code(rt.Create(operatorCtx, malformedProvider)))
+		assert.Equal(t, codes.InvalidArgument, status.Code(rt.Create(ctxForRole(ctx, role.Admin), malformedProvider)))
+
+		nonProviderInProviderNS := &apiresources.Resource{
+			Metadata: &v1alpha1.Metadata{
+				Namespace: resources.InfraProviderNamespace,
+				Type:      omnires.ConfigPatchType,
+				Id:        "patch-in-provider-ns",
+			},
+			Spec: "{not-valid-json",
+		}
+		assert.Equal(t, codes.PermissionDenied, status.Code(rt.Create(operatorCtx, nonProviderInProviderNS)))
+
+		provider := infra.NewProvider("qemu-1")
+		require.NoError(t, st.Create(actor.MarkContextAsInternalActor(ctx), provider))
+
+		providerID := provider.Metadata().ID() + "@infra-provider.serviceaccount.omni.sidero.dev"
+		providerCtx := ctxstore.WithValue(ctx, auth.RoleContextKey{Role: role.InfraProvider})
+		providerCtx = ctxstore.WithValue(providerCtx, auth.IdentityContextKey{Identity: providerID})
+
+		assert.Equal(t, codes.PermissionDenied, status.Code(rt.Create(providerCtx, malformedMachineReq)))
+		assert.Equal(t, codes.InvalidArgument, status.Code(rt.Update(providerCtx, malformedMachineReq)))
+	})
+
+	t.Run("acl cluster-scoped", func(t *testing.T) {
+		t.Parallel()
+
+		const identity = "acl-operator@example.com"
+
+		ctx := t.Context()
+
+		accessPolicy := authres.NewAccessPolicy()
+		accessPolicy.TypedSpec().Value.Rules = []*specs.AccessPolicyRule{
+			{
+				Users:    []string{identity},
+				Clusters: []string{"cluster-1"},
+				Role:     string(role.Operator),
+			},
+		}
+
+		internalCtx := actor.MarkContextAsInternalActor(ctx)
+		require.NoError(t, st.Create(internalCtx, accessPolicy))
+		require.NoError(t, st.Create(internalCtx, authres.NewIdentity(identity)))
+
+		aclCtx := ctxForRole(ctx, role.None)
+		aclCtx = ctxstore.WithValue(aclCtx, auth.IdentityContextKey{Identity: identity})
+
+		for _, clusterID := range []string{"cluster-1", "cluster-2"} {
+			wantCode := codes.InvalidArgument
+			if clusterID == "cluster-2" {
+				wantCode = codes.PermissionDenied
+			}
+
+			patch := &apiresources.Resource{
+				Metadata: &v1alpha1.Metadata{
+					Namespace: resources.DefaultNamespace,
+					Type:      omnires.ConfigPatchType,
+					Id:        "patch-" + clusterID,
+					Labels: map[string]string{
+						omnires.LabelCluster: clusterID,
+					},
+				},
+				Spec: "{not-valid-json",
+			}
+			assert.Equal(t, wantCode, status.Code(rt.Create(aclCtx, patch)))
+			assert.Equal(t, wantCode, status.Code(rt.Update(aclCtx, patch)))
+
+			cluster := &apiresources.Resource{
+				Metadata: &v1alpha1.Metadata{
+					Namespace: resources.DefaultNamespace,
+					Type:      omnires.ClusterType,
+					Id:        clusterID,
+				},
+				Spec: "{not-valid-json",
+			}
+			assert.Equal(t, wantCode, status.Code(rt.Create(aclCtx, cluster)))
+			assert.Equal(t, wantCode, status.Code(rt.Update(aclCtx, cluster)))
+		}
 	})
 }

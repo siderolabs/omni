@@ -7,13 +7,11 @@ package omni_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
-	"github.com/cosi-project/runtime/pkg/resource"
-	"github.com/cosi-project/runtime/pkg/resource/meta"
-	"github.com/cosi-project/runtime/pkg/resource/protobuf"
-	"github.com/cosi-project/runtime/pkg/resource/typed"
+	"github.com/cosi-project/runtime/api/v1alpha1"
 	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/cosi-project/runtime/pkg/state/impl/inmem"
 	"github.com/prometheus/client_golang/prometheus"
@@ -23,8 +21,9 @@ import (
 	"go.uber.org/zap/zaptest"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/siderolabs/omni/client/api/omni/resources"
 	"github.com/siderolabs/omni/client/api/omni/specs"
-	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
+	authres "github.com/siderolabs/omni/client/pkg/omni/resources/auth"
 	"github.com/siderolabs/omni/internal/backend/dns"
 	"github.com/siderolabs/omni/internal/backend/logging"
 	"github.com/siderolabs/omni/internal/backend/runtime"
@@ -36,30 +35,25 @@ import (
 	"github.com/siderolabs/omni/internal/pkg/config"
 )
 
-// using whitelisted for external API access type.
-const testResourceType = omni.ClusterType
+const testResourceType = authres.AuthConfigType
 
-type testResource = typed.Resource[testResourceSpec, testResourceExtension]
+func newTestResource(t *testing.T, ns, id string, spec *specs.AuthConfigSpec) *resources.Resource {
+	t.Helper()
 
-type testResourceSpec = protobuf.ResourceSpec[specs.AuthConfigSpec, *specs.AuthConfigSpec]
-
-type testResourceExtension struct{}
-
-func (testResourceExtension) ResourceDefinition() meta.ResourceDefinitionSpec {
-	return meta.ResourceDefinitionSpec{
-		Type:             testResourceType,
-		Aliases:          []resource.Type{},
-		DefaultNamespace: "default",
-		PrintColumns:     []meta.PrintColumn{},
+	rawSpec, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatal(err)
 	}
-}
 
-// NewtestResource creates new StrResource.
-func newTestResource(ns resource.Namespace, id resource.ID, spec *specs.AuthConfigSpec) *testResource {
-	return typed.NewResource[testResourceSpec, testResourceExtension](
-		resource.NewMetadata(ns, testResourceType, id, resource.VersionUndefined),
-		protobuf.NewResourceSpec(spec),
-	)
+	return &resources.Resource{
+		Metadata: &v1alpha1.Metadata{
+			Namespace: ns,
+			Type:      testResourceType,
+			Id:        id,
+			Labels:    map[string]string{},
+		},
+		Spec: string(rawSpec),
+	}
 }
 
 type OmniRuntimeSuite struct {
@@ -107,12 +101,12 @@ func (suite *OmniRuntimeSuite) TestCrud() {
 	id := "test"
 	namespace := "test"
 
-	testRes := newTestResource(namespace, id, &specs.AuthConfigSpec{
+	testRes := newTestResource(suite.T(), namespace, id, &specs.AuthConfigSpec{
 		Auth0: &specs.AuthConfigSpec_Auth0{Enabled: true, Domain: "test"},
 	})
 
-	testRes.Metadata().Labels().Set("label1", "")
-	testRes.Metadata().Labels().Set("label2", "something")
+	testRes.Metadata.Labels["label1"] = ""
+	testRes.Metadata.Labels["label2"] = "something"
 
 	suite.Require().NoError(suite.runtime.Create(suite.ctx, testRes))
 
@@ -169,7 +163,7 @@ func (suite *OmniRuntimeSuite) TestCrud() {
 	suite.Require().True(spec.Auth0.Enabled)
 	suite.Require().Equal("test", spec.Auth0.Domain)
 
-	testRes = newTestResource(namespace, id, &specs.AuthConfigSpec{
+	testRes = newTestResource(suite.T(), namespace, id, &specs.AuthConfigSpec{
 		Auth0: &specs.AuthConfigSpec_Auth0{Enabled: true, Domain: "test2"},
 	})
 

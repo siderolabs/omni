@@ -233,12 +233,12 @@ func (r *Runtime) checkAccess(ctx context.Context, clusterID string) error {
 }
 
 // Create implements runtime.Runtime.
-func (r *Runtime) Create(ctx context.Context, resource cosiresource.Resource, setters ...runtime.QueryOption) error {
+func (r *Runtime) Create(_ context.Context, _ *resources.Resource, _ ...runtime.QueryOption) error {
 	return status.Error(codes.Unimplemented, "not implemented")
 }
 
 // Update implements runtime.Runtime.
-func (r *Runtime) Update(ctx context.Context, resource cosiresource.Resource, setters ...runtime.QueryOption) error {
+func (r *Runtime) Update(_ context.Context, _ *resources.Resource, _ ...runtime.QueryOption) error {
 	return status.Error(codes.Unimplemented, "not implemented")
 }
 

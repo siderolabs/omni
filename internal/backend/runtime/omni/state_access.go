@@ -442,6 +442,22 @@ func clusterIDFromMetadata(resMD *resource.Metadata) resource.ID {
 	return ""
 }
 
+// checkWriteAccess checks whether the caller can write a resource with the given metadata.
+//
+// This only checks the incoming metadata before decoding the spec and does not replace the full state validations.
+func (r *Runtime) checkWriteAccess(ctx context.Context, md resource.Metadata, verb state.Verb) error {
+	if infraprovider.IsInfraProviderNamespace(md.Namespace()) {
+		return infraprovider.CheckWriteAccess(ctx, r.state, md.Namespace(), md.Type(), verb)
+	}
+
+	return checkAccess(ctx, r.state, state.Access{
+		ResourceNamespace: md.Namespace(),
+		ResourceType:      md.Type(),
+		ResourceID:        md.ID(),
+		Verb:              verb,
+	}, clusterIDFromMetadata(&md), false)
+}
+
 func clusterIDFromPointer(ptr resource.Pointer) resource.ID {
 	if authz.LookupResourceType(ptr.Type()).Cluster == authz.ClusterByID {
 		return ptr.ID()

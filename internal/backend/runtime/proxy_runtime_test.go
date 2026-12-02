@@ -10,13 +10,17 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/cosi-project/runtime/pkg/resource"
+	"github.com/siderolabs/gen/channel"
 	"github.com/siderolabs/gen/ensure"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/siderolabs/omni/client/api/omni/resources"
 	"github.com/siderolabs/omni/client/api/omni/specs"
@@ -424,6 +428,78 @@ func TestProxyRuntime_ListError(t *testing.T) {
 		errors.New("failed to sort: field \"such-field-do-not-exist\" for element \"id1\" not found"),
 		runtime.WithSort("such-field-do-not-exist", false),
 	)
+}
+
+func TestProxyRuntime_WatchBackendErrorBeforeBootstrapped(t *testing.T) {
+	t.Parallel()
+
+	mock := runtimeMock{
+		watch: func(context.Context, chan<- runtime.WatchResponse, ...runtime.QueryOption) error {
+			return status.Error(codes.PermissionDenied, "denied")
+		},
+	}
+
+	proxy := &runtime.ProxyRuntime{Runtime: &mock}
+	ch := make(chan runtime.WatchResponse)
+
+	err := proxy.Watch(t.Context(), ch)
+	require.Error(t, err)
+	assert.Equal(t, codes.PermissionDenied, status.Code(err))
+	assert.ErrorContains(t, err, "denied")
+}
+
+func TestProxyRuntime_WatchLateSenderAfterCancel(t *testing.T) {
+	t.Parallel()
+
+	var wg sync.WaitGroup
+
+	watchCtxCh := make(chan context.Context, 1)
+	responsesCh := make(chan chan<- runtime.WatchResponse, 1)
+
+	bootstrapped := cosi.NewResponse("", "", &resources.WatchResponse{
+		Event: &resources.Event{EventType: resources.EventType_BOOTSTRAPPED},
+	}, nil)
+
+	mock := runtimeMock{
+		watch: func(ctx context.Context, responses chan<- runtime.WatchResponse, _ ...runtime.QueryOption) error {
+			watchCtxCh <- ctx
+
+			responsesCh <- responses
+
+			if !channel.SendWithContext(ctx, responses, bootstrapped) {
+				return ctx.Err()
+			}
+
+			<-ctx.Done()
+
+			return nil
+		},
+	}
+
+	proxy := &runtime.ProxyRuntime{Runtime: &mock}
+	out := make(chan runtime.WatchResponse, 2)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	watchErrCh := make(chan error, 1)
+
+	go func() {
+		watchErrCh <- proxy.Watch(ctx, out)
+	}()
+
+	watchCtx := <-watchCtxCh
+	responses := <-responsesCh
+
+	<-out
+	cancel()
+
+	wg.Go(func() {
+		channel.SendWithContext(watchCtx, responses, watchResponse(1, "cluster1", "", 0))
+	})
+
+	require.NoError(t, <-watchErrCh)
+	wg.Wait()
 }
 
 func TestProxyRuntime_WatchBootstrappedFirst(t *testing.T) {

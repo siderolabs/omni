@@ -8,6 +8,7 @@ package omni
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"slices"
@@ -18,6 +19,7 @@ import (
 	cosiruntime "github.com/cosi-project/runtime/pkg/controller/runtime"
 	"github.com/cosi-project/runtime/pkg/controller/runtime/options"
 	cosiresource "github.com/cosi-project/runtime/pkg/resource"
+	"github.com/cosi-project/runtime/pkg/resource/protobuf"
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/prometheus/client_golang/prometheus"
@@ -27,8 +29,12 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/role"
 	"github.com/stripe/stripe-go/v87"
 	"go.uber.org/zap"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/siderolabs/omni/client/api/common"
+	"github.com/siderolabs/omni/client/api/omni/resources"
 	"github.com/siderolabs/omni/client/pkg/constants"
 	"github.com/siderolabs/omni/client/pkg/cosi/labels"
 	"github.com/siderolabs/omni/client/pkg/imagefactory"
@@ -649,22 +655,90 @@ func (r *Runtime) List(ctx context.Context, setters ...runtime.QueryOption) (run
 }
 
 // Create implements runtime.Runtime.
-func (r *Runtime) Create(ctx context.Context, resource cosiresource.Resource, _ ...runtime.QueryOption) error {
-	return r.state.Create(ctx, resource)
+func (r *Runtime) Create(ctx context.Context, res *resources.Resource, _ ...runtime.QueryOption) error {
+	obj, err := r.prepareWriteResource(ctx, res, state.Create)
+	if err != nil {
+		return err
+	}
+
+	return r.state.Create(ctx, obj)
 }
 
 // Update implements runtime.Runtime.
-func (r *Runtime) Update(ctx context.Context, resource cosiresource.Resource, _ ...runtime.QueryOption) error {
-	if resource.Metadata().Version().String() == cosiresource.VersionUndefined.String() {
-		current, err := r.state.Get(ctx, resource.Metadata())
+func (r *Runtime) Update(ctx context.Context, res *resources.Resource, _ ...runtime.QueryOption) error {
+	obj, err := r.prepareWriteResource(ctx, res, state.Update)
+	if err != nil {
+		return err
+	}
+
+	if obj.Metadata().Version().String() == cosiresource.VersionUndefined.String() {
+		current, err := r.state.Get(ctx, obj.Metadata())
 		if err != nil {
 			return err
 		}
 
-		resource.Metadata().SetVersion(current.Metadata().Version())
+		obj.Metadata().SetVersion(current.Metadata().Version())
 	}
 
-	return r.state.Update(ctx, resource)
+	return r.state.Update(ctx, obj)
+}
+
+func (r *Runtime) prepareWriteResource(ctx context.Context, res *resources.Resource, verb state.Verb) (cosiresource.Resource, error) { //nolint:ireturn
+	md, err := normalizeAndParseMetadata(res)
+	if err != nil {
+		return nil, err
+	}
+
+	if err = r.checkWriteAccess(ctx, md, verb); err != nil {
+		return nil, err
+	}
+
+	return decodeResource(md, res)
+}
+
+func normalizeAndParseMetadata(res *resources.Resource) (cosiresource.Metadata, error) {
+	if res == nil {
+		return cosiresource.Metadata{}, status.Error(codes.InvalidArgument, "resource is nil")
+	}
+
+	if res.Metadata == nil {
+		return cosiresource.Metadata{}, status.Error(codes.InvalidArgument, "resource metadata is nil")
+	}
+
+	if res.Metadata.Version == "" {
+		res.Metadata.Version = "1"
+	}
+
+	res.Metadata.Phase = "running"
+
+	if res.Metadata.Created.AsTime().Equal(time.Unix(0, 0)) {
+		res.Metadata.Created = timestamppb.Now()
+	}
+
+	md, err := cosiresource.NewMetadataFromProto(res.Metadata)
+	if err != nil {
+		return cosiresource.Metadata{}, status.Errorf(codes.InvalidArgument, "invalid resource metadata: %v", err)
+	}
+
+	return md, nil
+}
+
+func decodeResource(md cosiresource.Metadata, res *resources.Resource) (cosiresource.Resource, error) { //nolint:ireturn
+	obj, err := protobuf.CreateResource(md.Type())
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+
+	if res.Spec != "" {
+		err = json.Unmarshal([]byte(res.Spec), obj.Spec())
+		if err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "invalid resource spec: %v", err)
+		}
+	}
+
+	*obj.Metadata() = md
+
+	return obj, nil
 }
 
 // Delete implements runtime.Runtime.

@@ -25,8 +25,8 @@ type Runtime interface {
 	Watch(context.Context, chan<- WatchResponse, ...QueryOption) error
 	Get(context.Context, ...QueryOption) (any, error)
 	List(context.Context, ...QueryOption) (ListResult, error)
-	Create(context.Context, cosiresource.Resource, ...QueryOption) error
-	Update(context.Context, cosiresource.Resource, ...QueryOption) error
+	Create(context.Context, *resources.Resource, ...QueryOption) error
+	Update(context.Context, *resources.Resource, ...QueryOption) error
 	Delete(context.Context, ...QueryOption) error
 }
 
