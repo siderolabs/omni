@@ -8,6 +8,7 @@ package authrequest
 import (
 	"context"
 	"errors"
+	"maps"
 	"sync"
 	"time"
 
@@ -16,6 +17,11 @@ import (
 	"github.com/zitadel/oidc/v3/pkg/op"
 
 	"github.com/siderolabs/omni/internal/backend/oidc/internal/models"
+)
+
+const (
+	authRequestTTL  = 10 * time.Minute
+	maxAuthRequests = 10_000
 )
 
 // Storage implements authentication request storage.
@@ -39,6 +45,21 @@ func (s *Storage) CreateAuthRequest(_ context.Context, authReq *oidc.AuthRequest
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
+	now := time.Now()
+
+	maps.DeleteFunc(s.authRequests, func(_ string, req *models.AuthRequest) bool {
+		return now.Sub(req.CreationDate) > authRequestTTL
+	})
+	maps.DeleteFunc(s.codes, func(_ string, reqID string) bool {
+		_, ok := s.authRequests[reqID]
+
+		return !ok
+	})
+
+	if len(s.authRequests) >= maxAuthRequests {
+		return nil, errors.New("too many pending authorization requests")
+	}
+
 	request := models.AuthRequestToInternal(authReq, userID)
 	request.ID = uuid.NewString()
 
@@ -54,7 +75,7 @@ func (s *Storage) AuthRequestByID(_ context.Context, id string) (op.AuthRequest,
 	defer s.lock.Unlock()
 
 	request, ok := s.authRequests[id]
-	if !ok {
+	if !ok || time.Since(request.CreationDate) > authRequestTTL {
 		return nil, errors.New("request not found")
 	}
 
@@ -99,19 +120,14 @@ func (s *Storage) SaveAuthCode(_ context.Context, id string, code string) error 
 //   - authentication request (in an implicit flow)
 //   - token request (in an authorization code flow).
 func (s *Storage) DeleteAuthRequest(_ context.Context, id string) error {
-	// you can simply delete all reference to the auth request
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
 	delete(s.authRequests, id)
 
-	for code, requestID := range s.codes {
-		if id == requestID {
-			delete(s.codes, code)
-
-			return nil
-		}
-	}
+	maps.DeleteFunc(s.codes, func(_ string, requestID string) bool {
+		return requestID == id
+	})
 
 	return nil
 }
@@ -121,13 +137,15 @@ func (s *Storage) AuthenticateRequest(requestID, identity string) error {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 
+	now := time.Now()
+
 	request, ok := s.authRequests[requestID]
-	if !ok {
+	if !ok || now.Sub(request.CreationDate) > authRequestTTL {
 		return errors.New("request not found")
 	}
 
 	request.UserID = identity
-	request.MarkAsAuthenticated(time.Now())
+	request.MarkAsAuthenticated(now)
 
 	return nil
 }
