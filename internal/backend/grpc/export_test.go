@@ -141,10 +141,7 @@ const (
 )
 
 // RegistrationLimiter is exposed for testing.
-type RegistrationLimiter = registrationLimiter
-
-// Allow is exposed for testing.
-func (l *RegistrationLimiter) Allow(source string, now time.Time) bool { return l.allow(source, now) }
+type RegistrationLimiter = SourceLimiter
 
 // Len is the number of sources the limiter keeps.
 func (l *RegistrationLimiter) Len() int {

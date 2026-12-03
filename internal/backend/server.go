@@ -197,8 +197,8 @@ func (s *Server) Run(ctx context.Context) error {
 	var oidcVerifier *oidcauth.IDTokenVerifier
 
 	if s.cfg.Auth.Oidc.GetEnabled() {
-		// the provider keeps this client for fetching the signing keys later, the default one has no timeout
-		providerCtx := coidc.ClientContext(ctx, &http.Client{Timeout: 30 * time.Second})
+		// The provider keeps this client for discovery and JWKS fetches: bound timeout, response size, and refresh frequency.
+		providerCtx := coidc.ClientContext(ctx, newOIDCProviderHTTPClient(nil))
 
 		s.oidcProvider, err = coidc.NewProvider(providerCtx, s.cfg.Auth.Oidc.GetProviderURL())
 		if err != nil {
@@ -858,7 +858,7 @@ func makeMux(
 			"/oidc",
 			monitoring.NewHandler(
 				logging.NewHandler(
-					oidcHandler,
+					wrapOIDCHandler(oidcHandler),
 					logger.With(zap.String("handler", "debug")),
 				),
 				prometheus.Labels{"handler": "debug"},
@@ -907,7 +907,7 @@ func registerAuthHandlers(
 		loginHandler = handler.Login
 		logoutHandler = handler.Logout
 
-		mux.HandleFunc(oidc.RedirectURL, handler.OIDCConsume)
+		mux.Handle(oidc.RedirectURL, wrapOIDCConsumeHandler(http.HandlerFunc(handler.OIDCConsume)))
 	}
 
 	promLabel := prometheus.Labels{"handler": "auth"}

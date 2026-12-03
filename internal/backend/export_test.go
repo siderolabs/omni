@@ -16,3 +16,12 @@ var IsSensitiveResource = isSensitiveResource
 
 // IsSensitiveSpec is exposed for testing.
 var IsSensitiveSpec = isSensitiveSpec
+
+// WrapOIDCHandler is exposed for testing.
+var WrapOIDCHandler = wrapOIDCHandler
+
+// WrapOIDCConsumeHandler is exposed for testing.
+var WrapOIDCConsumeHandler = wrapOIDCConsumeHandler
+
+// NewOIDCProviderHTTPClient is exposed for testing.
+var NewOIDCProviderHTTPClient = newOIDCProviderHTTPClient
