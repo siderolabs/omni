@@ -118,3 +118,43 @@ func TestDryRunString(t *testing.T) {
 		})
 	}
 }
+
+func TestClusterStatusString(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		name     string
+		contract string
+		expected string
+	}{
+		{
+			name:     "older contract",
+			contract: "v1.12",
+			expected: `Cluster "test" RUNNING Ready (3/3) (healthy/total) Version Contract v1.12`,
+		},
+		{
+			name:     "contract of the Talos minor",
+			contract: "v1.14",
+			expected: `Cluster "test" RUNNING Ready (3/3) (healthy/total)`,
+		},
+		{
+			name:     "unknown contract",
+			expected: `Cluster "test" RUNNING Ready (3/3) (healthy/total)`,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			clusterStatus := omni.NewClusterStatus("test")
+			clusterStatus.TypedSpec().Value = &specs.ClusterStatusSpec{
+				Phase:                 specs.ClusterStatusSpec_RUNNING,
+				Ready:                 true,
+				Machines:              &specs.Machines{Total: 3, Healthy: 3},
+				TalosVersion:          "1.14.1",
+				ConfigVersionContract: tt.contract,
+			}
+
+			assert.Equal(t, tt.expected, statustree.NodeWrapper{Resource: clusterStatus}.String())
+		})
+	}
+}

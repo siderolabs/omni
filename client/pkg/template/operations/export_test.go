@@ -42,12 +42,13 @@ var clusterTemplateWithKernelArgs string
 var clusterResources []byte
 
 type resources struct {
-	clusters        map[string]*omni.Cluster
-	machineSets     map[string]*omni.MachineSet
-	machineSetNodes map[string]*omni.MachineSetNode
-	configPatches   map[string]*omni.ConfigPatch
-	manifests       map[string]*omni.KubernetesManifestGroup
-	healthchecks    map[string]*omni.KubernetesHealthCheck
+	clusters         map[string]*omni.Cluster
+	versionContracts map[string]*omni.ClusterConfigVersionContract
+	machineSets      map[string]*omni.MachineSet
+	machineSetNodes  map[string]*omni.MachineSetNode
+	configPatches    map[string]*omni.ConfigPatch
+	manifests        map[string]*omni.KubernetesManifestGroup
+	healthchecks     map[string]*omni.KubernetesHealthCheck
 }
 
 func TestExport(t *testing.T) {
@@ -97,6 +98,7 @@ func assertSync(ctx context.Context, t *testing.T, st state.State, exportedTempl
 	resourcesAfterSync := readResources(ctx, t, st)
 
 	assert.ElementsMatch(t, maps.Keys(resourcesBeforeSync.clusters), maps.Keys(resourcesAfterSync.clusters))
+	assert.ElementsMatch(t, maps.Keys(resourcesBeforeSync.versionContracts), maps.Keys(resourcesAfterSync.versionContracts))
 	assert.ElementsMatch(t, maps.Keys(resourcesBeforeSync.machineSets), maps.Keys(resourcesAfterSync.machineSets))
 	assert.ElementsMatch(t, maps.Keys(resourcesBeforeSync.machineSetNodes), maps.Keys(resourcesAfterSync.machineSetNodes))
 	assert.ElementsMatch(t, maps.Keys(resourcesBeforeSync.configPatches), maps.Keys(resourcesAfterSync.configPatches))
@@ -105,6 +107,7 @@ func assertSync(ctx context.Context, t *testing.T, st state.State, exportedTempl
 
 	// we expect everything other than config patches and manifests to be completely unchanged
 	assertVersionsUnchanged(t, resourcesBeforeSync.clusters, resourcesAfterSync.clusters)
+	assertVersionsUnchanged(t, resourcesBeforeSync.versionContracts, resourcesAfterSync.versionContracts)
 	assertVersionsUnchanged(t, resourcesBeforeSync.machineSets, resourcesAfterSync.machineSets)
 	assertVersionsUnchanged(t, resourcesBeforeSync.machineSetNodes, resourcesAfterSync.machineSetNodes)
 	assertVersionsUnchanged(t, resourcesBeforeSync.healthchecks, resourcesAfterSync.healthchecks)
@@ -154,6 +157,9 @@ func readResources(ctx context.Context, t *testing.T, st state.State) resources 
 	clusterList, err := safe.StateListAll[*omni.Cluster](ctx, st)
 	require.NoError(t, err)
 
+	versionContractList, err := safe.StateListAll[*omni.ClusterConfigVersionContract](ctx, st)
+	require.NoError(t, err)
+
 	machineSetList, err := safe.StateListAll[*omni.MachineSet](ctx, st)
 	require.NoError(t, err)
 
@@ -170,12 +176,13 @@ func readResources(ctx context.Context, t *testing.T, st state.State) resources 
 	require.NoError(t, err)
 
 	return resources{
-		clusters:        listToMap(clusterList),
-		machineSets:     listToMap(machineSetList),
-		machineSetNodes: listToMap(machineSetNodeList),
-		configPatches:   listToMap(configPatchList),
-		manifests:       listToMap(manifestList),
-		healthchecks:    listToMap(healthcheckList),
+		clusters:         listToMap(clusterList),
+		versionContracts: listToMap(versionContractList),
+		machineSets:      listToMap(machineSetList),
+		machineSetNodes:  listToMap(machineSetNodeList),
+		configPatches:    listToMap(configPatchList),
+		manifests:        listToMap(manifestList),
+		healthchecks:     listToMap(healthcheckList),
 	}
 }
 

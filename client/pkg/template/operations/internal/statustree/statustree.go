@@ -27,13 +27,14 @@ func (t NodeWrapper) String() string {
 	switch node := t.Resource.(type) {
 	case *omni.ClusterStatus:
 		return fmt.Sprintf(
-			"%s %q %s %s (%d/%d) (healthy/total)",
+			"%s %q %s %s (%d/%d) (healthy/total)%s",
 			color.YellowString("Cluster"),
 			node.Metadata().ID(),
 			clusterPhaseString(node.TypedSpec().Value.Phase),
 			readyString(node.TypedSpec().Value.Ready),
 			node.TypedSpec().Value.GetMachines().GetHealthy(),
 			node.TypedSpec().Value.GetMachines().GetTotal(),
+			clusterVersionContractString(node),
 		)
 	case *omni.KubernetesUpgradeStatus:
 		return fmt.Sprintf(

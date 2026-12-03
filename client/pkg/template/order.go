@@ -16,16 +16,18 @@ import (
 
 // Canonical order of resources in the generated list.
 var canonicalResourceOrder = map[resource.Type]int{
-	omni.ClusterType:                 1,
-	omni.ExtensionsConfigurationType: 2,
-	omni.ConfigPatchType:             3,
+	// the version contract a cluster is created with must exist before the cluster
+	omni.ClusterConfigVersionContractType: 1,
+	omni.ClusterType:                      2,
+	omni.ExtensionsConfigurationType:      3,
+	omni.ConfigPatchType:                  4,
 	// the install disk selection must be committed before the MachineSetNode makes the machine installable
-	omni.MachineInstallDiskConfigType: 4,
-	omni.KubernetesManifestGroupType:  5,
-	omni.KubernetesHealthCheckType:    6,
-	omni.MachineSetType:               7,
-	omni.MachineSetNodeType:           8,
-	omni.KernelArgsType:               9,
+	omni.MachineInstallDiskConfigType: 5,
+	omni.KubernetesManifestGroupType:  6,
+	omni.KubernetesHealthCheckType:    7,
+	omni.MachineSetType:               8,
+	omni.MachineSetNodeType:           9,
+	omni.KernelArgsType:               10,
 }
 
 func sortResources[T any](s []T, mapper func(T) resource.Metadata) {

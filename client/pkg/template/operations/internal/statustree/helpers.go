@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/fatih/color"
+	"github.com/siderolabs/talos/pkg/machinery/config"
 
 	"github.com/siderolabs/omni/client/api/omni/specs"
 	"github.com/siderolabs/omni/client/internal/safeout"
@@ -42,6 +43,25 @@ func clusterPhaseString(phase specs.ClusterStatusSpec_Phase) string {
 	}
 
 	return c(phaseString)
+}
+
+// clusterVersionContractString is empty unless the version contract is older than the Talos minor of the cluster.
+func clusterVersionContractString(clusterStatus *omni.ClusterStatus) string {
+	contract, err := config.ParseContractFromVersion(clusterStatus.TypedSpec().Value.ConfigVersionContract)
+	if err != nil {
+		return ""
+	}
+
+	talosContract, err := config.ParseContractFromVersion(clusterStatus.TypedSpec().Value.TalosVersion)
+	if err != nil {
+		return ""
+	}
+
+	if !talosContract.Greater(contract) {
+		return ""
+	}
+
+	return " " + color.HiYellowString("Version Contract %s", contract)
 }
 
 func kubernetesUpgradePhaseString(phase specs.KubernetesUpgradeStatusSpec_Phase) string {

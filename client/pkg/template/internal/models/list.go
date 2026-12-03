@@ -184,7 +184,8 @@ func (l List) Translate(fc FileContext) ([]resource.Resource, error) {
 		resourceIDs[r.Metadata().Type()][r.Metadata().ID()] = struct{}{}
 
 		switch r.Metadata().Type() {
-		case omni.ClusterType, omni.KernelArgsType, omni.MachineInstallDiskConfigType: // machine-scoped resources carry no cluster label
+		// the cluster-ID and machine-scoped resources carry no cluster label
+		case omni.ClusterType, omni.ClusterConfigVersionContractType, omni.KernelArgsType, omni.MachineInstallDiskConfigType:
 			continue
 		default:
 		}

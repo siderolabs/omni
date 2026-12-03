@@ -23,6 +23,7 @@ import (
 
 	"github.com/siderolabs/omni/client/api/omni/specs"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
+	"github.com/siderolabs/omni/client/pkg/template"
 	"github.com/siderolabs/omni/client/pkg/template/internal/models"
 )
 
@@ -36,7 +37,8 @@ type clusterResources struct {
 	installDiskConfigs map[string]*omni.MachineInstallDiskConfig
 	manifests          []*omni.KubernetesManifestGroup
 
-	cluster *omni.Cluster
+	cluster         *omni.Cluster
+	versionContract *omni.ClusterConfigVersionContract
 
 	machineSets []*omni.MachineSet
 }
@@ -62,6 +64,10 @@ func ExportTemplate(ctx context.Context, st state.State, clusterID string, inclu
 	clusterModel, err := transformClusterToModel(resources.cluster, resources.patches.cluster, configVersionContract)
 	if err != nil {
 		return nil, err
+	}
+
+	if resources.versionContract != nil {
+		clusterModel.Talos.VersionContract = resources.versionContract.TypedSpec().Value.Version
 	}
 
 	clusterModel.SystemExtensions = transformExtensions(resources.extensions.cluster)
@@ -483,10 +489,22 @@ func collectInstallDiskConfigs(
 	return installDiskConfigs, nil
 }
 
+//nolint:gocyclo,cyclop
 func collectClusterResources(ctx context.Context, st state.State, clusterID string, includeKernelArgs bool) (clusterResources, error) {
 	cluster, err := safe.StateGetByID[*omni.Cluster](ctx, st, clusterID)
 	if err != nil {
 		return clusterResources{}, fmt.Errorf("error getting cluster %q: %w", clusterID, err)
+	}
+
+	// Omni before 1.15 does not know this type and refuses the read
+	versionContractRes, err := template.FindResource(ctx, st, *omni.NewClusterConfigVersionContract(clusterID).Metadata())
+	if err != nil {
+		return clusterResources{}, fmt.Errorf("error getting version contract of cluster %q: %w", clusterID, err)
+	}
+
+	versionContract, ok := versionContractRes.(*omni.ClusterConfigVersionContract)
+	if versionContractRes != nil && !ok {
+		return clusterResources{}, fmt.Errorf("unexpected type %T of the version contract of cluster %q", versionContractRes, clusterID)
 	}
 
 	machineSetList, err := safe.StateListAll[*omni.MachineSet](ctx, st, state.WithLabelQuery(resource.LabelEqual(omni.LabelCluster, clusterID)))
@@ -579,6 +597,7 @@ func collectClusterResources(ctx context.Context, st state.State, clusterID stri
 
 	return clusterResources{
 		cluster:            cluster,
+		versionContract:    versionContract,
 		machineSets:        slices.AppendSeq(make([]*omni.MachineSet, 0, machineSetList.Len()), machineSetList.All()),
 		machineSetNodes:    machineSetNodes,
 		kernelArgs:         machineKernelArgs,

@@ -1219,6 +1219,137 @@ func TestSync_ClusterLock(t *testing.T) {
 	})
 }
 
+func TestSync_VersionContract(t *testing.T) {
+	withContract := func(tmpl, contract string) string {
+		return strings.Replace(tmpl, "version: v1.10.0\n", "version: v1.10.0\n  versionContract: "+contract+"\n", 1)
+	}
+
+	versionContractID := resource.String(omni.NewClusterConfigVersionContract("lock-test"))
+
+	createVersionContract := func(t *testing.T, st state.State, version string) {
+		versionContract := omni.NewClusterConfigVersionContract("lock-test")
+		versionContract.TypedSpec().Value.Version = version
+
+		require.NoError(t, st.Create(t.Context(), versionContract))
+	}
+
+	t.Run("created before the cluster", func(t *testing.T) {
+		st := state.WrapCore(inmem.NewState())
+
+		syncResult, err := syncLockTestTemplate(t, st, withContract(lockTestTemplate(false), "v1.9"))
+		require.NoError(t, err)
+
+		require.NotEmpty(t, syncResult.Create)
+		assert.Equal(t, versionContractID, resource.String(syncResult.Create[0]))
+		assert.Equal(t, resource.String(omni.NewCluster("lock-test")), resource.String(syncResult.Create[1]))
+	})
+
+	t.Run("set", func(t *testing.T) {
+		st := state.WrapCore(inmem.NewState())
+
+		applyLockTestTemplate(t, st, lockTestTemplate(false))
+
+		syncResult, err := syncLockTestTemplate(t, st, withContract(lockTestTemplate(false), "v1.10"))
+		require.NoError(t, err)
+		assert.Equal(t, []string{versionContractID}, xslices.Map(syncResult.Create, resource.String))
+		assert.Empty(t, syncResult.Update)
+	})
+
+	t.Run("changed", func(t *testing.T) {
+		st := state.WrapCore(inmem.NewState())
+
+		applyLockTestTemplate(t, st, withContract(lockTestTemplate(false), "v1.9"))
+
+		syncResult, err := syncLockTestTemplate(t, st, withContract(lockTestTemplate(false), "v1.10"))
+		require.NoError(t, err)
+		require.Len(t, syncResult.Update, 1)
+
+		versionContract, ok := syncResult.Update[0].New.(*omni.ClusterConfigVersionContract)
+		require.True(t, ok)
+		assert.Equal(t, "v1.10", versionContract.TypedSpec().Value.Version)
+	})
+
+	t.Run("removed from the template", func(t *testing.T) {
+		st := state.WrapCore(inmem.NewState())
+
+		applyLockTestTemplate(t, st, withContract(lockTestTemplate(false), "v1.9"))
+
+		syncResult, err := syncLockTestTemplate(t, st, lockTestTemplate(false))
+		require.NoError(t, err)
+		assert.Equal(t, [][]string{nil, {versionContractID}}, xslices.Map(syncResult.Destroy, func(phase []resource.Resource) []string {
+			return xslices.Map(phase, resource.String)
+		}))
+	})
+
+	t.Run("set outside the template", func(t *testing.T) {
+		st := state.WrapCore(inmem.NewState())
+
+		applyLockTestTemplate(t, st, lockTestTemplate(false))
+		createVersionContract(t, st, "v1.10")
+
+		syncResult, err := syncLockTestTemplate(t, st, lockTestTemplate(false))
+		require.NoError(t, err)
+		assert.Equal(t, []string{versionContractID}, xslices.Map(syncResult.Destroy[1], resource.String))
+	})
+
+	t.Run("locked", func(t *testing.T) {
+		st := state.WrapCore(inmem.NewState())
+
+		applyLockTestTemplate(t, st, lockTestTemplate(false))
+		applyLockTestTemplate(t, st, lockTestTemplate(true))
+
+		syncResult, err := syncLockTestTemplate(t, st, withContract(lockTestTemplate(true), "v1.10"))
+		require.NoError(t, err)
+		assert.Equal(t, []string{versionContractID}, xslices.Map(syncResult.Create, resource.String))
+	})
+
+	t.Run("left to Omni when the template is deleted", func(t *testing.T) {
+		st := state.WrapCore(inmem.NewState())
+
+		applyLockTestTemplate(t, st, withContract(lockTestTemplate(false), "v1.9"))
+
+		templ, err := template.Load(strings.NewReader(withContract(lockTestTemplate(false), "v1.9")))
+		require.NoError(t, err)
+
+		syncResult, err := templ.Delete(t.Context(), st)
+		require.NoError(t, err)
+
+		for _, phase := range syncResult.Destroy {
+			assert.NotContains(t, xslices.Map(phase, resource.String), versionContractID)
+		}
+	})
+}
+
+func TestValidate_VersionContract(t *testing.T) {
+	for _, tt := range []struct {
+		name        string
+		contract    string
+		expectedErr string
+	}{
+		{name: "talos minor", contract: "v1.10"},
+		{name: "older", contract: "v1.8"},
+		{name: "patch version", contract: "v1.10.0", expectedErr: "it must be a Talos minor"},
+		{name: "without the v prefix", contract: "1.10", expectedErr: "it must be a Talos minor"},
+		{name: "not a version", contract: "abc", expectedErr: `invalid version contract "abc": error parsing version`},
+		{name: "newer than talos", contract: "v1.11", expectedErr: "cannot be newer than the Talos version"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tmpl, err := template.Load(strings.NewReader(strings.Replace(lockTestTemplate(false), "version: v1.10.0\n",
+				"version: v1.10.0\n  versionContract: \""+tt.contract+"\"\n", 1)))
+			require.NoError(t, err)
+
+			err = tmpl.Validate()
+			if tt.expectedErr == "" {
+				require.NoError(t, err)
+
+				return
+			}
+
+			require.ErrorContains(t, err, tt.expectedErr)
+		})
+	}
+}
+
 func TestDelete_LockedCluster(t *testing.T) {
 	st := state.WrapCore(inmem.NewState())
 

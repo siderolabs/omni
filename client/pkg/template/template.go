@@ -191,7 +191,7 @@ func (t *Template) ClusterName() (string, error) {
 
 // actualResources returns a list of resources in the state related to the cluster template.
 //
-//nolint:gocognit
+//nolint:gocognit,gocyclo,cyclop
 func (t *Template) actualResources(ctx context.Context, st state.State, expectedResources []resource.Resource) ([]resource.Resource, error) {
 	clusterName, err := t.models.ClusterName()
 	if err != nil {
@@ -207,6 +207,15 @@ func (t *Template) actualResources(ctx context.Context, st state.State, expected
 		}
 	} else {
 		actualResources = append(actualResources, clusterResource)
+	}
+
+	versionContractResource, err := FindResource(ctx, st, *omni.NewClusterConfigVersionContract(clusterName).Metadata())
+	if err != nil {
+		return nil, err
+	}
+
+	if versionContractResource != nil {
+		actualResources = append(actualResources, versionContractResource)
 	}
 
 	for _, resourceType := range []resource.Type{
@@ -243,7 +252,7 @@ func (t *Template) actualResources(ctx context.Context, st state.State, expected
 					omni.NewKernelArgs(node.Metadata().ID()).Metadata(),
 					omni.NewMachineInstallDiskConfig(node.Metadata().ID()).Metadata(),
 				} {
-					machineScopedResource, getErr := findResource(ctx, st, *machineScoped)
+					machineScopedResource, getErr := FindResource(ctx, st, *machineScoped)
 					if getErr != nil {
 						return nil, getErr
 					}
@@ -274,7 +283,7 @@ func (t *Template) actualResources(ctx context.Context, st state.State, expected
 			continue
 		}
 
-		// What remains is the cluster itself and the settings of a machine, e.g., its kernel args. When the read of such a setting
+		// What remains is the cluster itself, its version contract and the settings of a machine, e.g., its kernel args. When the read of such a setting
 		// is refused, its write is refused as well, so the sync must fail here, before the machine is added to the cluster.
 		actual, getErr := st.Get(ctx, *expectedResource.Metadata())
 		if getErr != nil && !state.IsNotFoundError(getErr) {
@@ -544,8 +553,8 @@ func getOperationForNoMoreExpectedResource(actualResource resource.Resource, clu
 
 		return &UpdateChange{Old: actualResource, New: released}, nil, nil
 	default:
-		// check that actual resource belongs to the cluster to avoid removing resources from other clusters
-		if actualResource.Metadata().Type() != omni.ClusterType {
+		// check that actual resource belongs to the cluster to avoid removing resources from other clusters, the ones with the cluster ID belong to it
+		if actualResource.Metadata().Type() != omni.ClusterType && actualResource.Metadata().Type() != omni.ClusterConfigVersionContractType {
 			if clusterLabel, _ := actualResource.Metadata().Labels().Get(omni.LabelCluster); clusterLabel != clusterName {
 				return nil, nil, fmt.Errorf("resource %s belongs to cluster %q, but template is for cluster %q", resource.String(actualResource), clusterLabel, clusterName)
 			}
@@ -562,7 +571,7 @@ func validateNoResourceConflictOnCreate(ctx context.Context, st state.State, exp
 		return nil
 	}
 
-	actualResource, err := findResource(ctx, st, *expectedResource.Metadata())
+	actualResource, err := FindResource(ctx, st, *expectedResource.Metadata())
 	if err != nil {
 		return err
 	}
@@ -578,12 +587,12 @@ func validateNoResourceConflictOnCreate(ctx context.Context, st state.State, exp
 	return fmt.Errorf("resource %s already exists for cluster %q, cannot create a conflicting resource for a different cluster", resource.String(actualResource), clusterLabel)
 }
 
-// findResource returns the resource, or nil when it does not exist or the caller cannot read it.
+// FindResource returns the resource, or nil when it does not exist or the caller cannot read it.
 //
 // A caller with access to a single cluster cannot tell the two apart: Omni also refuses the read of a resource
 // which does not exist, as it cannot tell which cluster the resource would belong to.
 // The sync does not update or delete a resource which it cannot read, and creating one which exists fails.
-func findResource(ctx context.Context, st state.State, md resource.Metadata) (resource.Resource, error) {
+func FindResource(ctx context.Context, st state.State, md resource.Metadata) (resource.Resource, error) {
 	res, err := st.Get(ctx, md)
 	if state.IsNotFoundError(err) || status.Code(err) == codes.PermissionDenied {
 		return nil, nil //nolint:nilnil
@@ -601,6 +610,11 @@ func deduplicateDeletion(toDelete []resource.Resource) []resource.Resource {
 		switch r.Metadata().Type() {
 		case omni.ClusterType:
 			return true
+		case omni.ClusterConfigVersionContractType:
+			// Omni removes it together with the cluster, an explicit destroy would be validated against a cluster which is going away
+			_, clusterDeleted := toDeleteMap[metadataKey(resource.NewMetadata(resources.DefaultNamespace, omni.ClusterType, r.Metadata().ID(), resource.VersionUndefined))]
+
+			return !clusterDeleted
 		case omni.MachineSetNodeType:
 			machineSetName, ok := r.Metadata().Labels().Get(omni.LabelMachineSet)
 			if !ok {

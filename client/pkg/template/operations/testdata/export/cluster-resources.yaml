@@ -34,6 +34,19 @@ spec:
       nanos: 0
     enabled: true
 ---
+################################ ClusterConfigVersionContract
+metadata:
+  namespace: default
+  type: ClusterConfigVersionContracts.omni.sidero.dev
+  id: export-test
+  version: 1
+  owner:
+  phase: running
+  created: 2023-12-07T13:36:21Z
+  updated: 2023-12-07T13:36:21Z
+spec:
+  version: v1.13
+---
 
 
 

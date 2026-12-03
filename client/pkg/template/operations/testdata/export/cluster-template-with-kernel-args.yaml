@@ -51,6 +51,7 @@ kubernetes:
                   command: ["sh", "-c", "kubectl get nodes"]
 talos:
   version: v1.14.0
+  versionContract: v1.13
 features:
   diskEncryption: true
   enableWorkloadProxy: true
