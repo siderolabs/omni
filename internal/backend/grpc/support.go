@@ -68,9 +68,8 @@ func (s *managementServer) GetSupportBundle(req *management.GetSupportBundleRequ
 
 	var machineIDs []string
 
-	if err = s.auditTalosAccessForNodes(ctx, management.ManagementService_GetSupportBundle_FullMethodName, req.Cluster, machineIDs); err != nil {
-		return err
-	}
+	// the audit log entries are written on behalf of the caller, not of the internal actor
+	callerCtx := ctx
 
 	ctx = actor.MarkContextAsInternalActor(ctx)
 
@@ -86,6 +85,11 @@ func (s *managementServer) GetSupportBundle(req *management.GetSupportBundleRequ
 		cols = append(cols, s.writeResource(res))
 
 		cols = collectors.WithSource(cols, "omni")
+	}
+
+	// the collectors built above are not run yet, so the access is recorded before any Talos data is read
+	if err = s.auditTalosAccessForNodes(callerCtx, management.ManagementService_GetSupportBundle_FullMethodName, req.Cluster, machineIDs); err != nil {
+		return err
 	}
 
 	kubernetesClient, err := s.getKubernetesClient(ctx, req.Cluster)
