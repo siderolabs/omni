@@ -14,6 +14,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -459,6 +460,35 @@ LwfQb9Oa7fBNdyIiS2GPVzSFQtcIYbxBYBzvEY8RZjteEf7e/c/WWznGTQ==
 	require.NoError(t, register("203.0.113.10"))
 }
 
+// TestAwaitPublicKeyConfirmationLimited checks that confirmation waits from one address are limited, and other addresses are not affected.
+func TestAwaitPublicKeyConfirmationLimited(t *testing.T) {
+	serverState, _ := newAuthServerState(t)
+
+	authServer, err := grpc.NewAuthServer(serverState, config.Services{
+		Api: config.Service{
+			AdvertisedURL: new("http://localhost:8099"),
+		},
+	}, zaptest.NewLogger(t))
+	require.NoError(t, err)
+
+	await := func(ip string) error {
+		// canceled, so that an allowed call returns without waiting
+		ctx, cancel := context.WithCancel(metadata.NewIncomingContext(t.Context(), metadata.Pairs("x-forwarded-for", ip)))
+		cancel()
+
+		_, awaitErr := authServer.AwaitPublicKeyConfirmation(ctx, &auth.AwaitPublicKeyConfirmationRequest{PublicKeyId: "missing"})
+
+		return awaitErr
+	}
+
+	for range grpc.RegistrationBurst {
+		require.NotEqual(t, codes.ResourceExhausted, status.Code(await("203.0.113.9")))
+	}
+
+	require.Equal(t, codes.ResourceExhausted, status.Code(await("203.0.113.9")))
+	require.NotEqual(t, codes.ResourceExhausted, status.Code(await("203.0.113.10")))
+}
+
 func TestConfirmPublicKeySyncsOIDCUser(t *testing.T) {
 	const email = "newcomer@example.com"
 
@@ -548,3 +578,43 @@ func (noopTransportStream) Method() string               { return "" }
 func (noopTransportStream) SetHeader(metadata.MD) error  { return nil }
 func (noopTransportStream) SendHeader(metadata.MD) error { return nil }
 func (noopTransportStream) SetTrailer(metadata.MD) error { return nil }
+
+func TestAuthRequestSizeLimit(t *testing.T) {
+	t.Parallel()
+
+	serverState, _ := newAuthServerState(t)
+
+	authServer, err := grpc.NewAuthServer(serverState, config.Services{
+		Api: config.Service{
+			AdvertisedURL: new("http://localhost:8099"),
+		},
+	}, zaptest.NewLogger(t))
+	require.NoError(t, err)
+
+	_, err = authServer.RegisterPublicKey(t.Context(), &auth.RegisterPublicKeyRequest{
+		Identity: &auth.Identity{
+			Email: strings.Repeat("a", 16<<10) + "@example.com",
+		},
+	})
+	require.Equal(t, codes.InvalidArgument, status.Code(err))
+	assert.ErrorContains(t, err, "exceeds maximum allowed size")
+
+	_, err = authServer.RegisterPublicKey(t.Context(), &auth.RegisterPublicKeyRequest{
+		Identity: &auth.Identity{
+			Email: "user@example.com",
+		},
+		PublicKey: &auth.PublicKey{
+			PlainKey: &auth.PublicKey_Plain{
+				KeyPem: strings.Repeat("a", 16<<10),
+			},
+		},
+	})
+	require.Equal(t, codes.InvalidArgument, status.Code(err))
+	assert.ErrorContains(t, err, "exceeds maximum allowed size")
+
+	_, err = authServer.AwaitPublicKeyConfirmation(t.Context(), &auth.AwaitPublicKeyConfirmationRequest{
+		PublicKeyId: strings.Repeat("k", 16<<10),
+	})
+	require.Equal(t, codes.InvalidArgument, status.Code(err))
+	assert.ErrorContains(t, err, "exceeds maximum allowed size")
+}

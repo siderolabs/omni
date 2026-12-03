@@ -24,14 +24,15 @@ const (
 	ipv6SourcePrefixLength    = 64
 )
 
-// registrationLimiter limits the public key registrations per source address.
-type registrationLimiter struct {
+// SourceLimiter limits requests per source address using a non-LRU map that only sweeps idle entries.
+type SourceLimiter struct {
 	sources   map[string]*rate.Limiter
 	lastSweep time.Time
 	mu        sync.Mutex
 }
 
-func (l *registrationLimiter) allow(source string, now time.Time) bool {
+// Allow reports whether source is permitted a token at now.
+func (l *SourceLimiter) Allow(source string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -60,9 +61,6 @@ func (l *registrationLimiter) allow(source string, now time.Time) bool {
 
 // sourceAddress returns the first X-Forwarded-For entry, which is the client address set by setClientAddress (the
 // REST gateway appends the connection address after it).
-//
-// An IPv6 address is reduced to its /64 prefix. Unlike with IPv4, a network usually gets a whole /64, and every host
-// in it can use any address from it, so limiting single addresses would be easy to get around.
 func sourceAddress(ctx context.Context) string {
 	md, _ := metadata.FromIncomingContext(ctx)
 
@@ -72,9 +70,21 @@ func sourceAddress(ctx context.Context) string {
 	}
 
 	first, _, _ := strings.Cut(values[0], ",")
-	addr, _ := netip.ParseAddr(strings.TrimSpace(first)) //nolint:errcheck // set by setClientAddress
-	addr = addr.Unmap()
 
+	return SourceKey(strings.TrimSpace(first))
+}
+
+// SourceKey normalizes an IP string for rate limiting.
+//
+// An IPv6 address is reduced to its /64 prefix. Unlike with IPv4, a network usually gets a whole /64, and every host
+// in it can use any address from it, so limiting single addresses would be easy to get around.
+func SourceKey(raw string) string {
+	addr, err := netip.ParseAddr(raw)
+	if err != nil {
+		return ""
+	}
+
+	addr = addr.Unmap()
 	if addr.Is6() {
 		return netip.PrefixFrom(addr, ipv6SourcePrefixLength).Masked().String()
 	}

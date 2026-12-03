@@ -24,6 +24,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -70,7 +71,8 @@ type authServer struct {
 	state                     state.State
 	workloadProxyCookieDomain string
 	pending                   pendingKeys
-	registrations             registrationLimiter
+	registrations             SourceLimiter
+	confirmationWaits         SourceLimiter
 }
 
 func newAuthServer(state state.State, services config.Services, oidcVerifier *oidcauth.IDTokenVerifier, oidcSyncer *user.Syncer, logger *zap.Logger) (*authServer, error) {
@@ -112,10 +114,16 @@ func (s *authServer) gateway(ctx context.Context, mux *gateway.ServeMux, address
 	return authpb.RegisterAuthServiceHandlerFromEndpoint(ctx, mux, address, opts)
 }
 
+const maxAuthRequestSize = 16 << 10 // 16 KiB
+
 // RegisterPublicKey registers a public key for the given identity.
 // The registered key will be unconfirmed, and a login page URL will be returned.
 func (s *authServer) RegisterPublicKey(ctx context.Context, request *authpb.RegisterPublicKeyRequest) (*authpb.RegisterPublicKeyResponse, error) {
-	if !s.registrations.allow(sourceAddress(ctx), time.Now()) {
+	if size := proto.Size(request); size > maxAuthRequestSize {
+		return nil, status.Errorf(codes.InvalidArgument, "request size %d exceeds maximum allowed size %d", size, maxAuthRequestSize)
+	}
+
+	if !s.registrations.Allow(sourceAddress(ctx), time.Now()) {
 		return nil, status.Error(codes.ResourceExhausted, "too many public key registrations from this address, try again later")
 	}
 
@@ -187,6 +195,15 @@ func (s *authServer) RegisterPublicKey(ctx context.Context, request *authpb.Regi
 
 // AwaitPublicKeyConfirmation waits until the public key with the given information is confirmed.
 func (s *authServer) AwaitPublicKeyConfirmation(ctx context.Context, request *authpb.AwaitPublicKeyConfirmationRequest) (*emptypb.Empty, error) {
+	if size := proto.Size(request); size > maxAuthRequestSize {
+		return nil, status.Errorf(codes.InvalidArgument, "request size %d exceeds maximum allowed size %d", size, maxAuthRequestSize)
+	}
+
+	// each call keeps a watch open until the timeout
+	if !s.confirmationWaits.Allow(sourceAddress(ctx), time.Now()) {
+		return nil, status.Error(codes.ResourceExhausted, "too many public key confirmation requests from this address, try again later")
+	}
+
 	ctx = actor.MarkContextAsInternalActor(ctx)
 
 	ctx, cancel := context.WithTimeout(ctx, awaitPublicKeyConfirmationTimeout)
