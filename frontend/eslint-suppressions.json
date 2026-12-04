@@ -29,11 +29,6 @@
       "count": 2
     }
   },
-  "src/pages/(authenticated)/clusters/[cluster]/machine/[machine]/index.vue": {
-    "design-system/no-raw-font-size": {
-      "count": 1
-    }
-  },
   "src/pages/[...catchAll].vue": {
     "design-system/no-raw-font-size": {
       "count": 1
