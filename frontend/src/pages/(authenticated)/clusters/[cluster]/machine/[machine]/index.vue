@@ -45,6 +45,7 @@ import TIcon from '@/components/Icon/TIcon.vue'
 import TListItem from '@/components/List/TListItem.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import StatusGlyph from '@/components/Status/StatusGlyph.vue'
+import type { StatusAppearance } from '@/components/Status/StatusPill.vue'
 import TStatus from '@/components/Status/TStatus.vue'
 import Tag from '@/components/Tag/Tag.vue'
 import Tooltip from '@/components/Tooltip/Tooltip.vue'
@@ -57,14 +58,18 @@ import { useTitle } from '@/methods/title'
 import { supportsMaintenanceEvents, useMachineServices } from '@/methods/useMachineServices'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 import ClusterMachinePhase from '@/views/ClusterMachines/ClusterMachinePhase.vue'
-import { containerRoute, containersRoute } from '@/views/Containers/lib/containerRoutes'
+import { containersRoute } from '@/views/Containers/lib/containerRoutes'
 import { healthAppearance, healthName } from '@/views/Containers/lib/containerStatus'
-import { blockedContainers, healthCounts } from '@/views/Containers/lib/containerSummary'
+import { containerSummary } from '@/views/Containers/lib/containerSummary'
 import { injectMachineContainers } from '@/views/Containers/lib/machineContainers'
 import ItemLabels from '@/views/ItemLabels/ItemLabels.vue'
 import NodeConditions from '@/views/Nodes/components/NodeConditions.vue'
 import NodeDiagnosticWarnings from '@/views/Nodes/NodeDiagnosticWarnings.vue'
 import NodeServiceEvents from '@/views/Nodes/NodeServiceEvents.vue'
+import { injectMachineVirtualMachines } from '@/views/VirtualMachines/lib/machineVirtualMachines'
+import { virtualMachinesRoute } from '@/views/VirtualMachines/lib/virtualMachineRoutes'
+import { stateAppearance, stateName } from '@/views/VirtualMachines/lib/virtualMachineStatus'
+import { virtualMachineSummary } from '@/views/VirtualMachines/lib/virtualMachineSummary'
 
 definePage({ name: 'NodeOverview' })
 
@@ -76,8 +81,18 @@ const route = useRoute()
 
 // The machine page watches its containers for the Containers tab; the card sums them up
 const { data: containers } = injectMachineContainers()
-const containerHealthCounts = computed(() => healthCounts(containers.value))
-const blocked = computed(() => blockedContainers(containers.value))
+const containerHealths = computed(() => containerSummary(containers.value))
+
+// A zero count's glyph: uncoloured, and still, as nothing is working
+const zeroAppearance = ({ glyph }: StatusAppearance) => ({
+  glyph: glyph === 'working' ? 'waiting' : glyph,
+})
+
+// And its virtual machines, likewise
+const { data: virtualMachines, overrides } = injectMachineVirtualMachines()
+const virtualMachineStates = computed(() =>
+  virtualMachineSummary(virtualMachines.value, overrides.value),
+)
 
 const context = computed(() => ({
   cluster: route.params.cluster,
@@ -269,8 +284,9 @@ useTitle('Overview')
 </script>
 
 <template>
-  <PageContainer class="overview">
-    <ul class="overview-data-list">
+  <PageContainer class="flex w-full flex-col gap-base">
+    <!-- The machine on the first row, its workloads on the second at half width each -->
+    <ul class="grid grid-cols-1 gap-base lg:grid-cols-2 xl:grid-cols-6">
       <li class="overview-data-item">
         <h4 class="overview-data-heading">Kubernetes</h4>
         <div class="overview-data-row">
@@ -291,8 +307,8 @@ useTitle('Overview')
         </div>
         <div class="overview-data-row">
           <p class="overview-data-name">Roles</p>
-          <div class="overview-data-roles">
-            <Tag v-for="role in roles" :key="role" class="overview-data-role">
+          <div class="flex">
+            <Tag v-for="role in roles" :key="role" class="not-last-of-type:mr-tight">
               {{ role }}
             </Tag>
           </div>
@@ -347,7 +363,7 @@ useTitle('Overview')
           <p class="overview-data-name">Stage</p>
           <ClusterMachinePhase :machine="clusterMachine" :operation class="text-xs" />
         </div>
-        <div v-if="progress" class="overview-data-row overview-data-row-top">
+        <div v-if="progress" class="overview-data-row items-start!">
           <p class="overview-data-name">Progress</p>
           <Tooltip placement="bottom-end" :offset-skid="0">
             <p
@@ -410,50 +426,124 @@ useTitle('Overview')
           </div>
         </template>
       </li>
-      <li v-if="containers.length" class="overview-data-item">
+      <li v-if="containers.length" class="overview-data-item overview-workload">
         <div class="overview-data-heading flex items-center justify-between gap-tight">
           <h4>Containers</h4>
           <RouterLink
             :to="containersRoute(route.params.cluster, route.params.machine)"
-            class="text-sm font-medium text-content-default hover:text-accent-text hover:underline"
+            class="text-sm font-medium whitespace-nowrap text-content-default hover:text-accent-text hover:underline"
           >
             View all {{ containers.length }}
           </RouterLink>
         </div>
 
-        <!-- A status count: the glyph on the label, the number neutral and in emphasis -->
+        <!-- A zero is muted, its glyph uncoloured -->
         <div
-          v-for="{ health, count } in containerHealthCounts"
+          v-for="{ health, count, waiting } in containerHealths"
           :key="health"
           class="overview-data-row"
         >
-          <p class="overview-data-name flex items-center gap-micro">
-            <StatusGlyph v-bind="healthAppearance(health)" aria-hidden="true" />
+          <p class="overview-data-name flex shrink-0 items-center gap-micro">
+            <StatusGlyph
+              v-bind="count ? healthAppearance(health) : zeroAppearance(healthAppearance(health))"
+              aria-hidden="true"
+            />
             {{ healthName(health) }}
           </p>
-          <p class="text-xs text-content-emphasis tabular-nums">{{ count }}</p>
+
+          <!-- Held back by an unmet gate: the first inline, all on hover -->
+          <Tooltip v-if="waiting.length" placement="bottom-start" :offset-skid="0">
+            <RouterLink
+              :to="
+                containersRoute(
+                  route.params.cluster,
+                  route.params.machine,
+                  health ? { filter: health } : undefined,
+                )
+              "
+              class="min-w-0 flex-1 truncate text-xs text-content-secondary hover:underline"
+            >
+              <span class="font-mono text-content-default">{{ waiting[0].id }}</span>
+              waiting for
+              <span class="font-mono text-content-default">{{ waiting[0].gate }}</span>
+              <template v-if="waiting.length > 1">+{{ waiting.length - 1 }}</template>
+            </RouterLink>
+
+            <template #description>
+              <ul class="flex flex-col gap-micro">
+                <li v-for="{ id, gate, more } in waiting" :key="id">
+                  <span class="font-mono">{{ id }}</span>
+                  is waiting for
+                  <span class="font-mono">{{ gate }}</span>
+                  <template v-if="more">and {{ more }} more</template>
+                </li>
+              </ul>
+            </template>
+          </Tooltip>
+
+          <p
+            class="shrink-0 text-xs tabular-nums"
+            :class="count ? 'text-content-emphasis' : 'text-content-muted'"
+          >
+            {{ count }}
+          </p>
+        </div>
+      </li>
+      <li v-if="virtualMachines.length" class="overview-data-item overview-workload">
+        <div class="overview-data-heading flex items-center justify-between gap-tight">
+          <h4>Virtual Machines</h4>
+          <RouterLink
+            :to="virtualMachinesRoute(route.params.cluster, route.params.machine)"
+            class="text-sm font-medium whitespace-nowrap text-content-default hover:text-accent-text hover:underline"
+          >
+            View all {{ virtualMachines.length }}
+          </RouterLink>
         </div>
 
-        <ul v-if="blocked.length" class="flex flex-col gap-micro px-compact pt-tight pb-compact">
-          <li
-            v-for="{ id, gate, more } in blocked.slice(0, 3)"
-            :key="id"
-            class="text-xs text-content-secondary"
-          >
+        <!-- A zero is muted, its glyph uncoloured -->
+        <div
+          v-for="{ state, count, overridden } in virtualMachineStates"
+          :key="state"
+          class="overview-data-row"
+        >
+          <p class="overview-data-name flex shrink-0 items-center gap-micro">
+            <StatusGlyph
+              v-bind="count ? stateAppearance(state) : zeroAppearance(stateAppearance(state))"
+              aria-hidden="true"
+            />
+            {{ stateName(state) }}
+          </p>
+
+          <!-- Started or stopped by hand: the first inline, all on hover -->
+          <Tooltip v-if="overridden.length" placement="bottom-start" :offset-skid="0">
             <RouterLink
-              :to="containerRoute(route.params.cluster, route.params.machine, id)"
-              class="link-primary font-mono"
+              :to="
+                virtualMachinesRoute(route.params.cluster, route.params.machine, { filter: state })
+              "
+              class="min-w-0 flex-1 truncate text-xs text-content-secondary hover:underline"
             >
-              {{ id }}
+              <span class="font-mono text-content-default">{{ overridden[0].id }}</span>
+              {{ overridden[0].powerState }} until reboot
+              <template v-if="overridden.length > 1">+{{ overridden.length - 1 }}</template>
             </RouterLink>
-            is waiting for
-            <span class="font-mono text-content-default">{{ gate }}</span>
-            <template v-if="more">and {{ more }} more</template>
-          </li>
-          <li v-if="blocked.length > 3" class="text-xs text-content-secondary">
-            and {{ blocked.length - 3 }} more waiting
-          </li>
-        </ul>
+
+            <template #description>
+              <ul class="flex flex-col gap-micro">
+                <li v-for="{ id, powerState } in overridden" :key="id">
+                  <span class="font-mono">{{ id }}</span>
+                  is {{ powerState }} until the machine reboots
+                </li>
+              </ul>
+            </template>
+          </Tooltip>
+
+          <p
+            class="shrink-0 text-xs tabular-nums"
+            :class="count ? 'text-content-emphasis' : 'text-content-muted'"
+          >
+            {{ count }}
+          </p>
+        </div>
       </li>
     </ul>
 
@@ -480,12 +570,18 @@ useTitle('Overview')
     </template>
 
     <section class="overview-services" :aria-labelledby="servicesSectionHeadingId">
-      <header class="overview-services-heading">
-        <h2 :id="servicesSectionHeadingId" class="overview-services-title">Services</h2>
-        <span class="overview-services-amount">{{ services.length }}</span>
+      <header class="mb-compact flex items-center">
+        <h2 :id="servicesSectionHeadingId" class="mr-tight text-base text-content-default">
+          Services
+        </h2>
+        <span class="rounded-full bg-surface-inert px-tight py-micro text-xs text-content-default">
+          {{ services.length }}
+        </span>
       </header>
-      <ul class="overview-table-header grid grid-cols-4">
-        <li class="overview-table-name col-span-2">ID</li>
+      <ul
+        class="grid grid-cols-[1.5rem_repeat(4,1fr)] gap-micro rounded-sm bg-surface-card px-compact py-tight"
+      >
+        <li class="overview-table-name col-span-2 col-start-2">ID</li>
         <li class="overview-table-name">Running</li>
         <li class="overview-table-name">Health</li>
       </ul>
@@ -533,59 +629,30 @@ useTitle('Overview')
 <style scoped>
 @reference "../../../../../../index.css";
 
-.overview {
-  @apply flex w-full flex-col gap-base;
-}
-
 .overview-data-list {
   @apply flex flex-col items-stretch justify-start gap-y-base xl:flex-row xl:items-start xl:justify-between xl:gap-x-base;
 }
 
 .overview-data-item {
-  @apply w-full rounded border border-border-default bg-surface-card;
-  align-self: stretch;
-  max-width: 100%;
+  @apply w-full max-w-full self-stretch rounded border border-border-default bg-surface-card not-[.overview-workload]:lg:col-span-2;
+}
+
+/* Workload cards: halves from lg, stacked below */
+.overview-workload {
+  @apply xl:col-span-3;
 }
 
 .overview-data-heading {
-  @apply w-full border-b border-border-default px-compact py-snug text-xs text-content-default;
-  font-size: 13px;
+  @apply w-full border-b border-border-default px-compact py-snug text-xs text-[0.8125rem] text-content-default;
 }
 .overview-data-row {
-  @apply flex w-full items-center justify-between gap-tight;
-  padding: 14px 16px 10px 16px;
-}
-.overview-data-row-top {
-  @apply items-start;
-}
-.overview-data-row:last-of-type {
-  padding-bottom: 12px;
+  @apply flex w-full items-center justify-between gap-tight px-4 pt-3.5 pb-2.5 last-of-type:pb-3;
 }
 .overview-data-name {
   @apply text-xs text-content-secondary;
 }
 .overview-data {
   @apply text-right text-xs text-content-default;
-}
-.overview-data-roles {
-  @apply flex;
-}
-.overview-data-role:not(:last-of-type) {
-  @apply mr-tight;
-}
-.overview-services-heading {
-  @apply mb-compact flex items-center;
-}
-.overview-services-title {
-  @apply mr-tight text-base text-content-default;
-}
-.overview-services-amount {
-  @apply bg-surface-inert text-xs text-content-default;
-  border-radius: 30px;
-  padding: 3px 7px;
-}
-.overview-table-header {
-  @apply rounded-sm bg-surface-card px-compact py-tight pl-11;
 }
 .overview-table-name {
   @apply w-full text-xs text-content-default;
