@@ -10,15 +10,8 @@ import { computed, ref } from 'vue'
 import WordHighlighter from 'vue-word-highlighter'
 
 import { Runtime } from '@/api/common/omni.pb'
-import {
-  TalosHypervisorNamespace,
-  TalosVirtualMachinePowerOverrideType,
-  TalosVirtualMachineSpecType,
-} from '@/api/resources'
-import type {
-  VirtualMachinePowerOverrideSpec,
-  VirtualMachineSpecSpec,
-} from '@/api/talos/hypervisor.pb'
+import { TalosHypervisorNamespace, TalosVirtualMachineSpecType } from '@/api/resources'
+import type { VirtualMachineSpecSpec } from '@/api/talos/hypervisor.pb'
 import TButton from '@/components/Button/TButton.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import TSelectList from '@/components/SelectList/TSelectList.vue'
@@ -32,7 +25,6 @@ import { useResourceSearch } from '@/methods/resource/useResourceSearch'
 import { useResourceSort } from '@/methods/resource/useResourceSort'
 import { formatSince } from '@/methods/time'
 import { useResourceWatch } from '@/methods/useResourceWatch'
-import { VirtualMachineLogPrefix } from '@/methods/virtualMachines'
 import VirtualMachineDetailCell from '@/views/VirtualMachines/components/VirtualMachineDetailCell.vue'
 import {
   filterVirtualMachines,
@@ -40,6 +32,7 @@ import {
   virtualMachineStateFilterOptions,
 } from '@/views/VirtualMachines/lib/filterVirtualMachines'
 import { injectMachineVirtualMachines } from '@/views/VirtualMachines/lib/machineVirtualMachines'
+import { virtualMachineLogsRoute } from '@/views/VirtualMachines/lib/virtualMachineRoutes'
 import {
   lacksGuestAgent,
   memoryText,
@@ -54,8 +47,8 @@ const { clusterId, machineId } = defineProps<{
   machineId: string
 }>()
 
-// The statuses come from the page, which watches them to decide whether this tab shows
-const { data: statuses, loading, err, supported } = injectMachineVirtualMachines()
+// Watched by the page, which shares them with the overview card
+const { data: statuses, overrides, loading, err, supported } = injectMachineVirtualMachines()
 
 // Sensitive, so Omni reads it redacted: only the cloud-init payloads are hidden
 const { data: specs } = useResourceWatch<VirtualMachineSpecSpec>(() => ({
@@ -63,16 +56,6 @@ const { data: specs } = useResourceWatch<VirtualMachineSpecSpec>(() => ({
   resource: {
     namespace: TalosHypervisorNamespace,
     type: TalosVirtualMachineSpecType,
-  },
-  context: { node: machineId },
-  skip: !supported.value,
-}))
-
-const { data: overrides } = useResourceWatch<VirtualMachinePowerOverrideSpec>(() => ({
-  runtime: Runtime.Talos,
-  resource: {
-    namespace: TalosHypervisorNamespace,
-    type: TalosVirtualMachinePowerOverrideType,
   },
   context: { node: machineId },
   skip: !supported.value,
@@ -94,10 +77,7 @@ const {
   selectedValue: sortSelected,
 } = useResourceSort({ sortOptions: virtualMachineSortOptions })
 
-const logsRoute = (id: string) => ({
-  name: 'NodeLogs' as const,
-  params: { cluster: clusterId, machine: machineId, service: `${VirtualMachineLogPrefix}${id}` },
-})
+const logsRoute = (id: string) => virtualMachineLogsRoute(clusterId, machineId, id)
 
 // Between the parts of a stacked row's summary. A constant, as formatting would trim it in markup.
 const summarySeparator = ', '

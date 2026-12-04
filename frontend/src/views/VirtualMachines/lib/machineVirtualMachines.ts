@@ -6,15 +6,21 @@ import { createInjectionState } from '@vueuse/core'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 
 import { Runtime } from '@/api/common/omni.pb'
-import { TalosHypervisorNamespace, TalosVirtualMachineStatusType } from '@/api/resources'
-import type { VirtualMachineStatusSpec } from '@/api/talos/hypervisor.pb'
+import {
+  TalosHypervisorNamespace,
+  TalosVirtualMachinePowerOverrideType,
+  TalosVirtualMachineStatusType,
+} from '@/api/resources'
+import type {
+  VirtualMachinePowerOverrideSpec,
+  VirtualMachineStatusSpec,
+} from '@/api/talos/hypervisor.pb'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 import { supportsVirtualMachines } from '@/methods/virtualMachines'
 
 /**
- * Watches a machine's virtual machine statuses for its pages: the page layout decides from them
- * whether the Virtual Machines tab shows, and the tab reuses the same watch. Only Talos 1.15+ has
- * virtual machines.
+ * Watches a machine's VM statuses and power overrides, shared by the page layout (whether the tab
+ * shows), the tab and the overview card. Talos 1.15+ only.
  */
 const [provideMachineVirtualMachines, useMachineVirtualMachines] = createInjectionState(
   (machineId: MaybeRefOrGetter<string>, talosVersion: MaybeRefOrGetter<string | undefined>) => {
@@ -30,7 +36,18 @@ const [provideMachineVirtualMachines, useMachineVirtualMachines] = createInjecti
       skip: !supported.value,
     }))
 
-    return { ...watch, supported }
+    // Starts and stops by hand, which last until the machine reboots
+    const { data: overrides } = useResourceWatch<VirtualMachinePowerOverrideSpec>(() => ({
+      runtime: Runtime.Talos,
+      resource: {
+        namespace: TalosHypervisorNamespace,
+        type: TalosVirtualMachinePowerOverrideType,
+      },
+      context: { node: toValue(machineId) },
+      skip: !supported.value,
+    }))
+
+    return { ...watch, overrides, supported }
   },
 )
 
