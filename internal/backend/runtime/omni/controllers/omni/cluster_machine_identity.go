@@ -195,6 +195,7 @@ func (ctrl *ClusterMachineIdentityController) reconcileCollectors(ctx context.Co
 			talosConfig.Metadata().Version(),
 			machine.TypedSpec().Value.ManagementAddress,
 			isControlPlane,
+			omni.RunsKubernetes(clusterMachine),
 			clusterName,
 			machineSetName,
 		)

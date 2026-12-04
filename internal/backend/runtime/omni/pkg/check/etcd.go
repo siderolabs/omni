@@ -61,9 +61,12 @@ func Etcd(ctx context.Context, r controller.Reader, clusterName string) error {
 		return newErrorf(specs.ControlPlaneStatusSpec_Condition_Error, false, "Failed to get the list of machines %s", err.Error())
 	}
 
+	// not every control plane runs etcd
+	etcdStatuses := etcdMachines(clusterMachineStatuses)
+
 	var members map[uint64]string
 
-	for item := range clusterMachineStatuses.All() {
+	for _, item := range etcdStatuses {
 		nodeMembers, err := checkEtcd(ctx, r, clusterName, item)
 		if err != nil {
 			return err
@@ -80,7 +83,7 @@ func Etcd(ctx context.Context, r controller.Reader, clusterName string) error {
 				specs.ControlPlaneStatusSpec_Condition_Error,
 				false,
 				"Etcd members don't match on nodes %s and %s",
-				clusterMachineStatuses.Get(0).Metadata().ID(),
+				etcdStatuses[0].Metadata().ID(),
 				item.Metadata().ID(),
 			)
 		}
@@ -284,7 +287,10 @@ func EtcdStatus(ctx context.Context, r controller.Reader, machineSet *omni.Machi
 		return nil, err
 	}
 
-	talosClient, err := buildTalosClient(ctx, r, clusterName, toSlice(statuses)...)
+	// not every control plane runs etcd
+	etcdStatuses := etcdMachines(statuses)
+
+	talosClient, err := buildTalosClient(ctx, r, clusterName, etcdStatuses...)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +302,7 @@ func EtcdStatus(ctx context.Context, r controller.Reader, machineSet *omni.Machi
 		return nil, err
 	}
 
-	if err = statuses.ForEachErr(func(status *omni.ClusterMachineStatus) error {
+	checkMember := func(status *omni.ClusterMachineStatus) error {
 		var (
 			member   EtcdMemberStatus
 			identity *omni.ClusterMachineIdentity
@@ -337,8 +343,12 @@ func EtcdStatus(ctx context.Context, r controller.Reader, machineSet *omni.Machi
 		}
 
 		return nil
-	}); err != nil {
-		return nil, err
+	}
+
+	for _, status := range etcdStatuses {
+		if err = checkMember(status); err != nil {
+			return nil, err
+		}
 	}
 
 	if len(etcdMembers) > 0 {
@@ -410,12 +420,15 @@ func getMemberState(ctx context.Context, talosConfig *omni.TalosConfig, clusterM
 	return status, nil
 }
 
-func toSlice[T resource.Resource](list safe.List[T]) []T {
-	res := make([]T, 0, list.Len())
+// etcdMachines returns the machines of the list which run etcd.
+func etcdMachines(list safe.List[*omni.ClusterMachineStatus]) []*omni.ClusterMachineStatus {
+	res := make([]*omni.ClusterMachineStatus, 0, list.Len())
 
-	list.ForEach(func(t T) {
-		res = append(res, t)
-	})
+	for status := range list.All() {
+		if omni.RunsEtcd(status) {
+			res = append(res, status)
+		}
+	}
 
 	return res
 }

@@ -33,6 +33,21 @@ func (suite *ClusterKubernetesNodesSuite) TestReconcile() {
 			assertion.Empty(r.TypedSpec().Value.Nodes)
 		})
 
+	createClusterMachine := func(id string, runsKubernetes bool) {
+		clusterMachine := omni.NewClusterMachine(id)
+		clusterMachine.Metadata().Labels().Set(omni.LabelCluster, "test-cluster")
+
+		if !runsKubernetes {
+			clusterMachine.Metadata().Labels().Set(omni.LabelNoKubernetes, "")
+		}
+
+		suite.Require().NoError(suite.state.Create(suite.ctx, clusterMachine))
+	}
+
+	createClusterMachine("test-node1", true)
+	createClusterMachine("test-node2", true)
+	createClusterMachine("test-node3", false)
+
 	// add a single node
 
 	identity1 := omni.NewClusterMachineIdentity("test-node1")
@@ -61,6 +76,21 @@ func (suite *ClusterKubernetesNodesSuite) TestReconcile() {
 	assertResource[*omni.ClusterKubernetesNodes](&suite.OmniSuite, omni.NewClusterKubernetesNodes("test-cluster").Metadata(),
 		func(r *omni.ClusterKubernetesNodes, assertion *assert.Assertions) {
 			assertion.Equal([]string{"aaa", "bbb"}, r.TypedSpec().Value.Nodes) // assert that it is sorted
+		})
+
+	// a machine without Kubernetes is not a Kubernetes node, even if it has a node name
+
+	identity3 := omni.NewClusterMachineIdentity("test-node3")
+
+	identity3.Metadata().Labels().Set(omni.LabelCluster, "test-cluster")
+
+	identity3.TypedSpec().Value.Nodename = "ccc"
+
+	suite.Require().NoError(suite.state.Create(suite.ctx, identity3))
+
+	assertResource[*omni.ClusterKubernetesNodes](&suite.OmniSuite, omni.NewClusterKubernetesNodes("test-cluster").Metadata(),
+		func(r *omni.ClusterKubernetesNodes, assertion *assert.Assertions) {
+			assertion.Equal([]string{"aaa", "bbb"}, r.TypedSpec().Value.Nodes)
 		})
 }
 

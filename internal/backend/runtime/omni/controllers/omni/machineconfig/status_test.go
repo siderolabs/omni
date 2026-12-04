@@ -2766,6 +2766,85 @@ func TestClusterLifecycleUpgrade(t *testing.T) {
 	)
 }
 
+// TestClusterLifecycleUpgradeKubernetesDisabled checks that a machine without Kubernetes is upgraded without
+// being cordoned and drained: it is not a Kubernetes node, so it has no node name nor a Kubernetes API to call.
+func TestClusterLifecycleUpgradeKubernetesDisabled(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second*30)
+	t.Cleanup(cancel)
+
+	// no clientset: any Kubernetes API call fails
+	provider := &testutils.FakeKubernetesProvider{}
+
+	testutils.WithRuntime(
+		ctx, t, testutils.TestOptions{},
+		func(_ context.Context, tc testutils.TestContext) {
+			require.NoError(t, tc.Runtime.RegisterQController(
+				machineconfig.NewStatusController(testutils.NewLifecycleManager(t, tc.State, provider), machineconfig.WithTryTimings(fastTryTimings)),
+			))
+		},
+		func(ctx context.Context, tc testutils.TestContext) {
+			st := tc.State
+
+			clusterName := "cluster-lifecycle-upgrade-no-kubernetes"
+
+			machineServices := testutils.NewMachineServices(t, st)
+
+			_, machines := createCluster(ctx, t, st, machineServices, clusterName, 1, 0,
+				withClusterMockOption(options.Modify(func(res *omni.Cluster) error {
+					res.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: specs.FeatureState_FEATURE_STATE_DISABLED}
+
+					return nil
+				})),
+			)
+			id := machines[0].Metadata().ID()
+
+			require.False(t, omni.RunsKubernetes(machines[0]))
+
+			rtestutils.AssertResource(ctx, t, st, id, func(res *omni.ClusterMachineConfigStatus, a *assert.Assertions) {
+				a.NotEmpty(res.TypedSpec().Value.ClusterMachineConfigSha256)
+			})
+
+			const bootID = "boot-cluster-upgrade-no-kubernetes"
+
+			rmock.Mock[*omni.MachineStatusSnapshot](ctx, t, st, options.WithID(id), options.Modify(func(res *omni.MachineStatusSnapshot) error {
+				res.TypedSpec().Value.MachineStatus = &machine.MachineStatusEvent{Stage: machine.MachineStatusEvent_RUNNING, Status: &machine.MachineStatusEvent_MachineStatus{Ready: true}}
+				res.TypedSpec().Value.BootId = bootID
+
+				return nil
+			}))
+
+			rmock.Mock[*omni.UpgradeRollout](ctx, t, st, options.WithID(clusterName), options.Modify(func(res *omni.UpgradeRollout) error {
+				if res.TypedSpec().Value.MachineSetsUpgradeQuota == nil {
+					res.TypedSpec().Value.MachineSetsUpgradeQuota = map[string]int32{}
+				}
+
+				res.TypedSpec().Value.MachineSetsUpgradeQuota[omni.ControlPlanesResourceID(clusterName)] = 1
+
+				return nil
+			}))
+
+			targetVersion := "1.13.6"
+
+			rmock.Mock[*omni.MachineConfigGenOptions](ctx, t, st, options.WithID(id), options.Modify(func(res *omni.MachineConfigGenOptions) error {
+				res.TypedSpec().Value.InstallImage.TalosVersion = targetVersion
+
+				return nil
+			}))
+
+			rtestutils.AssertResource(ctx, t, st, id, func(res *omni.ClusterMachineConfigStatus, a *assert.Assertions) {
+				a.Equal(bootID, res.TypedSpec().Value.PreRebootBootId)
+				a.Empty(res.TypedSpec().Value.CordonedNode)
+			})
+
+			upgrades := machineServices.Get(id).GetLifecycleUpgradeRequests()
+			require.NotEmpty(t, upgrades)
+			assert.Contains(t, upgrades[0].GetSource().GetImageName(), targetVersion)
+		},
+	)
+}
+
 // TestClusterLifecycleConvergesOnLiveVersion is a regression test for the upgrade re-trigger race.
 //
 // DecideLifecycleOp routes off the cached MachineStatus, which lags a reboot, so it can still ask for an
