@@ -253,8 +253,12 @@ func getEmbeddedEtcdState(params *config.EtcdParams, logger *zap.Logger) (EtcdSt
 
 	select {
 	case <-embeddedServer.Server.ReadyNotify():
-	case <-embeddedServer.Err():
+	case etcdErr := <-embeddedServer.Err():
 		embeddedServer.Close()
+
+		if etcdErr != nil {
+			return nil, fmt.Errorf("etcd failed to start: %w", etcdErr)
+		}
 
 		return nil, errors.New("etcd failed to start")
 	case <-time.After(15 * time.Second):

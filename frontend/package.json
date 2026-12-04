@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "engines": {
-    "node": "^26.13.1"
+    "node": "^26.14.0"
   },
   "msw": {
     "workerDirectory": [
@@ -84,7 +84,7 @@
     "@types/js-yaml": "^4.0.9",
     "@types/jsdom": "^30.0.0",
     "@types/lodash": "^4.17.27",
-    "@types/node": "^26.6.10",
+    "@types/node": "^26.6.11",
     "@types/pluralize": "^0.0.33",
     "@types/semver": "^7.8.0",
     "@vitejs/plugin-vue": "^6.0.11",

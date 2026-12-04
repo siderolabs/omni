@@ -14,7 +14,7 @@ For all available configuration options, see the [`values.yaml`](values.yaml) fi
 
 ## Maintainers
 
-| Name | Email | Url |
+| Name | Email | URL |
 | ---- | ------ | --- |
 | Sidero Labs | <info@siderolabs.com> | <https://www.siderolabs.com> |
 

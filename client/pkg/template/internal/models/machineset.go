@@ -176,6 +176,25 @@ func (machineset *MachineSet) Validate() error {
 	return multiErr
 }
 
+// apply sets a strategy and its config from the model, leaving each as it is when the model doesn't set it.
+func (cfg *UpdateStrategyConfig) apply(strategy *specs.MachineSetSpec_UpdateStrategy, config **specs.MachineSetSpec_UpdateStrategyConfig) {
+	if cfg == nil {
+		return
+	}
+
+	if cfg.Type != nil {
+		*strategy = specs.MachineSetSpec_UpdateStrategy(*cfg.Type)
+	}
+
+	if cfg.Rolling != nil {
+		*config = &specs.MachineSetSpec_UpdateStrategyConfig{
+			Rolling: &specs.MachineSetSpec_RollingUpdateStrategyConfig{
+				MaxParallelism: cfg.Rolling.MaxParallelism,
+			},
+		}
+	}
+}
+
 // Translate the model.
 func (machineset *MachineSet) translate(ctx TranslateContext, nameSuffix, roleLabel string) ([]resource.Resource, error) {
 	id := omni.AdditionalWorkersResourceID(ctx.ClusterName, nameSuffix)
@@ -188,47 +207,11 @@ func (machineset *MachineSet) translate(ctx TranslateContext, nameSuffix, roleLa
 
 	machineSet.TypedSpec().Value.UpdateStrategy = specs.MachineSetSpec_Rolling // Update strategy is Rolling when not specified.
 
-	if machineset.UpdateStrategy != nil {
-		if machineset.UpdateStrategy.Type != nil {
-			machineSet.TypedSpec().Value.UpdateStrategy = specs.MachineSetSpec_UpdateStrategy(*machineset.UpdateStrategy.Type)
-		}
+	spec := machineSet.TypedSpec().Value
 
-		if machineset.UpdateStrategy.Rolling != nil {
-			machineSet.TypedSpec().Value.UpdateStrategyConfig = &specs.MachineSetSpec_UpdateStrategyConfig{
-				Rolling: &specs.MachineSetSpec_RollingUpdateStrategyConfig{
-					MaxParallelism: machineset.UpdateStrategy.Rolling.MaxParallelism,
-				},
-			}
-		}
-	}
-
-	if machineset.DeleteStrategy != nil {
-		if machineset.DeleteStrategy.Type != nil {
-			machineSet.TypedSpec().Value.DeleteStrategy = specs.MachineSetSpec_UpdateStrategy(*machineset.DeleteStrategy.Type)
-		}
-
-		if machineset.DeleteStrategy.Rolling != nil {
-			machineSet.TypedSpec().Value.DeleteStrategyConfig = &specs.MachineSetSpec_UpdateStrategyConfig{
-				Rolling: &specs.MachineSetSpec_RollingUpdateStrategyConfig{
-					MaxParallelism: machineset.DeleteStrategy.Rolling.MaxParallelism,
-				},
-			}
-		}
-	}
-
-	if machineset.UpgradeStrategy != nil {
-		if machineset.UpgradeStrategy.Type != nil {
-			machineSet.TypedSpec().Value.UpgradeStrategy = specs.MachineSetSpec_UpdateStrategy(*machineset.UpgradeStrategy.Type)
-		}
-
-		if machineset.UpgradeStrategy.Rolling != nil {
-			machineSet.TypedSpec().Value.UpgradeStrategyConfig = &specs.MachineSetSpec_UpdateStrategyConfig{
-				Rolling: &specs.MachineSetSpec_RollingUpdateStrategyConfig{
-					MaxParallelism: machineset.UpgradeStrategy.Rolling.MaxParallelism,
-				},
-			}
-		}
-	}
+	machineset.UpdateStrategy.apply(&spec.UpdateStrategy, &spec.UpdateStrategyConfig)
+	machineset.DeleteStrategy.apply(&spec.DeleteStrategy, &spec.DeleteStrategyConfig)
+	machineset.UpgradeStrategy.apply(&spec.UpgradeStrategy, &spec.UpgradeStrategyConfig)
 
 	resourceList := []resource.Resource{machineSet}
 
