@@ -1,3 +1,87 @@
+## [Omni 1.14.2](https://github.com/siderolabs/omni/releases/tag/v1.14.2) (2026-12-04)
+
+Welcome to the v1.14.2 release of Omni!
+
+
+
+Please try out the release binaries and report any issues at
+https://github.com/siderolabs/omni/issues.
+
+### Contributors
+
+* Utku Ozdemir
+* Andrey Smirnov
+* Fritz Schaal
+
+### Changes
+<details><summary>25 commits</summary>
+<p>
+
+* [`742d2b46`](https://github.com/siderolabs/omni/commit/742d2b46d825186c2e7d97c9df74932e7fe18504) fix: bound auth request sizes, OIDC HTTP limits, and JWKS fetches
+* [`18acab2f`](https://github.com/siderolabs/omni/commit/18acab2feac8a809e44b2dc31d7764d107cf2b62) fix: check write access before spec decoding and scrub watch panics
+* [`4d037709`](https://github.com/siderolabs/omni/commit/4d03770931fab035efa4ac2d48dea9236f415ce2) fix: stop running validations after a refusal
+* [`7610d5a3`](https://github.com/siderolabs/omni/commit/7610d5a3cadb0e88e78fe2f728e28bc82ea729dd) fix: bound OIDC request and token storage and exchange timeout
+* [`ccd1babd`](https://github.com/siderolabs/omni/commit/ccd1babd2a578a1bcfabf8a876a563baa02022e5) fix: limit SAML request body size, logs, and artifact binding
+* [`ce5960aa`](https://github.com/siderolabs/omni/commit/ce5960aaf34937ab34b11719fa5e1951cdf719b0) fix: bound HTTP server, gateway body, and gRPC request logging
+* [`f0e2d2da`](https://github.com/siderolabs/omni/commit/f0e2d2da1a765672d37b70f6a47f4172a403d77d) fix: bound SideroLink provision inputs and KMS node UUID size
+* [`88429d43`](https://github.com/siderolabs/omni/commit/88429d435b33d267933bc317ebe144eca1bcd5b4) fix: bound resource spec zstd decompression
+* [`65843310`](https://github.com/siderolabs/omni/commit/6584331088368982be12246a73215b1f77432751) fix: bound JSON schema traversal, external refs, and data size
+* [`55a72c1b`](https://github.com/siderolabs/omni/commit/55a72c1be4a7504821993a4f62747a2b2ebaf58d) fix: limit exposed service icon size and host port count
+* [`5dd9a5dc`](https://github.com/siderolabs/omni/commit/5dd9a5dc4ddb45eca4375970c1997bc103728fd1) fix: add gRPC panic recovery to events, machine API, and router servers
+* [`f3f29b18`](https://github.com/siderolabs/omni/commit/f3f29b1857d14fac20005d93d20fcc1948713a13) chore: bump discovery-service to v1.1.4
+* [`ccaa29f3`](https://github.com/siderolabs/omni/commit/ccaa29f3446a459f3adcacba358cc26ce19910f8) chore: bump siderolink to v0.3.19
+* [`5c26d69e`](https://github.com/siderolabs/omni/commit/5c26d69ed55054595a39ca558e55715aea0be082) chore: bump go-api-signature to v0.4.1
+* [`c4b250fb`](https://github.com/siderolabs/omni/commit/c4b250fb13bc575c5ea6129aeaf86825442037cd) fix: allow only admins to read the resources in a provider namespace
+* [`0693bc91`](https://github.com/siderolabs/omni/commit/0693bc91bc60d4f215db03c52d717d9001925dd2) refactor: give the auth server the same state as the other API servers
+* [`4928c271`](https://github.com/siderolabs/omni/commit/4928c2710439ec45b37b06e5ac559d1acc6777fd) fix: require access to all machines for a list of all machine statuses
+* [`7e385603`](https://github.com/siderolabs/omni/commit/7e385603e0aebd4408a51b60cab709ee4315913b) fix: require access to machine settings for a list of all config patches
+* [`a2121393`](https://github.com/siderolabs/omni/commit/a21213936a95e7d52c0b3d3e646a9dc2781652fd) fix: allow template sync for a user with access to a single cluster
+* [`a8c90120`](https://github.com/siderolabs/omni/commit/a8c90120f8e933b2d871de936adb2ccf357932b5) fix: set the cluster label on a force destroy request created in the UI
+* [`e6cde8f8`](https://github.com/siderolabs/omni/commit/e6cde8f8119cacd75505da94d8df6af9ed8f44b7) fix: move the credentials Omni stores into their own resource group
+* [`0286480c`](https://github.com/siderolabs/omni/commit/0286480cdf4a2d1d88275b42ddbd05f7f400802a) fix: require the requested verb in the install disk exception
+* [`f9634b1e`](https://github.com/siderolabs/omni/commit/f9634b1ecb4dfb44937e6aa7564c5d75b7be0aff) fix: check break-glass access for the requested cluster
+* [`4bb588e4`](https://github.com/siderolabs/omni/commit/4bb588e43c9a3531adf2e17462b091536e00a26d) fix: remove the cluster-scoped flag from roles
+* [`567b11ed`](https://github.com/siderolabs/omni/commit/567b11ed6e4f43b924fe1d3e32b3634165f9de88) fix: bind cluster load balancers to the SideroLink address and localhost
+</p>
+</details>
+
+### Changes from siderolabs/discovery-service
+<details><summary>4 commits</summary>
+<p>
+
+* [`85a0b5d`](https://github.com/siderolabs/discovery-service/commit/85a0b5d4521f6e10a7750712b9a2338cbe740952) release(v1.1.4): prepare release
+* [`b85995c`](https://github.com/siderolabs/discovery-service/commit/b85995cbad15bdf6da2db5bc5ad2faa8e614e49f) fix: bound version labels, rate-limit wait, receive size, and /inspect
+* [`99c2b83`](https://github.com/siderolabs/discovery-service/commit/99c2b8375579b24c73909be679a31ae549723ee0) chore: rekres and bump deps
+* [`9334074`](https://github.com/siderolabs/discovery-service/commit/9334074a53e38b97335cfc753712745d41adbb43) fix(landing): replace dead KubeSpan links
+</p>
+</details>
+
+### Changes from siderolabs/go-api-signature
+<details><summary>2 commits</summary>
+<p>
+
+* [`57d716b`](https://github.com/siderolabs/go-api-signature/commit/57d716b8a6ad33541d4c95b4216eefd7d398dcc0) fix: validate signature headers, metadata, HTTP bodies, and login URLs
+* [`a11c31a`](https://github.com/siderolabs/go-api-signature/commit/a11c31a5c7d7796d15724cb65e045246d9c7ede4) chore: bump deps, rekres
+</p>
+</details>
+
+### Changes from siderolabs/siderolink
+<details><summary>2 commits</summary>
+<p>
+
+* [`dd62e08`](https://github.com/siderolabs/siderolink/commit/dd62e08fe50cc842d794371c898a786e09a096bd) fix: handle nil data in event sink Publish
+* [`909a636`](https://github.com/siderolabs/siderolink/commit/909a636bd5c30a56e805938fcecb5192fcbfafa7) chore: bump deps, rekres
+</p>
+</details>
+
+### Dependency Changes
+
+* **github.com/siderolabs/discovery-service**  v1.1.3 -> v1.1.4
+* **github.com/siderolabs/go-api-signature**   v0.4.0 -> v0.4.1
+* **github.com/siderolabs/siderolink**         v0.3.18 -> v0.3.19
+
+Previous release can be found at [v1.14.1](https://github.com/siderolabs/omni/releases/tag/v1.14.1)
+
 ## [Omni 1.14.1](https://github.com/siderolabs/omni/releases/tag/v1.14.1) (2026-11-27)
 
 Welcome to the v1.14.1 release of Omni!
