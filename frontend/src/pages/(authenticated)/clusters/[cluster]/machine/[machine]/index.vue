@@ -45,6 +45,7 @@ import TIcon from '@/components/Icon/TIcon.vue'
 import TListItem from '@/components/List/TListItem.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import StatusGlyph from '@/components/Status/StatusGlyph.vue'
+import type { StatusAppearance } from '@/components/Status/StatusPill.vue'
 import TStatus from '@/components/Status/TStatus.vue'
 import Tag from '@/components/Tag/Tag.vue'
 import Tooltip from '@/components/Tooltip/Tooltip.vue'
@@ -57,9 +58,9 @@ import { useTitle } from '@/methods/title'
 import { supportsMaintenanceEvents, useMachineServices } from '@/methods/useMachineServices'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 import ClusterMachinePhase from '@/views/ClusterMachines/ClusterMachinePhase.vue'
-import { containerRoute, containersRoute } from '@/views/Containers/lib/containerRoutes'
+import { containersRoute } from '@/views/Containers/lib/containerRoutes'
 import { healthAppearance, healthName } from '@/views/Containers/lib/containerStatus'
-import { blockedContainers, healthCounts } from '@/views/Containers/lib/containerSummary'
+import { containerSummary } from '@/views/Containers/lib/containerSummary'
 import { injectMachineContainers } from '@/views/Containers/lib/machineContainers'
 import ItemLabels from '@/views/ItemLabels/ItemLabels.vue'
 import NodeConditions from '@/views/Nodes/components/NodeConditions.vue'
@@ -80,8 +81,12 @@ const route = useRoute()
 
 // The machine page watches its containers for the Containers tab; the card sums them up
 const { data: containers } = injectMachineContainers()
-const containerHealthCounts = computed(() => healthCounts(containers.value))
-const blocked = computed(() => blockedContainers(containers.value))
+const containerHealths = computed(() => containerSummary(containers.value))
+
+// A zero count's glyph: uncoloured, and still, as nothing is working
+const zeroAppearance = ({ glyph }: StatusAppearance) => ({
+  glyph: glyph === 'working' ? 'waiting' : glyph,
+})
 
 // And its virtual machines, likewise
 const { data: virtualMachines, overrides } = injectMachineVirtualMachines()
@@ -432,39 +437,57 @@ useTitle('Overview')
           </RouterLink>
         </div>
 
-        <!-- A status count: the glyph on the label, the number neutral and in emphasis -->
+        <!-- A zero is muted, its glyph uncoloured -->
         <div
-          v-for="{ health, count } in containerHealthCounts"
+          v-for="{ health, count, waiting } in containerHealths"
           :key="health"
           class="overview-data-row"
         >
-          <p class="overview-data-name flex items-center gap-micro">
-            <StatusGlyph v-bind="healthAppearance(health)" aria-hidden="true" />
+          <p class="overview-data-name flex shrink-0 items-center gap-micro">
+            <StatusGlyph
+              v-bind="count ? healthAppearance(health) : zeroAppearance(healthAppearance(health))"
+              aria-hidden="true"
+            />
             {{ healthName(health) }}
           </p>
-          <p class="text-xs text-content-emphasis tabular-nums">{{ count }}</p>
-        </div>
 
-        <ul v-if="blocked.length" class="flex flex-col gap-micro px-compact pt-tight pb-compact">
-          <li
-            v-for="{ id, gate, more } in blocked.slice(0, 3)"
-            :key="id"
-            class="text-xs text-content-secondary"
-          >
+          <!-- Held back by an unmet gate: the first inline, all on hover -->
+          <Tooltip v-if="waiting.length" placement="bottom-start" :offset-skid="0">
             <RouterLink
-              :to="containerRoute(route.params.cluster, route.params.machine, id)"
-              class="link-primary font-mono"
+              :to="
+                containersRoute(
+                  route.params.cluster,
+                  route.params.machine,
+                  health ? { filter: health } : undefined,
+                )
+              "
+              class="min-w-0 flex-1 truncate text-xs text-content-secondary hover:underline"
             >
-              {{ id }}
+              <span class="font-mono text-content-default">{{ waiting[0].id }}</span>
+              waiting for
+              <span class="font-mono text-content-default">{{ waiting[0].gate }}</span>
+              <template v-if="waiting.length > 1">+{{ waiting.length - 1 }}</template>
             </RouterLink>
-            is waiting for
-            <span class="font-mono text-content-default">{{ gate }}</span>
-            <template v-if="more">and {{ more }} more</template>
-          </li>
-          <li v-if="blocked.length > 3" class="text-xs text-content-secondary">
-            and {{ blocked.length - 3 }} more waiting
-          </li>
-        </ul>
+
+            <template #description>
+              <ul class="flex flex-col gap-micro">
+                <li v-for="{ id, gate, more } in waiting" :key="id">
+                  <span class="font-mono">{{ id }}</span>
+                  is waiting for
+                  <span class="font-mono">{{ gate }}</span>
+                  <template v-if="more">and {{ more }} more</template>
+                </li>
+              </ul>
+            </template>
+          </Tooltip>
+
+          <p
+            class="shrink-0 text-xs tabular-nums"
+            :class="count ? 'text-content-emphasis' : 'text-content-muted'"
+          >
+            {{ count }}
+          </p>
+        </div>
       </li>
       <li v-if="virtualMachines.length" class="overview-data-item overview-workload">
         <div class="overview-data-heading flex items-center justify-between gap-tight">
@@ -485,7 +508,7 @@ useTitle('Overview')
         >
           <p class="overview-data-name flex shrink-0 items-center gap-micro">
             <StatusGlyph
-              v-bind="count ? stateAppearance(state) : { glyph: stateAppearance(state).glyph }"
+              v-bind="count ? stateAppearance(state) : zeroAppearance(stateAppearance(state))"
               aria-hidden="true"
             />
             {{ stateName(state) }}
