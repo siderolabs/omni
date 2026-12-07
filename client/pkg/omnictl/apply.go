@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/blang/semver/v4"
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/resource/protobuf"
 	"github.com/cosi-project/runtime/pkg/state"
@@ -28,6 +29,7 @@ import (
 	"github.com/siderolabs/omni/client/internal/safeout"
 	"github.com/siderolabs/omni/client/pkg/client"
 	"github.com/siderolabs/omni/client/pkg/omnictl/internal/access"
+	"github.com/siderolabs/omni/client/pkg/version"
 )
 
 var applyCmdFlags struct {
@@ -94,7 +96,7 @@ func discoverFiles(path string) ([]string, error) {
 	return files, nil
 }
 
-func applyConfigFiles(ctx context.Context, client *client.Client, _ access.ServerInfo) error {
+func applyConfigFiles(ctx context.Context, client *client.Client, serverInfo access.ServerInfo) error {
 	files, err := discoverFiles(applyCmdFlags.resFile)
 	if err != nil {
 		return fmt.Errorf("failed to discover yaml files from %q: %w", applyCmdFlags.resFile, err)
@@ -115,7 +117,7 @@ func applyConfigFiles(ctx context.Context, client *client.Client, _ access.Serve
 			return fmt.Errorf("failed to read resource yaml file %q: %w", file, err)
 		}
 
-		err = applyConfigFromBytes(ctx, client, yamlRaw)
+		err = applyConfigFromBytes(ctx, client, serverInfo, yamlRaw)
 		if err != nil {
 			return fmt.Errorf("failed to apply resources from file %q: %w", file, err)
 		}
@@ -124,7 +126,7 @@ func applyConfigFiles(ctx context.Context, client *client.Client, _ access.Serve
 	return nil
 }
 
-func applyConfigFromBytes(ctx context.Context, client *client.Client, yamlRaw []byte) error {
+func applyConfigFromBytes(ctx context.Context, client *client.Client, serverInfo access.ServerInfo, yamlRaw []byte) error {
 	st := client.Omni().State()
 	dec := yaml.NewDecoder(bytes.NewReader(yamlRaw))
 
@@ -139,7 +141,7 @@ func applyConfigFromBytes(ctx context.Context, client *client.Client, yamlRaw []
 		}
 
 		if err != nil {
-			return err
+			return withUpdateHint(err, serverInfo)
 		}
 
 		resources = append(resources, res.Resource())
@@ -180,6 +182,20 @@ func applyConfigFromBytes(ctx context.Context, client *client.Client, yamlRaw []
 	}
 
 	return nil
+}
+
+// withUpdateHint adds a hint to update omnictl to a decoding error when the backend is at least one minor release ahead,
+// as resource types added after the omnictl release are not registered in it.
+func withUpdateHint(err error, serverInfo access.ServerInfo) error {
+	clientVersion, parseErr := semver.ParseTolerant(version.Tag)
+	backendVersion := serverInfo.Version
+	backendNewer := backendVersion.Major > clientVersion.Major || (backendVersion.Major == clientVersion.Major && backendVersion.Minor > clientVersion.Minor)
+
+	if parseErr != nil || !backendNewer {
+		return err
+	}
+
+	return fmt.Errorf("%w (omnictl %s is older than the backend %s, update omnictl if the resource type is newer)", err, clientVersion, backendVersion)
 }
 
 type options struct {
