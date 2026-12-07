@@ -116,6 +116,7 @@ func (ctrl *OngoingTaskController) Run(ctx context.Context, r controller.Runtime
 				continue
 			}
 
+			// a maintenance upgrade runs only on a machine which is in no cluster, so this task has no cluster label
 			id := fmt.Sprintf("machine-%s-maintenance-upgrade", machineUpgradeStatus.Metadata().ID())
 			task := omni.NewOngoingTask(id)
 
@@ -135,8 +136,7 @@ func (ctrl *OngoingTaskController) Run(ctx context.Context, r controller.Runtime
 		}
 
 		if err = destroyStatuses.ForEachErr(func(s *omni.ClusterDestroyStatus) error {
-			id := fmt.Sprintf("%s-destroy", s.Metadata().ID())
-			task := omni.NewOngoingTask(id)
+			task := newClusterTask(s.Metadata().ID(), "destroy")
 
 			tracker.keep(task)
 
@@ -158,8 +158,7 @@ func (ctrl *OngoingTaskController) Run(ctx context.Context, r controller.Runtime
 				return nil
 			}
 
-			id := fmt.Sprintf("%s-talos-update", s.Metadata().ID())
-			task := omni.NewOngoingTask(id)
+			task := newClusterTask(s.Metadata().ID(), "talos-update")
 
 			tracker.keep(task)
 
@@ -181,8 +180,7 @@ func (ctrl *OngoingTaskController) Run(ctx context.Context, r controller.Runtime
 				return nil
 			}
 
-			id := fmt.Sprintf("%s-kubernetes-update", s.Metadata().ID())
-			task := omni.NewOngoingTask(id)
+			task := newClusterTask(s.Metadata().ID(), "kubernetes-update")
 
 			tracker.keep(task)
 
@@ -204,8 +202,7 @@ func (ctrl *OngoingTaskController) Run(ctx context.Context, r controller.Runtime
 				return nil
 			}
 
-			id := fmt.Sprintf("%s-secret-rotation", s.Metadata().ID())
-			task := omni.NewOngoingTask(id)
+			task := newClusterTask(s.Metadata().ID(), "secret-rotation")
 
 			tracker.keep(task)
 
@@ -226,4 +223,15 @@ func (ctrl *OngoingTaskController) Run(ctx context.Context, r controller.Runtime
 			return err
 		}
 	}
+}
+
+// newClusterTask returns a new task of the cluster, with the kind of the task as the suffix of its ID.
+//
+// The access check reads the cluster of a task from this label. Tasks are not persisted, so setting it on a new task is enough.
+func newClusterTask(cluster, kind string) *omni.OngoingTask {
+	task := omni.NewOngoingTask(cluster + "-" + kind)
+
+	task.Metadata().Labels().Set(omni.LabelCluster, cluster)
+
+	return task
 }
