@@ -21,6 +21,8 @@ import (
 	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/cosi-project/state-sqlite/pkg/sqlitexx"
 	"go.uber.org/zap"
+	"k8s.io/apimachinery/pkg/util/sets"
+	"k8s.io/apiserver/pkg/endpoints/request"
 
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/audit/auditlog"
 	"github.com/siderolabs/omni/internal/pkg/config"
@@ -331,9 +333,20 @@ func (l *Log) Wrap(next http.Handler) http.Handler {
 	})
 }
 
+// k8sRequestInfoFactory parses Kubernetes API request paths the same way kube-apiserver does.
+var k8sRequestInfoFactory = &request.RequestInfoFactory{
+	APIPrefixes:          sets.NewString("api", "apis"),
+	GrouplessAPIPrefixes: sets.NewString("api"),
+}
+
 func shouldAuditK8SAccess(req *http.Request) bool {
 	switch req.Method {
-	case http.MethodGet, http.MethodHead, http.MethodOptions:
+	case http.MethodGet:
+		// Recent kubectl versions open exec, attach and port-forward sessions as a WebSocket upgrade on a GET request.
+		if !isPodSessionRequest(req) {
+			return false
+		}
+	case http.MethodHead, http.MethodOptions:
 		return false
 	}
 
@@ -347,6 +360,21 @@ func shouldAuditK8SAccess(req *http.Request) bool {
 	}
 
 	return true
+}
+
+// isPodSessionRequest reports whether the request targets the exec, attach or portforward subresource of a pod.
+func isPodSessionRequest(req *http.Request) bool {
+	info, err := k8sRequestInfoFactory.NewRequestInfo(req)
+	if err != nil || !info.IsResourceRequest || info.APIGroup != "" || info.Resource != "pods" {
+		return false
+	}
+
+	switch info.Subresource {
+	case "exec", "attach", "portforward":
+		return true
+	}
+
+	return false
 }
 
 // RunCleanup runs [Logger.Remove] once a minute, deleting all log entries older than the configured

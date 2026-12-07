@@ -362,7 +362,7 @@ func newPublicKey(t *testing.T, id string) *auth.PublicKey {
 	return res
 }
 
-func TestK8SAccessAuditSkipsReadLikeRequests(t *testing.T) {
+func TestK8SAccessAuditFilter(t *testing.T) {
 	testCases := []struct {
 		name        string
 		method      string
@@ -428,6 +428,50 @@ func TestK8SAccessAuditSkipsReadLikeRequests(t *testing.T) {
 			method:      http.MethodPatch,
 			target:      "/apis/apps/v1/namespaces/default/deployments/guestbook-ui",
 			expectAudit: true,
+		},
+		{
+			name:        "websocket exec",
+			method:      http.MethodGet,
+			target:      "/api/v1/namespaces/default/pods/nginx/exec?command=sh&stdin=true&stdout=true&tty=true",
+			expectAudit: true,
+		},
+		{
+			name:        "websocket attach",
+			method:      http.MethodGet,
+			target:      "/api/v1/namespaces/default/pods/nginx/attach?stdin=true&stdout=true",
+			expectAudit: true,
+		},
+		{
+			name:        "websocket port-forward",
+			method:      http.MethodGet,
+			target:      "/api/v1/namespaces/default/pods/nginx/portforward?ports=8080",
+			expectAudit: true,
+		},
+		{
+			name:        "spdy exec",
+			method:      http.MethodPost,
+			target:      "/api/v1/namespaces/default/pods/nginx/exec?command=ls",
+			expectAudit: true,
+		},
+		{
+			name:   "websocket exec dry run",
+			method: http.MethodGet,
+			target: "/api/v1/namespaces/default/pods/nginx/exec?command=ls&dryRun=All",
+		},
+		{
+			name:   "pod logs",
+			method: http.MethodGet,
+			target: "/api/v1/namespaces/default/pods/nginx/log",
+		},
+		{
+			name:   "pod proxy",
+			method: http.MethodGet,
+			target: "/api/v1/namespaces/default/pods/nginx/proxy/",
+		},
+		{
+			name:   "get pod named exec",
+			method: http.MethodGet,
+			target: "/api/v1/namespaces/default/pods/exec",
 		},
 	}
 
