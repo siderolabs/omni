@@ -129,3 +129,59 @@ func TestForwardedImpersonation(t *testing.T) {
 		})
 	}
 }
+
+// TestForwardedFor checks that the apiserver is sent the client address the server resolved, followed by
+// the address that connected to Omni.
+func TestForwardedFor(t *testing.T) {
+	var upstream http.Header
+
+	apiserver := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) {
+		upstream = req.Header.Clone()
+	}))
+
+	t.Cleanup(apiserver.Close)
+
+	proxy := &httputil.ReverseProxy{
+		Rewrite: func(req *httputil.ProxyRequest) {
+			k8sproxy.Rewrite(req)
+
+			req.Out.URL.Scheme = "http"
+			req.Out.URL.Host = apiserver.Listener.Addr().String()
+		},
+	}
+
+	for _, test := range []struct {
+		name     string
+		resolved string // what the server sets X-Forwarded-For to before the proxy, the test client is 127.0.0.1
+		expected string
+	}{
+		{name: "a client behind a proxy in front of Omni", resolved: "203.0.113.9", expected: "203.0.113.9, 127.0.0.1"},
+		{name: "a client that reaches Omni directly", resolved: "127.0.0.1", expected: "127.0.0.1"},
+		{name: "no resolved address", resolved: "", expected: "127.0.0.1"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			omni := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
+				req.Header.Del("X-Forwarded-For")
+
+				if test.resolved != "" {
+					req.Header.Set("X-Forwarded-For", test.resolved)
+				}
+
+				proxy.ServeHTTP(writer, req)
+			}))
+
+			t.Cleanup(omni.Close)
+
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, omni.URL, nil)
+			require.NoError(t, err)
+
+			req.Header.Set("X-Forwarded-For", "198.51.100.7") // client-sent, replaced by the server
+
+			resp, err := http.DefaultClient.Do(req)
+			require.NoError(t, err)
+			require.NoError(t, resp.Body.Close())
+
+			assert.Equal(t, []string{test.expected}, upstream.Values("X-Forwarded-For"))
+		})
+	}
+}

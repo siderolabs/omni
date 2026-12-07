@@ -6,6 +6,7 @@
 package k8sproxy
 
 import (
+	"net"
 	"net/http"
 	"net/http/httputil"
 
@@ -48,7 +49,7 @@ func (p *proxyHandler) rewrite(req *httputil.ProxyRequest) {
 	// read from the inbound request: a header the client lists in Connection is gone from the outbound one
 	req.Out.Header = forwardHeaders(req.Out.Header, req.In.Header)
 
-	req.SetXForwarded()
+	setForwardedFor(req)
 
 	clusterNameVal, ok := ctxstore.Value[clusterContextKey](req.In.Context())
 	if !ok {
@@ -66,6 +67,28 @@ func (p *proxyHandler) rewrite(req *httputil.ProxyRequest) {
 
 	req.Out.URL.Scheme = "https"
 	req.Out.URL.Host = connector.apiHost
+}
+
+// setForwardedFor sets X-Forwarded-For to the client address followed by the address that connected to Omni, so
+// that the apiserver audit log has the client first in sourceIPs.
+func setForwardedFor(req *httputil.ProxyRequest) {
+	const header string = "X-Forwarded-For"
+
+	defer req.SetXForwarded() // appends the hop
+
+	client := req.In.Header.Get(header)
+	// Don't worry about recording if we don't have the header.
+	if client == "" {
+		return
+	}
+
+	hop, _, err := net.SplitHostPort(req.In.RemoteAddr)
+
+	// If we either: cannot parse the current remote address, or
+	// the current client is not the same as the hop, then record.
+	if err != nil || client != hop {
+		req.Out.Header.Set(header, client)
+	}
 }
 
 func (p *proxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
