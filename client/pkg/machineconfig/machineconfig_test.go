@@ -78,11 +78,7 @@ func TestGenerateKubernetesDisabled(t *testing.T) {
 
 			assert.Equal(t, !tt.kubernetesDisabled, hasKubernetes, "documents: %v", kinds)
 
-			if tt.kubernetesDisabled {
-				cluster := out.Config.RawV1Alpha1().ClusterConfig //nolint:staticcheck
-
-				assert.True(t, cluster == nil || cluster.EtcdConfig == nil, "etcd config must be absent") //nolint:staticcheck
-			}
+			assert.Equal(t, tt.controlPlane && !tt.kubernetesDisabled, out.Config.EtcdMemberConfig() != nil, "documents: %v", kinds)
 		})
 	}
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/siderolabs/gen/pair"
 	"github.com/siderolabs/talos/pkg/machinery/config/configloader"
 	taloscluster "github.com/siderolabs/talos/pkg/machinery/config/types/cluster"
+	talosetcd "github.com/siderolabs/talos/pkg/machinery/config/types/etcd"
 	talosk8s "github.com/siderolabs/talos/pkg/machinery/config/types/k8s"
 	talosruntime "github.com/siderolabs/talos/pkg/machinery/config/types/runtime"
 	talosrole "github.com/siderolabs/talos/pkg/machinery/role"
@@ -38,6 +39,7 @@ var forbiddenFields = []string{
 	"cluster.ca",
 	"cluster.acceptedCAs",
 	"cluster.serviceAccount",
+	"cluster.etcd.ca",
 	"machine.token",
 	"machine.ca",
 	"machine.type",
@@ -54,6 +56,7 @@ var forbiddenDocuments = map[string]struct{}{
 	talosk8s.KubeEtcdEncryptionConfig:        {}, // cluster.secretboxEncryptionSecret, cluster.aescbcEncryptionSecret
 	talosk8s.KubeAPIServerCAConfig:           {}, // the Kubernetes CA, private key included
 	talosk8s.KubeAggregatorCAConfig:          {}, // the aggregator CA, private key included
+	talosetcd.EtcdCAConfig:                   {}, // the etcd CA, private key included
 }
 
 var documentForbiddenFields = map[string][]string{

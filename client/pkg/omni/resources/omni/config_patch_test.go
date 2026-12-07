@@ -202,6 +202,28 @@ accepted:
 `),
 		},
 		{
+			name: "etcd CA",
+			config: strings.TrimSpace(`
+cluster:
+  etcd:
+    ca:
+      crt: YWFhCg==
+      key: YmJiCg==
+`),
+			expectedError: "1 error occurred:\n\t* overriding \"cluster.etcd.ca\" is not allowed in the config patch\n\n",
+		},
+		{
+			name: "etcd member document",
+			config: strings.TrimSpace(`
+apiVersion: v1alpha1
+kind: EtcdMemberConfig
+extraArgs:
+  election-timeout: "5000"
+advertisedSubnets:
+  - 10.0.0.0/8
+`),
+		},
+		{
 			name: "talos API access document without the admin role",
 			config: strings.TrimSpace(`
 apiVersion: v1alpha1
@@ -252,6 +274,10 @@ func TestForbiddenDocuments(t *testing.T) {
 		},
 		{
 			kind: "KubeAggregatorCAConfig",
+			body: "issuingCA:\n  cert: YWFhCg==\n  key: YmJiCg==",
+		},
+		{
+			kind: "EtcdCAConfig",
 			body: "issuingCA:\n  cert: YWFhCg==\n  key: YmJiCg==",
 		},
 	} {
