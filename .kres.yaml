@@ -862,6 +862,9 @@ spec:
     - source: https://raw.githubusercontent.com/siderolabs/talos/8d423986c4e1d896deaefb3e42f3f5454fb76f56/api/machine/storage.proto
       subdirectory: talos/machine/
       genGateway: true
+    - source: https://raw.githubusercontent.com/siderolabs/talos/8d423986c4e1d896deaefb3e42f3f5454fb76f56/api/machine/hypervisor.proto
+      subdirectory: talos/machine/
+      genGateway: true
     - source: https://raw.githubusercontent.com/cosi-project/specification/09c012d09660f694167adc12ec8a1e81cdc1bb41/proto/v1alpha1/resource.proto
       subdirectory: v1alpha1
       genGateway: true

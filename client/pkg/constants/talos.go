@@ -90,6 +90,8 @@ const (
 	_ = hypervisor.VirtualMachineStatusType
 	// tsgen:TalosVirtualMachinePowerOverrideType
 	_ = hypervisor.VirtualMachinePowerOverrideType
+	// tsgen:TalosVirtualMachineLifecycleType
+	_ = hypervisor.VirtualMachineLifecycleType
 
 	// Resource ids.
 	// tsgen:TalosNodenameID
@@ -104,6 +106,8 @@ const (
 	_ = runtime.MachineStatusID
 	// tsgen:TalosSystemInformationID
 	_ = hardware.SystemInformationID
+	// tsgen:TalosVirtualMachineLifecycleID
+	_ = hypervisor.VirtualMachineLifecycleID
 	// tsgen:TalosKubeSpanLinkName
 	_ = constants.KubeSpanLinkName
 
