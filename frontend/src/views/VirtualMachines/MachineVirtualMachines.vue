@@ -10,9 +10,15 @@ import { computed, ref } from 'vue'
 import WordHighlighter from 'vue-word-highlighter'
 
 import { Runtime } from '@/api/common/omni.pb'
-import { TalosHypervisorNamespace, TalosVirtualMachineSpecType } from '@/api/resources'
-import type { VirtualMachineSpecSpec } from '@/api/talos/hypervisor.pb'
+import {
+  TalosHypervisorNamespace,
+  TalosVirtualMachineLifecycleID,
+  TalosVirtualMachineLifecycleType,
+  TalosVirtualMachineSpecType,
+} from '@/api/resources'
+import type { VirtualMachineLifecycleSpec, VirtualMachineSpecSpec } from '@/api/talos/hypervisor.pb'
 import TButton from '@/components/Button/TButton.vue'
+import ConfirmModal from '@/components/Modals/ConfirmModal.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import TSelectList from '@/components/SelectList/TSelectList.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
@@ -21,10 +27,12 @@ import ResponsiveTable from '@/components/Table/ResponsiveTable.vue'
 import TableCell from '@/components/Table/TableCell.vue'
 import TAlert from '@/components/TAlert.vue'
 import TInput from '@/components/TInput/TInput.vue'
+import { useClusterPermissions } from '@/methods/auth'
 import { useResourceSearch } from '@/methods/resource/useResourceSearch'
 import { useResourceSort } from '@/methods/resource/useResourceSort'
 import { formatSince } from '@/methods/time'
 import { useResourceWatch } from '@/methods/useResourceWatch'
+import VirtualMachineActionsMenu from '@/views/VirtualMachines/components/VirtualMachineActionsMenu.vue'
 import VirtualMachineDetailCell from '@/views/VirtualMachines/components/VirtualMachineDetailCell.vue'
 import {
   filterVirtualMachines,
@@ -32,6 +40,11 @@ import {
   virtualMachineStateFilterOptions,
 } from '@/views/VirtualMachines/lib/filterVirtualMachines'
 import { injectMachineVirtualMachines } from '@/views/VirtualMachines/lib/machineVirtualMachines'
+import { useVirtualMachinePower } from '@/views/VirtualMachines/lib/useVirtualMachinePower'
+import {
+  type VirtualMachineAction,
+  virtualMachineActionItems,
+} from '@/views/VirtualMachines/lib/virtualMachineActions'
 import { virtualMachineLogsRoute } from '@/views/VirtualMachines/lib/virtualMachineRoutes'
 import {
   lacksGuestAgent,
@@ -60,6 +73,49 @@ const { data: specs } = useResourceWatch<VirtualMachineSpecSpec>(() => ({
   context: { node: machineId },
   skip: !supported.value,
 }))
+
+// Talos sets its shutdown deadline once the host starts stopping its VMs, to shut down or reboot,
+// and leaves it out until then. Power actions wait for the host to be back.
+const { data: lifecycle } = useResourceWatch<VirtualMachineLifecycleSpec>(() => ({
+  runtime: Runtime.Talos,
+  resource: {
+    namespace: TalosHypervisorNamespace,
+    type: TalosVirtualMachineLifecycleType,
+    id: TalosVirtualMachineLifecycleID,
+  },
+  context: { node: machineId },
+  skip: !supported.value,
+}))
+
+const { canPowerVirtualMachines } = useClusterPermissions(() => clusterId)
+
+const showActions = computed(
+  () => canPowerVirtualMachines.value && !lifecycle.value?.spec.shutdownDeadline,
+)
+
+const { run: runAction, requesting } = useVirtualMachinePower({
+  clusterId: () => clusterId,
+  machineId: () => machineId,
+})
+
+// One confirmation for every row. Closing it keeps the action, so its text stays while it fades out.
+const confirmation = ref<{ open: boolean; action: VirtualMachineAction; id: string }>()
+
+function selectAction(id: string, action: VirtualMachineAction) {
+  if (virtualMachineActionItems[action].confirm) {
+    confirmation.value = { open: true, action, id }
+  } else {
+    runAction(action, id)
+  }
+}
+
+async function confirmAction() {
+  if (!confirmation.value) return
+
+  const { action, id } = confirmation.value
+
+  if (await runAction(action, id)) confirmation.value.open = false
+}
 
 // Since counts in seconds, so a tick a second is enough
 const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 1000) })
@@ -144,9 +200,9 @@ const visibleRows = computed(() =>
         No virtual machines match the filter and status.
       </TAlert>
 
-      <!-- 70rem: the fixed columns take 54rem, which leaves Detail 16rem, room for most errors on
+      <!-- 72rem: the fixed columns take 56rem, which leaves Detail 16rem, room for most errors on
       a line or two -->
-      <ResponsiveTable v-else :rows="visibleRows" :row-key="(row) => row.id" :min-width-rem="70">
+      <ResponsiveTable v-else :rows="visibleRows" :row-key="(row) => row.id" :min-width-rem="72">
         <template #head>
           <TableCell th class="w-48">Name</TableCell>
           <TableCell th class="w-28">State</TableCell>
@@ -155,7 +211,7 @@ const visibleRows = computed(() =>
           <TableCell th class="w-20">Memory</TableCell>
           <TableCell th class="w-56">Addresses</TableCell>
           <TableCell th>Detail</TableCell>
-          <TableCell th class="w-28"><span class="sr-only">Actions</span></TableCell>
+          <TableCell th class="w-36"><span class="sr-only">Actions</span></TableCell>
         </template>
 
         <template #row="{ row }">
@@ -201,21 +257,29 @@ const visibleRows = computed(() =>
           </TableCell>
 
           <TableCell>
-            <TButton
-              is="router-link"
-              v-if="hasSerialLog(row)"
-              variant="secondary"
-              size="sm"
-              :to="logsRoute(row.id)"
-              :aria-label="`Serial log of ${row.id}`"
-            >
-              Serial log
-            </TButton>
+            <div class="flex items-center justify-end gap-tight">
+              <TButton
+                is="router-link"
+                v-if="hasSerialLog(row)"
+                variant="secondary"
+                size="sm"
+                :to="logsRoute(row.id)"
+                :aria-label="`Serial log of ${row.id}`"
+              >
+                Serial log
+              </TButton>
+
+              <VirtualMachineActionsMenu
+                v-if="showActions"
+                :row
+                @action="(action) => selectAction(row.id, action)"
+              />
+            </div>
           </TableCell>
         </template>
 
         <!-- Stacked: the name and state, the size and addresses, the detail if there is one, then
-        the time in state beside Serial log -->
+        the time in state beside Serial log and the menu -->
         <template #stacked="{ row }">
           <div class="flex flex-col gap-tight">
             <div class="flex items-start justify-between gap-tight">
@@ -247,21 +311,40 @@ const visibleRows = computed(() =>
                 {{ row.since && `${formatSince(row.since, now)} in this state` }}
               </p>
 
-              <TButton
-                is="router-link"
-                v-if="hasSerialLog(row)"
-                variant="secondary"
-                size="sm"
-                class="shrink-0"
-                :to="logsRoute(row.id)"
-                :aria-label="`Serial log of ${row.id}`"
-              >
-                Serial log
-              </TButton>
+              <div class="flex shrink-0 items-center gap-tight">
+                <TButton
+                  is="router-link"
+                  v-if="hasSerialLog(row)"
+                  variant="secondary"
+                  size="sm"
+                  :to="logsRoute(row.id)"
+                  :aria-label="`Serial log of ${row.id}`"
+                >
+                  Serial log
+                </TButton>
+
+                <VirtualMachineActionsMenu
+                  v-if="showActions"
+                  :row
+                  @action="(action) => selectAction(row.id, action)"
+                />
+              </div>
             </div>
           </div>
         </template>
       </ResponsiveTable>
     </template>
+
+    <ConfirmModal
+      v-if="confirmation"
+      v-model:open="confirmation.open"
+      :title="`${virtualMachineActionItems[confirmation.action].label} virtual machine`"
+      :action-label="virtualMachineActionItems[confirmation.action].label"
+      :loading="requesting"
+      @confirm="confirmAction"
+    >
+      <template #description>{{ confirmation.id }}</template>
+      <p class="max-w-md text-xs">{{ virtualMachineActionItems[confirmation.action].confirm }}</p>
+    </ConfirmModal>
   </PageContainer>
 </template>

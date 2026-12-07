@@ -4,14 +4,23 @@
 // included in the LICENSE file.
 import { createWatchStreamHandler } from '@mocks/helpers'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { delay, http, HttpResponse } from 'msw'
 
+import type { Resource } from '@/api/grpc'
+import type { GetRequest, GetResponse } from '@/api/omni/resources/resources.pb'
+import type { ClusterPermissionsSpec } from '@/api/omni/specs/virtual.pb'
 import {
+  ClusterPermissionsType,
   TalosHypervisorNamespace,
+  TalosVirtualMachineLifecycleID,
+  TalosVirtualMachineLifecycleType,
   TalosVirtualMachinePowerOverrideType,
   TalosVirtualMachineSpecType,
   TalosVirtualMachineStatusType,
+  VirtualNamespace,
 } from '@/api/resources'
 import type {
+  VirtualMachineLifecycleSpec,
   VirtualMachinePowerOverrideSpec,
   VirtualMachineSpecSpec,
   VirtualMachineStatusSpec,
@@ -62,6 +71,35 @@ const virtualMachineHandlers = (vms: MockVirtualMachine[]) => [
     vms.flatMap(({ id, override }) => (override ? [{ id, spec: override }] : [])),
   ),
 ]
+
+const lifecycleHandler = (spec: VirtualMachineLifecycleSpec = {}) =>
+  watchHandler(TalosVirtualMachineLifecycleType, [{ id: TalosVirtualMachineLifecycleID, spec }])
+
+const clusterPermissionsHandler = (canPowerVirtualMachines: boolean) =>
+  http.post<never, GetRequest, GetResponse>(
+    '/omni.resources.ResourceService/Get',
+    async ({ request }) => {
+      const { id, type, namespace } = await request.clone().json()
+
+      if (type !== ClusterPermissionsType || namespace !== VirtualNamespace) return
+
+      return HttpResponse.json({
+        body: JSON.stringify({
+          metadata: { namespace, type, id },
+          spec: { can_power_virtual_machines: canPowerVirtualMachines },
+        } satisfies Resource<ClusterPermissionsSpec>),
+      })
+    },
+  )
+
+// Talos answers at once and the VM changes state later, so the mock just answers
+const powerHandlers = ['Start', 'Stop', 'Reboot'].map((method) =>
+  http.post(`/machine.HypervisorService/${method}`, async () => {
+    await delay()
+
+    return HttpResponse.json({})
+  }),
+)
 
 const spec = (
   cpus: number,
@@ -123,6 +161,19 @@ const virtualMachines: MockVirtualMachine[] = [
     },
     spec: spec(2, 4),
   },
+  {
+    // Asked to shut down, which a guest with no OS never does
+    id: 'blank-installer',
+    inStateFor: 3 * 60,
+    status: {
+      stage: 'pending',
+      powerState: 'running',
+      error:
+        "the guest has been asked to power itself off and has not done so yet; stop the virtual machine again with force to power it off without the guest's cooperation. Its disks stay held until it is off",
+    },
+    spec: spec(2, 4, { agent: false }),
+    override: { powerState: 'stopped', stopRequest: 'graceful/2' },
+  },
 ]
 
 const meta: Meta<typeof MachineVirtualMachines> = {
@@ -140,7 +191,12 @@ const meta: Meta<typeof MachineVirtualMachines> = {
     }),
   ],
   beforeEach({ msw }) {
-    msw.use(...virtualMachineHandlers([]))
+    msw.use(
+      ...virtualMachineHandlers([]),
+      lifecycleHandler(),
+      clusterPermissionsHandler(true),
+      ...powerHandlers,
+    )
   },
 }
 
@@ -157,6 +213,24 @@ export const Default: Story = {
 export const Narrow: Story = {
   ...Default,
   globals: { viewport: { value: 'mobile2', isRotated: false } },
+}
+
+/** No access to change the cluster, so no menus. Its own cluster, as permissions are cached by it. */
+export const ReadOnly: Story = {
+  args: { clusterId: 'read-only' },
+  beforeEach({ msw }) {
+    msw.use(...virtualMachineHandlers(virtualMachines), clusterPermissionsHandler(false))
+  },
+}
+
+/** The host has started stopping its VMs, so the menus are gone until it's back */
+export const HostShuttingDown: Story = {
+  beforeEach({ msw }) {
+    msw.use(
+      ...virtualMachineHandlers(virtualMachines),
+      lifecycleHandler({ shutdownDeadline: new Date(Date.now() + 60_000).toISOString() }),
+    )
+  },
 }
 
 export const NoVirtualMachines: Story = {}

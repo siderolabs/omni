@@ -9,6 +9,7 @@ import { computed } from 'vue'
 import WordHighlighter from 'vue-word-highlighter'
 
 import StatusGlyph from '@/components/Status/StatusGlyph.vue'
+import { gracefulStopPending } from '@/views/VirtualMachines/lib/virtualMachineActions'
 import {
   overrideText,
   type VirtualMachineRow,
@@ -34,6 +35,11 @@ const override = computed(() => overrideText(row))
       highlight-class="search-match"
       class="font-mono wrap-anywhere"
     />
+  </span>
+
+  <!-- In place of Talos's long message for this case; its advice, a force stop, is in the row menu -->
+  <span v-else-if="gracefulStopPending(row)" class="block">
+    Waiting for the guest to power off. Force stop it if it doesn't.
   </span>
 
   <!-- Otherwise neutral: what a pending VM is waiting for, or why one is unknown, e.g. "domain
