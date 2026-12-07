@@ -18,6 +18,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
+	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/helpers"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/internal/mappers"
 )
 
@@ -44,6 +45,8 @@ func NewMachineSetDestroyStatusController() *MachineSetDestroyStatusController {
 				if machineSet.Metadata().Phase() != resource.PhaseTearingDown {
 					return xerrors.NewTaggedf[qtransform.SkipReconcileTag]("not tearing down")
 				}
+
+				helpers.CopyLabels(machineSet, machineSetDestroyStatus, omni.LabelCluster)
 
 				cmStatuses, err := r.List(
 					ctx, omni.NewClusterMachineStatus("").Metadata(),

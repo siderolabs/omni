@@ -236,9 +236,11 @@ func checkOwner(ctx context.Context, owner string) error {
 // getValidation checks a get of a resource, which is nil when it does not exist.
 func getValidation(st state.State) validated.GetValidation {
 	return func(ctx context.Context, ptr resource.Pointer, res resource.Resource, _ ...state.GetOption) error {
-		// when the resource does not exist, the pointer decides between NotFound and PermissionDenied
+		// The ID in the request says which cluster it is about, also when the resource does not exist, so that the pointer
+		// decides between NotFound and PermissionDenied. The resource is needed only for its cluster label. Its own ID can
+		// differ from the one in the request: a KubernetesUsage is served with the UUID of the cluster after the cluster ID.
 		clusterID := clusterIDFromPointer(ptr)
-		if res != nil {
+		if res != nil && authz.LookupResourceType(ptr.Type()).Cluster == authz.ClusterByLabel {
 			clusterID = clusterIDFromMetadata(res.Metadata())
 		}
 

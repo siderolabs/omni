@@ -24,9 +24,7 @@ resources:
       - DefaultJoinTokens.omni.sidero.dev
       - EtcdAuditResults.omni.sidero.dev
       - EtcdBackupEncryptions.omni.sidero.dev
-      - EtcdBackupOverallStatuses.omni.sidero.dev
       - EtcdBackupS3Configs.omni.sidero.dev
-      - EtcdBackupStoreStatuses.omni.sidero.dev
       - GRPCTunnelConfigs.omni.sidero.dev
       - Identities.omni.sidero.dev
       - IdentityLabelRules.omni.sidero.dev
@@ -50,7 +48,6 @@ resources:
       - MachineRequestSetStatuses.omni.sidero.dev
       - MachineRequestSets.omni.sidero.dev
       - MachineSetConfigStatuses.omni.sidero.dev
-      - MachineSetDestroyStatuses.omni.sidero.dev
       - NodeUniqueTokens.omni.sidero.dev
       - PendingMachineStatuses.omni.sidero.dev
       - PendingMachines.omni.sidero.dev
@@ -113,6 +110,8 @@ resources:
       - AuthConfigs.omni.sidero.dev
       - ClusterMetrics.omni.sidero.dev
       - ClusterStatusMetrics.omni.sidero.dev
+      - EtcdBackupOverallStatuses.omni.sidero.dev
+      - EtcdBackupStoreStatuses.omni.sidero.dev
       - EulaAcceptances.omni.sidero.dev
       - FeaturesConfigs.omni.sidero.dev
       - InstallationMedias.omni.sidero.dev
@@ -290,6 +289,7 @@ resources:
       - MachineInstallDiskStatuses.omni.sidero.dev
       - MachineOperationStatuses.omni.sidero.dev
       - MachinePendingUpdates.omni.sidero.dev
+      - MachineSetDestroyStatuses.omni.sidero.dev
       - MachineSetNodes.omni.sidero.dev
       - MachineSetStatuses.omni.sidero.dev
       - MachineSets.omni.sidero.dev
@@ -389,15 +389,15 @@ resources:
       - KubernetesUsages.omni.sidero.dev
     cases:
       - case: the resource "cluster-a"
-        denied: [watch, create]
-        unsupported: [get, update, destroy]
+        denied: [create]
+        unsupported: [get, watch, update, destroy]
       - case: a resource which does not exist
         denied: [watch, create]
         unsupported: [get, update, destroy]
       - case: all resources
         denied: [list, watch]
       - case: all resources in cluster-a
-        denied: [list, watch]
+        unsupported: [list, watch]
       - case: all resources in cluster-b
         denied: [list, watch]
       - case: all resources in cluster-a or cluster-b

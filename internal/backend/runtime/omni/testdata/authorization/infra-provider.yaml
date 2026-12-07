@@ -48,10 +48,8 @@ resources:
       - DryRunStatuses.omni.sidero.dev
       - EtcdAuditResults.omni.sidero.dev
       - EtcdBackupEncryptions.omni.sidero.dev
-      - EtcdBackupOverallStatuses.omni.sidero.dev
       - EtcdBackupS3Configs.omni.sidero.dev
       - EtcdBackupStatuses.omni.sidero.dev
-      - EtcdBackupStoreStatuses.omni.sidero.dev
       - EtcdManualBackups.omni.sidero.dev
       - ExposedServices.omni.sidero.dev
       - ExtensionsConfigurations.omni.sidero.dev
@@ -179,6 +177,8 @@ resources:
       - ClusterMetrics.omni.sidero.dev
       - ClusterStatusMetrics.omni.sidero.dev
       - ConnectionParams.omni.sidero.dev
+      - EtcdBackupOverallStatuses.omni.sidero.dev
+      - EtcdBackupStoreStatuses.omni.sidero.dev
       - EulaAcceptances.omni.sidero.dev
       - FeaturesConfigs.omni.sidero.dev
       - InstallationMedias.omni.sidero.dev

@@ -28,6 +28,7 @@ import (
 	authres "github.com/siderolabs/omni/client/pkg/omni/resources/auth"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/infra"
 	omnires "github.com/siderolabs/omni/client/pkg/omni/resources/omni"
+	"github.com/siderolabs/omni/client/pkg/omni/resources/virtual"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/validated"
 	"github.com/siderolabs/omni/internal/pkg/auth"
@@ -115,6 +116,49 @@ func TestCheckForKindAccessClusterTerms(t *testing.T) {
 			assert.Equal(t, codes.PermissionDenied, status.Code(err), "unexpected error: %v", err)
 		})
 	}
+}
+
+// kubernetesUsageState serves every KubernetesUsage the way the virtual state does: with the UUID of the cluster
+// after the cluster ID in the ID of the resource.
+type kubernetesUsageState struct {
+	state.CoreState
+}
+
+func (kubernetesUsageState) Get(_ context.Context, ptr resource.Pointer, _ ...state.GetOption) (resource.Resource, error) {
+	return virtual.NewKubernetesUsage(ptr.ID() + "/some-uuid"), nil
+}
+
+// TestKubernetesUsageOfCluster checks that access to a cluster is enough to get its KubernetesUsage,
+// although the resource is served with another ID than the one in the request.
+func TestKubernetesUsageOfCluster(t *testing.T) {
+	t.Parallel()
+
+	const identity = "user-1@example.com"
+
+	st := state.WrapCore(inmem.NewState())
+
+	accessPolicy := authres.NewAccessPolicy()
+	accessPolicy.TypedSpec().Value.Rules = []*specs.AccessPolicyRule{
+		{
+			Users:    []string{identity},
+			Clusters: []string{"cluster1"},
+			Role:     string(role.Reader),
+		},
+	}
+
+	require.NoError(t, st.Create(t.Context(), accessPolicy))
+	require.NoError(t, st.Create(t.Context(), authres.NewIdentity(identity)))
+
+	ctx := ctxstore.WithValue(t.Context(), auth.RoleContextKey{Role: role.None})
+	ctx = ctxstore.WithValue(ctx, auth.IdentityContextKey{Identity: identity})
+
+	usages := state.WrapCore(validated.NewState(kubernetesUsageState{CoreState: st}, omni.AuthorizationValidationOptions(st)...))
+
+	_, err := usages.Get(ctx, virtual.NewKubernetesUsage("cluster1").Metadata())
+	assert.NoError(t, err)
+
+	_, err = usages.Get(ctx, virtual.NewKubernetesUsage("cluster2").Metadata())
+	assert.Equal(t, codes.PermissionDenied, status.Code(err), "unexpected error: %v", err)
 }
 
 // TestKernelArgsIsNotClusterScoped verifies that a cluster label on a KernelArgs resource does not

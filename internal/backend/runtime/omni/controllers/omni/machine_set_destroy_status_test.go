@@ -37,6 +37,7 @@ func TestMachineSetDestroyStatusController(t *testing.T) {
 		},
 		func(ctx context.Context, testContext testutils.TestContext) {
 			machineSet := omni.NewMachineSet("ms1")
+			machineSet.Metadata().Labels().Set(omni.LabelCluster, "cluster1")
 			machineSet.Metadata().Finalizers().Add("foo") // put a finalizer to mimic the machine set teardown
 			require.NoError(t, testContext.State.Create(ctx, machineSet))
 
@@ -57,6 +58,9 @@ func TestMachineSetDestroyStatusController(t *testing.T) {
 
 			rtestutils.AssertResource(ctx, t, testContext.State, machineSet.Metadata().ID(), func(res *omni.MachineSetDestroyStatus, asrt *assert.Assertions) {
 				asrt.Equal("Destroying: 2 machines", res.TypedSpec().Value.Phase)
+
+				cluster, _ := res.Metadata().Labels().Get(omni.LabelCluster)
+				asrt.Equal("cluster1", cluster)
 			})
 
 			rtestutils.Destroy[*omni.ClusterMachineStatus](ctx, t, testContext.State, []string{"cm0"})
