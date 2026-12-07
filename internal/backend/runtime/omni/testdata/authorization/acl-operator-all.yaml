@@ -137,7 +137,6 @@ resources:
       - MachineStatusMetrics.omni.sidero.dev
       - Namespaces.meta.cosi.dev
       - Notifications.omni.sidero.dev
-      - OngoingTasks.omni.sidero.dev
       - ResourceDefinitions.meta.cosi.dev
       - SysVersions.system.sidero.dev
       - TalosExtensions.omni.sidero.dev
@@ -471,6 +470,7 @@ resources:
       - MachineInstallDiskStatuses.omni.sidero.dev
       - MachineOperationStatuses.omni.sidero.dev
       - MachineUpgradeStatuses.omni.sidero.dev
+      - OngoingTasks.omni.sidero.dev
       - SchematicConfigurations.omni.sidero.dev
     cases:
       - case: a resource in cluster-a

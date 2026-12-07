@@ -110,6 +110,7 @@ resources:
       - NodeForceDestroyRequests.omni.sidero.dev
       - NodeUniqueTokenStatuses.omni.sidero.dev
       - NodeUniqueTokens.omni.sidero.dev
+      - OngoingTasks.omni.sidero.dev
       - PendingMachineStatuses.omni.sidero.dev
       - PendingMachines.omni.sidero.dev
       - PublicKeyLastActives.omni.sidero.dev
@@ -187,7 +188,6 @@ resources:
       - Machines.omni.sidero.dev
       - Namespaces.meta.cosi.dev
       - Notifications.omni.sidero.dev
-      - OngoingTasks.omni.sidero.dev
       - ResourceDefinitions.meta.cosi.dev
       - SiderolinkAPIConfigs.omni.sidero.dev
       - SysVersions.system.sidero.dev

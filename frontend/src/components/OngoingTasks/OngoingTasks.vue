@@ -6,21 +6,26 @@ included in the LICENSE file.
 -->
 <script setup lang="ts">
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
+import { Code } from '@/api/google/rpc/code.pb'
 import IconButton from '@/components/Button/IconButton.vue'
 import TButton from '@/components/Button/TButton.vue'
 import TIcon from '@/components/Icon/TIcon.vue'
 import { useOngoingTasks } from '@/methods/ongoingTasks'
 import { formatISO } from '@/methods/time'
 
-const { data } = useOngoingTasks()
+const { data, errCode } = useOngoingTasks()
+
+// The list of all tasks is refused to a user who cannot read all clusters and all machines.
+// There is nothing to show then, and "No tasks" would be wrong.
+const canListTasks = computed(() => errCode.value !== Code.PERMISSION_DENIED)
 
 const dropdownOpen = ref(false)
 </script>
 
 <template>
-  <PopoverRoot v-model:open="dropdownOpen">
+  <PopoverRoot v-if="canListTasks" v-model:open="dropdownOpen">
     <PopoverTrigger>
       <TButton
         variant="subtle"
