@@ -49,6 +49,7 @@ message ClusterPermissionsSpec {
   bool can_manage_kernel_args = 16;
   bool can_read_machine_pending_updates = 17;
   bool can_read_kubernetes_manifests = 18;
+  bool can_power_virtual_machines = 19;
 }
 
 message LabelsCompletionSpec {

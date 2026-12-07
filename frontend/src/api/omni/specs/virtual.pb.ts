@@ -60,6 +60,7 @@ export type ClusterPermissionsSpec = {
   can_manage_kernel_args?: boolean
   can_read_machine_pending_updates?: boolean
   can_read_kubernetes_manifests?: boolean
+  can_power_virtual_machines?: boolean
 }
 
 export type LabelsCompletionSpecValues = {

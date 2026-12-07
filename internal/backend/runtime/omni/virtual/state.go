@@ -369,6 +369,9 @@ func (v *State) clusterPermissions(ctx context.Context, ptr resource.Pointer) (*
 	// All three ask for the same access.
 	spec.CanRebootMachines = can(authz.Talos, authz.Update)
 
+	// the same check as the Talos API for HypervisorService Start, Stop and Reboot
+	spec.CanPowerVirtualMachines = can(authz.Talos, authz.Update)
+
 	// the same check as the GetSupportBundle RPC
 	spec.CanDownloadSupportBundle = authz.CheckOperation(subject, authz.ClusterDiagnostics, cluster) == nil
 

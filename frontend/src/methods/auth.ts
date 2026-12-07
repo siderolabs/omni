@@ -120,6 +120,7 @@ export function useClusterPermissions(cluster: MaybeRefOrGetter<string | undefin
     canReadConfigPatches: computed(() => spec.value?.can_read_config_patches ?? false),
     canManageConfigPatches: computed(() => spec.value?.can_manage_config_patches ?? false),
     canRebootMachines: computed(() => spec.value?.can_reboot_machines ?? false),
+    canPowerVirtualMachines: computed(() => spec.value?.can_power_virtual_machines ?? false),
     canRemoveMachines: computed(() => spec.value?.can_remove_machines ?? false),
     canManageClusterFeatures: computed(() => spec.value?.can_manage_cluster_features ?? false),
     canReadMachineConfig: computed(() => spec.value?.can_read_machine_config ?? false),

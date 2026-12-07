@@ -799,6 +799,7 @@ flags:
     can_manage_kernel_args: true
     can_read_machine_pending_updates: true
     can_read_kubernetes_manifests: true
+    can_power_virtual_machines: true
   ClusterPermissions.omni.sidero.dev of cluster-b:
     can_add_machines: true
     can_remove_machines: true
@@ -818,3 +819,4 @@ flags:
     can_manage_kernel_args: true
     can_read_machine_pending_updates: true
     can_read_kubernetes_manifests: true
+    can_power_virtual_machines: true

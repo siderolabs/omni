@@ -565,6 +565,7 @@ flags:
     can_manage_kernel_args: unauthenticated
     can_read_machine_pending_updates: unauthenticated
     can_read_kubernetes_manifests: unauthenticated
+    can_power_virtual_machines: unauthenticated
   ClusterPermissions.omni.sidero.dev of cluster-b:
     can_add_machines: unauthenticated
     can_remove_machines: unauthenticated
@@ -584,3 +585,4 @@ flags:
     can_manage_kernel_args: unauthenticated
     can_read_machine_pending_updates: unauthenticated
     can_read_kubernetes_manifests: unauthenticated
+    can_power_virtual_machines: unauthenticated
