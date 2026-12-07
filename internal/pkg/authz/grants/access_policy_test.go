@@ -95,3 +95,36 @@ func TestFromAccessPolicyMatchesCheck(t *testing.T) {
 		assert.Equal(t, result.MatchesAllClusters && result.Role.Check(role.Reader) == nil, canListAll, "%s lists all clusters", id)
 	}
 }
+
+// TestFromAccessPolicyInfraProvider checks that an access policy rule which matches every identity gives nothing to an infra provider.
+func TestFromAccessPolicyInfraProvider(t *testing.T) {
+	t.Parallel()
+
+	policy := &specs.AccessPolicySpec{
+		UserGroups: map[string]*specs.AccessPolicyUserGroup{
+			"everyone": {Users: []*specs.AccessPolicyUserGroup_User{{Match: "*"}}},
+		},
+		Rules: []*specs.AccessPolicyRule{
+			{
+				Users:    []string{"group/everyone"},
+				Clusters: []string{"dev"},
+				Role:     string(role.Operator),
+				Kubernetes: &specs.AccessPolicyRule_Kubernetes{
+					Impersonate: &specs.AccessPolicyRule_Kubernetes_Impersonate{Groups: []string{"developers"}},
+				},
+			},
+		},
+	}
+
+	userGrants, err := grants.FromAccessPolicy(policy, authres.NewIdentity("user@example.org").Metadata())
+	require.NoError(t, err)
+	assert.NotEmpty(t, userGrants)
+
+	serviceAccountGrants, err := grants.FromAccessPolicy(policy, authres.NewIdentity("ci@serviceaccount.omni.sidero.dev").Metadata())
+	require.NoError(t, err)
+	assert.NotEmpty(t, serviceAccountGrants)
+
+	providerGrants, err := grants.FromAccessPolicy(policy, authres.NewIdentity("aws-1@infra-provider.serviceaccount.omni.sidero.dev").Metadata())
+	require.NoError(t, err)
+	assert.Empty(t, providerGrants)
+}
