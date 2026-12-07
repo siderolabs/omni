@@ -141,7 +141,7 @@ func applyConfigFromBytes(ctx context.Context, client *client.Client, serverInfo
 		}
 
 		if err != nil {
-			return withUpdateHint(err, serverInfo)
+			return withVersionHint(err, serverInfo)
 		}
 
 		resources = append(resources, res.Resource())
@@ -184,18 +184,18 @@ func applyConfigFromBytes(ctx context.Context, client *client.Client, serverInfo
 	return nil
 }
 
-// withUpdateHint adds a hint to update omnictl to a decoding error when the backend is at least one minor release ahead,
-// as resource types added after the omnictl release are not registered in it.
-func withUpdateHint(err error, serverInfo access.ServerInfo) error {
+// withVersionHint adds a hint to a decoding error when omnictl and the backend differ in major or minor version,
+// as a resource type added or removed in between is registered in only one of them.
+func withVersionHint(err error, serverInfo access.ServerInfo) error {
 	clientVersion, parseErr := semver.ParseTolerant(version.Tag)
 	backendVersion := serverInfo.Version
-	backendNewer := backendVersion.Major > clientVersion.Major || (backendVersion.Major == clientVersion.Major && backendVersion.Minor > clientVersion.Minor)
 
-	if parseErr != nil || !backendNewer {
+	if parseErr != nil || (clientVersion.Major == backendVersion.Major && clientVersion.Minor == backendVersion.Minor) {
 		return err
 	}
 
-	return fmt.Errorf("%w (omnictl %s is older than the backend %s, update omnictl if the resource type is newer)", err, clientVersion, backendVersion)
+	return fmt.Errorf("%w (omnictl %s differs from the backend %s, the resource type might be registered in only one of them, use a matching omnictl)",
+		err, clientVersion, backendVersion)
 }
 
 type options struct {
