@@ -57,6 +57,7 @@ Tests bumping the version contract of a cluster after each Talos minor upgrade.`
 			talosVersion = nextTalosVersion
 
 			t.Run("TalosUpgradeTo"+talosVersion+"ShouldSucceed", assertTalosUpgrade(t.Context(), st, clusterName, talosVersion))
+			t.Run("ClusterBootstrapManifestSyncShouldBeSuccessful", KubernetesBootstrapManifestSync(t.Context(), options.omniClient.Management(), clusterName))
 
 			assertClusterAndAPIReady(t, clusterName, options, withTalosVersion(talosVersion), withKubernetesVersion(kubernetesVersion))
 
@@ -100,6 +101,7 @@ Tests a version contract bump from the stable Talos version, and a bump down.`)
 		createVersionContractTestCluster(t, options, clusterName, stableVersion, "", kubernetesVersion)
 
 		t.Run("TalosUpgradeShouldSucceed", assertTalosUpgrade(t.Context(), st, clusterName, defaultVersion))
+		t.Run("ClusterBootstrapManifestSyncShouldBeSuccessful", KubernetesBootstrapManifestSync(t.Context(), options.omniClient.Management(), clusterName))
 
 		assertClusterAndAPIReady(t, clusterName, options, withTalosVersion(defaultVersion), withKubernetesVersion(kubernetesVersion))
 
