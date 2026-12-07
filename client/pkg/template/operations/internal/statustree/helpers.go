@@ -45,7 +45,7 @@ func clusterPhaseString(phase specs.ClusterStatusSpec_Phase) string {
 	return c(phaseString)
 }
 
-// clusterVersionContractString is empty unless the version contract is older than the Talos minor of the cluster.
+// clusterVersionContractString is empty unless the config contract is older than the Talos minor of the cluster.
 func clusterVersionContractString(clusterStatus *omni.ClusterStatus) string {
 	contract, err := config.ParseContractFromVersion(clusterStatus.TypedSpec().Value.ConfigVersionContract)
 	if err != nil {
@@ -61,7 +61,7 @@ func clusterVersionContractString(clusterStatus *omni.ClusterStatus) string {
 		return ""
 	}
 
-	return " " + color.HiYellowString("Version Contract %s", contract)
+	return " " + color.HiYellowString("Talos Config Contract %s", contract)
 }
 
 func kubernetesUpgradePhaseString(phase specs.KubernetesUpgradeStatusSpec_Phase) string {

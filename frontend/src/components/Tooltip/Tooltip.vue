@@ -68,6 +68,7 @@ const align = computed(() => {
       :delay-duration
       :open
       :disabled="disabled || (!description && !$slots.description)"
+      ignore-non-keyboard-focus
     >
       <TooltipTrigger as-child>
         <slot></slot>
@@ -78,11 +79,12 @@ const align = computed(() => {
           class="z-110 max-w-(--reka-tooltip-content-available-width) rounded border border-border-default bg-surface-raised p-compact text-xs text-content-default"
           :side-offset="offsetDistance"
           :align-offset="offsetSkid"
+          :collision-padding="16"
           :align
           :side
         >
           <slot name="description">
-            <p class="whitespace-pre">{{ description }}</p>
+            <p class="wrap-break-word whitespace-pre-wrap">{{ description }}</p>
           </slot>
         </TooltipContent>
       </TooltipPortal>

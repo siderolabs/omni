@@ -63,7 +63,7 @@ func NewKubernetesUpgradeStatusController() *KubernetesUpgradeStatusController {
 
 				vc, err := config.ParseContractFromVersion(clusterConfigVersion.TypedSpec().Value.Version)
 				if err != nil {
-					return fmt.Errorf("failed to parse version contract: %w", err)
+					return fmt.Errorf("failed to parse Talos config contract: %w", err)
 				}
 
 				// before the lock check, so the dry runs of a locked cluster see the patches after a contract bump

@@ -413,7 +413,7 @@ func TestClusterValidation(t *testing.T) { //nolint:gocognit,maintidx
 				},
 				shouldFail:    true,
 				errorIs:       validated.IsValidationError,
-				errorContains: "the Talos version cannot be older than the version contract \"v1.5\" of the cluster",
+				errorContains: "the Talos version cannot be older than the Talos config contract \"v1.5\" of the cluster",
 			},
 			{
 				name: "talos and kubernetes update at the same time",
@@ -770,7 +770,7 @@ func TestClusterUseEmbeddedDiscoveryServiceValidation(t *testing.T) {
 		err := st.Create(ctx, cluster)
 
 		require.True(t, validated.IsValidationError(err), "expected validation error")
-		assert.ErrorContains(t, err, "version contract 1.14 or newer")
+		assert.ErrorContains(t, err, "Talos config contract 1.14 or newer")
 	})
 
 	t.Run("disabling public accepted on Talos 1.14+", func(t *testing.T) {
@@ -823,7 +823,7 @@ func TestClusterUseEmbeddedDiscoveryServiceValidation(t *testing.T) {
 		err := st.Create(ctx, cluster)
 
 		require.True(t, validated.IsValidationError(err), "expected validation error")
-		assert.ErrorContains(t, err, "version contract 1.14 or newer")
+		assert.ErrorContains(t, err, "Talos config contract 1.14 or newer")
 	})
 
 	t.Run("disabling public rejected on Talos < 1.14 even without embedded", func(t *testing.T) {
@@ -849,7 +849,7 @@ func TestClusterUseEmbeddedDiscoveryServiceValidation(t *testing.T) {
 		err := st.Create(ctx, cluster)
 
 		require.True(t, validated.IsValidationError(err), "expected validation error")
-		assert.ErrorContains(t, err, "version contract 1.14 or newer")
+		assert.ErrorContains(t, err, "Talos config contract 1.14 or newer")
 	})
 
 	t.Run("disabling public rejected when cluster was created before 1.14", func(t *testing.T) {
@@ -885,7 +885,7 @@ func TestClusterUseEmbeddedDiscoveryServiceValidation(t *testing.T) {
 		err := st.Update(ctx, cluster)
 
 		require.True(t, validated.IsValidationError(err), "expected validation error")
-		assert.ErrorContains(t, err, "version contract 1.14 or newer")
+		assert.ErrorContains(t, err, "Talos config contract 1.14 or newer")
 	})
 
 	t.Run("disabling discovery entirely rejected on Talos 1.14+", func(t *testing.T) {

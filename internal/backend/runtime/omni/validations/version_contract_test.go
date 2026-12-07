@@ -96,22 +96,22 @@ func TestClusterVersionContract(t *testing.T) {
 		{
 			name:        "patch version",
 			contract:    "1.14.6",
-			expectedErr: `invalid version contract "1.14.6"`,
+			expectedErr: `invalid Talos config contract "1.14.6"`,
 		},
 		{
 			name:        "without the v prefix",
 			contract:    "1.14",
-			expectedErr: `invalid version contract "1.14"`,
+			expectedErr: `invalid Talos config contract "1.14"`,
 		},
 		{
 			name:        "not a version",
 			contract:    "latest",
-			expectedErr: `invalid version contract "latest"`,
+			expectedErr: `invalid Talos config contract "latest"`,
 		},
 		{
 			name:        "older than the initial contract",
 			contract:    "v1.12",
-			expectedErr: `cannot be older than the initial version contract "v1.13"`,
+			expectedErr: `cannot be older than the initial config contract "v1.13"`,
 		},
 		{
 			name:        "newer than the Talos minor of the cluster",
@@ -162,13 +162,13 @@ func TestClusterVersionContract(t *testing.T) {
 			name:        "below 1.14 with the public discovery service disabled",
 			modify:      func(s *setup) { s.initialVersion, s.existingContract, s.disablePublic = "v1.13", "v1.14", true },
 			contract:    "v1.13",
-			expectedErr: "version contract 1.14 or newer",
+			expectedErr: "Talos config contract 1.14 or newer",
 		},
 		{
 			name:        "bump back by destroying the version contract with the public discovery service disabled",
 			modify:      func(s *setup) { s.existingContract, s.disablePublic = "v1.14", true },
 			contract:    "",
-			expectedErr: "version contract 1.14 or newer",
+			expectedErr: "Talos config contract 1.14 or newer",
 		},
 		{
 			name:        "below 1.15 with a machine set without Kubernetes",
@@ -192,7 +192,7 @@ func TestClusterVersionContract(t *testing.T) {
 			name:        "Talos downgrade below the version contract",
 			modify:      func(s *setup) { s.existingContract = "v1.14" },
 			update:      func(c *omnires.Cluster) { c.TypedSpec().Value.TalosVersion = "1.13.5" },
-			expectedErr: `the Talos version cannot be older than the version contract "v1.14" of the cluster`,
+			expectedErr: `the Talos version cannot be older than the Talos config contract "v1.14" of the cluster`,
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -338,14 +338,14 @@ func TestClusterVersionContractEmptyVersion(t *testing.T) {
 	innerSt := state.WrapCore(inmem.NewState())
 	st := validated.NewState(innerSt, validations.ClusterConfigVersionContractValidationOptions(innerSt)...)
 
-	require.ErrorContains(t, st.Create(ctx, omnires.NewClusterConfigVersionContract("created-empty")), `invalid version contract ""`)
+	require.ErrorContains(t, st.Create(ctx, omnires.NewClusterConfigVersionContract("created-empty")), `invalid Talos config contract ""`)
 
 	contract := omnires.NewClusterConfigVersionContract("updated-empty")
 	contract.TypedSpec().Value.Version = "v1.12"
 	require.NoError(t, st.Create(ctx, contract))
 
 	contract.TypedSpec().Value.Version = ""
-	require.ErrorContains(t, st.Update(ctx, contract), `invalid version contract ""`)
+	require.ErrorContains(t, st.Update(ctx, contract), `invalid Talos config contract ""`)
 }
 
 func TestClusterVersionContractOnCreate(t *testing.T) {
@@ -362,7 +362,7 @@ func TestClusterVersionContractOnCreate(t *testing.T) {
 		{name: "older", contract: "v1.12"},
 		{name: "newer", contract: "v1.15", expectedErr: `cannot be newer than "v1.14"`},
 		{name: "below the minimum", contract: "v1.2", expectedErr: `cannot be older than "v1.3"`},
-		{name: "invalid", contract: "1.14.6", expectedErr: "invalid version contract"},
+		{name: "invalid", contract: "1.14.6", expectedErr: "invalid Talos config contract"},
 		{name: "import initial minor", contract: "v1.12", importing: true},
 		{name: "import talos minor", contract: "v1.14", importing: true, expectedErr: `imported cluster must be "v1.12"`},
 	} {

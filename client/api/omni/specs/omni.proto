@@ -612,6 +612,9 @@ message ClusterMachineStatusSpec {
 
   // KubernetesEnabled is true if the machine runs Kubernetes.
   bool kubernetes_enabled = 10;
+
+  // VersionContract is copied from the cluster machine config status.
+  string version_contract = 11;
 }
 
 // Machines counts the number of machines in a set including health status.

@@ -895,6 +895,7 @@ func (m *ClusterMachineStatusSpec) CloneVT() *ClusterMachineStatusSpec {
 	r.IsRemoved = m.IsRemoved
 	r.ProvisionStatus = m.ProvisionStatus.CloneVT()
 	r.KubernetesEnabled = m.KubernetesEnabled
+	r.VersionContract = m.VersionContract
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = make([]byte, len(m.unknownFields))
 		copy(r.unknownFields, m.unknownFields)
@@ -4840,6 +4841,9 @@ func (this *ClusterMachineStatusSpec) EqualVT(that *ClusterMachineStatusSpec) bo
 		return false
 	}
 	if this.KubernetesEnabled != that.KubernetesEnabled {
+		return false
+	}
+	if this.VersionContract != that.VersionContract {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -11119,6 +11123,13 @@ func (m *ClusterMachineStatusSpec) MarshalToSizedBufferVT(dAtA []byte) (int, err
 	if m.unknownFields != nil {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
+	}
+	if len(m.VersionContract) > 0 {
+		i -= len(m.VersionContract)
+		copy(dAtA[i:], m.VersionContract)
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.VersionContract)))
+		i--
+		dAtA[i] = 0x5a
 	}
 	if m.KubernetesEnabled {
 		i--
@@ -19606,6 +19617,10 @@ func (m *ClusterMachineStatusSpec) SizeVT() (n int) {
 	}
 	if m.KubernetesEnabled {
 		n += 2
+	}
+	l = len(m.VersionContract)
+	if l > 0 {
+		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	n += len(m.unknownFields)
 	return n
@@ -29480,6 +29495,38 @@ func (m *ClusterMachineStatusSpec) UnmarshalVT(dAtA []byte) error {
 				}
 			}
 			m.KubernetesEnabled = bool(v != 0)
+		case 11:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field VersionContract", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.VersionContract = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := protohelpers.Skip(dAtA[iNdEx:])

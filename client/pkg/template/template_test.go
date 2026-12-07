@@ -1221,7 +1221,7 @@ func TestSync_ClusterLock(t *testing.T) {
 
 func TestSync_VersionContract(t *testing.T) {
 	withContract := func(tmpl, contract string) string {
-		return strings.Replace(tmpl, "version: v1.10.0\n", "version: v1.10.0\n  versionContract: "+contract+"\n", 1)
+		return strings.Replace(tmpl, "version: v1.10.0\n", "version: v1.10.0\n  configContract: "+contract+"\n", 1)
 	}
 
 	versionContractID := resource.String(omni.NewClusterConfigVersionContract("lock-test"))
@@ -1330,12 +1330,12 @@ func TestValidate_VersionContract(t *testing.T) {
 		{name: "older", contract: "v1.8"},
 		{name: "patch version", contract: "v1.10.0", expectedErr: "it must be a Talos minor"},
 		{name: "without the v prefix", contract: "1.10", expectedErr: "it must be a Talos minor"},
-		{name: "not a version", contract: "abc", expectedErr: `invalid version contract "abc": error parsing version`},
+		{name: "not a version", contract: "abc", expectedErr: `invalid Talos config contract "abc": error parsing version`},
 		{name: "newer than talos", contract: "v1.11", expectedErr: "cannot be newer than the Talos version"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			tmpl, err := template.Load(strings.NewReader(strings.Replace(lockTestTemplate(false), "version: v1.10.0\n",
-				"version: v1.10.0\n  versionContract: \""+tt.contract+"\"\n", 1)))
+				"version: v1.10.0\n  configContract: \""+tt.contract+"\"\n", 1)))
 			require.NoError(t, err)
 
 			err = tmpl.Validate()

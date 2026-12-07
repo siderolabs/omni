@@ -795,7 +795,7 @@ func clusterConfigVersionsToContracts(ctx context.Context, st state.State, logge
 		updated++
 	}
 
-	logger.Info("set the version contracts on the cluster config versions", zap.Int("count", updated))
+	logger.Info("set the Talos config contracts on the cluster config versions", zap.Int("count", updated))
 
 	return nil
 }

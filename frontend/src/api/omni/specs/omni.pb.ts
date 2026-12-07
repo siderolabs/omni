@@ -555,6 +555,7 @@ export type ClusterMachineStatusSpec = {
   is_removed?: boolean
   provision_status?: ClusterMachineStatusSpecProvisionStatus
   kubernetes_enabled?: boolean
+  version_contract?: string
 }
 
 export type Machines = {

@@ -90,12 +90,12 @@ func (ctrl *DiscoveryServiceConfigPatchController) reconcile(_ context.Context, 
 	configVersionContract := cluster.TypedSpec().Value.ConfigVersionContract
 	if configVersionContract == "" {
 		// not resolved yet, the ClusterStatus update re-triggers reconcile once it is set
-		return xerrors.NewTaggedf[qtransform.SkipReconcileTag]("cluster config version contract is not set yet")
+		return xerrors.NewTaggedf[qtransform.SkipReconcileTag]("Talos config contract of the cluster is not set yet")
 	}
 
 	vc, err := config.ParseContractFromVersion(configVersionContract)
 	if err != nil {
-		return fmt.Errorf("failed to parse Talos version contract: %w", err)
+		return fmt.Errorf("failed to parse Talos config contract: %w", err)
 	}
 
 	multidoc := vc.DiscoveryServiceMultidocConfig()

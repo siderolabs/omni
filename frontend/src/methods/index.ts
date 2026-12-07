@@ -4,7 +4,8 @@
 // included in the LICENSE file.
 import Bowser from 'bowser'
 import type { Node as V1Node } from 'kubernetes-types/core/v1'
-import { coerce } from 'semver'
+import type { SemVer } from 'semver'
+import coerce from 'semver/functions/coerce'
 import type { Ref } from 'vue'
 import { computed, ref } from 'vue'
 
@@ -246,7 +247,7 @@ function getDocsBasePath(type: DocsType) {
   }
 }
 
-export function majorMinorVersion(version: string) {
+export function majorMinorVersion(version: string | SemVer) {
   const v = coerce(version)
 
   if (!v) {

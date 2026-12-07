@@ -182,6 +182,7 @@ func NewClusterMachineStatusController() *ClusterMachineStatusController {
 				if clusterMachineConfigStatus != nil && clusterMachineConfig != nil {
 					cmsVal.ConfigUpToDate = !isOutdated(pendingMachineUpdate, clusterMachineConfigStatus)
 					cmsVal.LastConfigError = clusterMachineConfigStatus.TypedSpec().Value.LastConfigError
+					cmsVal.VersionContract = clusterMachineConfigStatus.TypedSpec().Value.VersionContract
 				} else {
 					cmsVal.ConfigUpToDate = false
 					cmsVal.LastConfigError = ""

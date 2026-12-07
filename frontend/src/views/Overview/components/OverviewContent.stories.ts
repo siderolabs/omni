@@ -5,7 +5,11 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
 import type { Resource } from '@/api/grpc'
-import type { ClusterSpec, KubernetesHealthCheckStatusSpec } from '@/api/omni/specs/omni.pb'
+import type {
+  ClusterMachineStatusSpec,
+  ClusterSpec,
+  KubernetesHealthCheckStatusSpec,
+} from '@/api/omni/specs/omni.pb'
 import {
   DryRunStatusSpecOutcome,
   KubernetesHealthCheckStatusSpecState,
@@ -274,6 +278,69 @@ export const MachineWithConfigError: Story = {
           },
           ...rest,
         ],
+      }),
+    )
+  },
+}
+
+const versionContractCluster = {
+  talos_version: '1.14.1',
+  initial_talos_version: 'v1.12',
+}
+
+const machinesWithVersionContracts = (
+  ...versionContracts: (string | undefined)[]
+): Resource<ClusterMachineStatusSpec>[] =>
+  defaultMachines.map((machine, i) => ({
+    ...machine,
+    spec: { ...machine.spec, version_contract: versionContracts[i] },
+  }))
+
+export const VersionContractBehindTalos: Story = {
+  beforeEach({ msw }) {
+    msw.use(
+      ...createHandlers({
+        clusterStatus: { ...versionContractCluster, config_version_contract: 'v1.12' },
+      }),
+    )
+  },
+}
+
+export const VersionContractUpdatedWhileLocked: Story = {
+  args: ClusterIsLocked.args,
+  beforeEach({ msw }) {
+    msw.use(
+      ...createHandlers({
+        clusterAnnotations: { [ClusterLocked]: '' },
+        clusterStatus: { ...versionContractCluster, config_version_contract: 'v1.14' },
+        machines: machinesWithVersionContracts(undefined, 'v1.12', 'v1.12'),
+      }),
+    )
+  },
+}
+
+export const VersionContractRollingOut: Story = {
+  beforeEach({ msw }) {
+    msw.use(
+      ...createHandlers({
+        clusterStatus: { ...versionContractCluster, config_version_contract: 'v1.14' },
+        machines: machinesWithVersionContracts('v1.12', 'v1.12', 'v1.14'),
+      }),
+    )
+  },
+}
+
+export const VersionContractMachineBehind: Story = {
+  beforeEach({ msw }) {
+    const machines = machinesWithVersionContracts('v1.12', 'v1.14', 'v1.14')
+
+    machines[0].spec.last_config_error =
+      'kubelet config is already set in v1alpha1 config (.machine.kubelet)'
+
+    msw.use(
+      ...createHandlers({
+        clusterStatus: { ...versionContractCluster, config_version_contract: 'v1.14' },
+        machines,
       }),
     )
   },

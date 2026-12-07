@@ -240,7 +240,8 @@ const onLockClick = () => {
       :loading="updatingLock"
       @confirm="updateLock(false)"
     >
-      Its pending config would fail. Unlocking applies it anyway.
+      Its pending config would fail. Unlocking still tries to apply it. A machine that rejects it
+      keeps its current config.
     </DryRunUnlockModal>
   </div>
 </template>

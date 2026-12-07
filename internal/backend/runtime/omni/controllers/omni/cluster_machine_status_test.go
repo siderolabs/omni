@@ -7,6 +7,7 @@ package omni_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -63,6 +64,7 @@ func (suite *ClusterMachineStatusSuite) TestApplyConfigErrorPropagation() {
 		suite.ctx, suite.T(), suite.state, options.WithID(testID),
 		options.Modify(func(s *omni.ClusterMachineConfigStatus) error {
 			s.TypedSpec().Value.LastConfigError = "TestApplyConfigErrorPropagation error"
+			s.TypedSpec().Value.VersionContract = "v1.13"
 
 			return nil
 		}),
@@ -86,6 +88,30 @@ func (suite *ClusterMachineStatusSuite) TestApplyConfigErrorPropagation() {
 
 		if res.TypedSpec().Value.ConfigApplyStatus != specs.ConfigApplyStatus_FAILED {
 			return retry.ExpectedErrorf("config apply status is not failed")
+		}
+
+		if res.TypedSpec().Value.VersionContract != "v1.13" {
+			return retry.ExpectedErrorf("version contract not set")
+		}
+
+		return nil
+	})
+	suite.Require().NoError(err)
+
+	rmock.Destroy[*omni.ClusterMachineConfigStatus](suite.ctx, suite.T(), suite.state, []string{testID})
+
+	err = retry.Constant(5*time.Second, retry.WithUnits(100*time.Millisecond)).RetryWithContext(suite.ctx, func(ctx context.Context) error {
+		res, resErr := safe.StateGet[*omni.ClusterMachineStatus](ctx, suite.state, clusterMachineStatus.Metadata())
+		if resErr != nil {
+			return retry.ExpectedError(resErr)
+		}
+
+		if res.TypedSpec().Value.LastConfigError != "" {
+			return retry.ExpectedErrorf("error not cleared")
+		}
+
+		if res.TypedSpec().Value.VersionContract != "v1.13" {
+			return fmt.Errorf("version contract changed to %q", res.TypedSpec().Value.VersionContract)
 		}
 
 		return nil

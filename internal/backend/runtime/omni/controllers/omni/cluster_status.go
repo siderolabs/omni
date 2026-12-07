@@ -113,7 +113,7 @@ func (ctrl *ClusterStatusController) reconcile(ctx context.Context, r controller
 
 	if configVersion != "" {
 		if vc, err = config.ParseContractFromVersion(configVersion); err != nil {
-			return fmt.Errorf("failed to parse Talos version contract: %w", err)
+			return fmt.Errorf("failed to parse Talos config contract: %w", err)
 		}
 
 		configVersionContract = vc.String()

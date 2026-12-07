@@ -352,7 +352,7 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
             </RouterLink>
             <span>{{ failureSeparator(index) }}</span>
           </template>
-          Unlocking applies it anyway.
+          Unlocking still tries to apply it. A machine that rejects it keeps its current config.
         </span>
       </TAlert>
       <TAlert
@@ -624,6 +624,8 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
       :etcd-backups="backupStatus"
       :cluster-id="currentCluster.metadata.id!"
       :failed-dry-runs="failedDryRuns"
+      :cluster-machine-statuses="clusterMachineStatuses"
+      :disable-public-discovery-service="disablePublicDiscovery"
     />
   </div>
 </template>

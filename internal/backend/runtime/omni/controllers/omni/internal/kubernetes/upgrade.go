@@ -59,7 +59,7 @@ func (path *UpgradePath) BlockedNodes() []string {
 //nolint:gocyclo,cyclop,gocognit
 func CalculateUpgradePath(nodenameToMachineMap *MachineMap, kubernetesStatus *omni.KubernetesStatus, desiredVersion string, vc *config.VersionContract) (*UpgradePath, error) {
 	if vc == nil {
-		return nil, fmt.Errorf("version contract must not be nil")
+		return nil, fmt.Errorf("talos config contract must not be nil")
 	}
 
 	upgradePath := &UpgradePath{

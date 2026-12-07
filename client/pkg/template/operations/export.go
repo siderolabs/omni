@@ -67,7 +67,7 @@ func ExportTemplate(ctx context.Context, st state.State, clusterID string, inclu
 	}
 
 	if resources.versionContract != nil {
-		clusterModel.Talos.VersionContract = resources.versionContract.TypedSpec().Value.Version
+		clusterModel.Talos.ConfigContract = resources.versionContract.TypedSpec().Value.Version
 	}
 
 	clusterModel.SystemExtensions = transformExtensions(resources.extensions.cluster)
@@ -499,12 +499,12 @@ func collectClusterResources(ctx context.Context, st state.State, clusterID stri
 	// Omni before 1.15 does not know this type and refuses the read
 	versionContractRes, err := template.FindResource(ctx, st, *omni.NewClusterConfigVersionContract(clusterID).Metadata())
 	if err != nil {
-		return clusterResources{}, fmt.Errorf("error getting version contract of cluster %q: %w", clusterID, err)
+		return clusterResources{}, fmt.Errorf("error getting Talos config contract of cluster %q: %w", clusterID, err)
 	}
 
 	versionContract, ok := versionContractRes.(*omni.ClusterConfigVersionContract)
 	if versionContractRes != nil && !ok {
-		return clusterResources{}, fmt.Errorf("unexpected type %T of the version contract of cluster %q", versionContractRes, clusterID)
+		return clusterResources{}, fmt.Errorf("unexpected type %T of the Talos config contract of cluster %q", versionContractRes, clusterID)
 	}
 
 	machineSetList, err := safe.StateListAll[*omni.MachineSet](ctx, st, state.WithLabelQuery(resource.LabelEqual(omni.LabelCluster, clusterID)))

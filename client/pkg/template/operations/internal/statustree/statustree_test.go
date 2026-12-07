@@ -130,7 +130,7 @@ func TestClusterStatusString(t *testing.T) {
 		{
 			name:     "older contract",
 			contract: "v1.12",
-			expected: `Cluster "test" RUNNING Ready (3/3) (healthy/total) Version Contract v1.12`,
+			expected: `Cluster "test" RUNNING Ready (3/3) (healthy/total) Talos Config Contract v1.12`,
 		},
 		{
 			name:     "contract of the Talos minor",

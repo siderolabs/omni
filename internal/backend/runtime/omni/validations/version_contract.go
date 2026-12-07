@@ -87,7 +87,7 @@ func validateVersionContract(ctx context.Context, st state.State, clusterID reso
 
 		// the version contract is created before its cluster, the cluster create validation checks it against the Talos version
 		if value != "" && minInitialVersionContract.Greater(contract) {
-			return fmt.Errorf("the version contract cannot be older than %q", minInitialVersionContract)
+			return fmt.Errorf("the Talos config contract cannot be older than %q", minInitialVersionContract)
 		}
 
 		return nil
@@ -103,16 +103,16 @@ func validateVersionContract(ctx context.Context, st state.State, clusterID reso
 	}
 
 	if initialVersion == "" {
-		return errors.New("the initial version contract of the cluster is not known yet")
+		return errors.New("the initial Talos config contract of the cluster is not known yet")
 	}
 
 	initialContract, err := machineryconfig.ParseContractFromVersion(initialVersion)
 	if err != nil {
-		return fmt.Errorf("invalid initial version contract %q: %w", initialVersion, err)
+		return fmt.Errorf("invalid initial Talos config contract %q: %w", initialVersion, err)
 	}
 
 	if minInitialVersionContract.Greater(initialContract) {
-		return fmt.Errorf("the version contract of clusters created before Talos %d.%d cannot be changed", minInitialVersionContract.Major, minInitialVersionContract.Minor)
+		return fmt.Errorf("the Talos config contract of clusters created before Talos %d.%d cannot be changed", minInitialVersionContract.Major, minInitialVersionContract.Minor)
 	}
 
 	if value == "" {
@@ -125,11 +125,11 @@ func validateVersionContract(ctx context.Context, st state.State, clusterID reso
 	}
 
 	if talosVersion.LT(semver.MustParse(constants.MinTalosVersion)) {
-		return fmt.Errorf("the version contract cannot be changed while the cluster runs Talos older than %s", constants.MinTalosVersion)
+		return fmt.Errorf("the Talos config contract cannot be changed while the cluster runs Talos older than %s", constants.MinTalosVersion)
 	}
 
 	if initialContract.Greater(contract) {
-		return fmt.Errorf("the version contract cannot be older than the initial version contract %q", initialContract)
+		return fmt.Errorf("the Talos config contract cannot be older than the initial config contract %q", initialContract)
 	}
 
 	if err = validateNotNewerThanTalos(contract, cluster.TypedSpec().Value.TalosVersion); err != nil {
@@ -137,7 +137,7 @@ func validateVersionContract(ctx context.Context, st state.State, clusterID reso
 	}
 
 	if cluster.TypedSpec().Value.GetFeatures().GetDisablePublicDiscoveryService() && !contract.DiscoveryServiceMultidocConfig() {
-		return errors.New("the public discovery service can only be configured for clusters on version contract 1.14 or newer")
+		return errors.New("the public discovery service can only be configured for clusters on Talos config contract 1.14 or newer")
 	}
 
 	if err = validateKubernetesDisabledMachinesContract(ctx, st, clusterID, contract); err != nil {
@@ -151,7 +151,7 @@ func validateVersionContract(ctx context.Context, st state.State, clusterID reso
 	}
 
 	if inProgress {
-		return errors.New("the version contract cannot be changed while a Talos upgrade is in progress")
+		return errors.New("the Talos config contract cannot be changed while a Talos upgrade is in progress")
 	}
 
 	if inProgress, err = kubernetesUpgradeInProgress(ctx, st, cluster); err != nil {
@@ -159,7 +159,7 @@ func validateVersionContract(ctx context.Context, st state.State, clusterID reso
 	}
 
 	if inProgress {
-		return errors.New("the version contract cannot be changed while a Kubernetes upgrade is in progress")
+		return errors.New("the Talos config contract cannot be changed while a Kubernetes upgrade is in progress")
 	}
 
 	// a locked cluster applies nothing, the dry runs show what the unlock would do
@@ -170,14 +170,14 @@ func validateVersionContract(ctx context.Context, st state.State, clusterID reso
 	clusterStatus, err := safe.StateGetByID[*omni.ClusterStatus](ctx, st, clusterID)
 	if err != nil {
 		if state.IsNotFoundError(err) {
-			return errors.New("the version contract cannot be changed before the cluster is ready")
+			return errors.New("the Talos config contract cannot be changed before the cluster is ready")
 		}
 
 		return err
 	}
 
 	if !clusterStatus.TypedSpec().Value.Ready {
-		return errors.New("the version contract of an unlocked cluster can only be changed while the cluster is ready, lock the cluster to change it anyway")
+		return errors.New("the Talos config contract of an unlocked cluster can only be changed while the cluster is ready, lock the cluster to change it anyway")
 	}
 
 	pendingUpdates, err := safe.StateListAll[*omni.MachinePendingUpdates](ctx, st, state.WithLabelQuery(resource.LabelEqual(omni.LabelCluster, clusterID)))
@@ -186,7 +186,7 @@ func validateVersionContract(ctx context.Context, st state.State, clusterID reso
 	}
 
 	if pendingUpdates.Len() > 0 {
-		return errors.New("the version contract of an unlocked cluster can only be changed while no machine has pending updates, lock the cluster to change it anyway")
+		return errors.New("the Talos config contract of an unlocked cluster can only be changed while no machine has pending updates, lock the cluster to change it anyway")
 	}
 
 	return nil
@@ -211,14 +211,14 @@ func validateVersionContractOnCreate(ctx context.Context, st state.State, cluste
 		}
 
 		if contract.String() != initialContract.String() {
-			return fmt.Errorf("the version contract of an imported cluster must be %q, the Talos minor it was created with", initialContract)
+			return fmt.Errorf("the Talos config contract of an imported cluster must be %q, the Talos minor it was created with", initialContract)
 		}
 
 		return nil
 	}
 
 	if minInitialVersionContract.Greater(contract) {
-		return fmt.Errorf("the version contract cannot be older than %q", minInitialVersionContract)
+		return fmt.Errorf("the Talos config contract cannot be older than %q", minInitialVersionContract)
 	}
 
 	return validateNotNewerThanTalos(contract, cluster.TypedSpec().Value.TalosVersion)
@@ -231,7 +231,7 @@ func validateNotNewerThanTalos(contract *machineryconfig.VersionContract, talosV
 	}
 
 	if contract.Greater(talosContract) {
-		return fmt.Errorf("the version contract cannot be newer than %q, the Talos minor of the cluster", talosContract)
+		return fmt.Errorf("the Talos config contract cannot be newer than %q, the Talos minor of the cluster", talosContract)
 	}
 
 	return nil
@@ -263,7 +263,7 @@ func validateKubernetesDisabledMachinesContract(ctx context.Context, st state.St
 	})
 
 	if machineSetDisabled || machineDisabled {
-		return errors.New("the version contract cannot be older than 1.15 while machines of the cluster run without Kubernetes")
+		return errors.New("the Talos config contract cannot be older than 1.15 while machines of the cluster run without Kubernetes")
 	}
 
 	return nil
@@ -310,7 +310,7 @@ func initialConfigVersion(ctx context.Context, st state.State, clusterID resourc
 func parseVersionContract(value string) (*machineryconfig.VersionContract, error) {
 	contract, err := machineryconfig.ParseContractFromVersion(value)
 	if err != nil || contract.String() != value {
-		return nil, fmt.Errorf("invalid version contract %q: it must be a Talos minor, e.g. %q", value, machineryconfig.TalosVersion1_14)
+		return nil, fmt.Errorf("invalid Talos config contract %q: it must be a Talos minor, e.g. %q", value, machineryconfig.TalosVersion1_14)
 	}
 
 	return contract, nil

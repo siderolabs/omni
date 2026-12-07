@@ -61,7 +61,7 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 			if contractValue != "" {
 				versionContract, contractErr := machineryconfig.ParseContractFromVersion(contractValue)
 				if contractErr != nil {
-					return fmt.Errorf("invalid version contract %q: %w", contractValue, contractErr)
+					return fmt.Errorf("invalid Talos config contract %q: %w", contractValue, contractErr)
 				}
 
 				newTalosContract, newVersionErr := machineryconfig.ParseContractFromVersion(res.TypedSpec().Value.TalosVersion)
@@ -70,7 +70,7 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 				}
 
 				if versionContract.Greater(newTalosContract) {
-					return fmt.Errorf("the Talos version cannot be older than the version contract %q of the cluster", versionContract)
+					return fmt.Errorf("the Talos version cannot be older than the Talos config contract %q of the cluster", versionContract)
 				}
 			}
 		}
@@ -134,11 +134,11 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 			// on create the initial version contract is not known yet, it is the Talos minor when no version contract is set
 			vc, err := machineryconfig.ParseContractFromVersion(cmp.Or(contract, newRes.TypedSpec().Value.GetTalosVersion()))
 			if err != nil {
-				return fmt.Errorf("failed to parse Talos version contract: %w", err)
+				return fmt.Errorf("failed to parse Talos config contract: %w", err)
 			}
 
 			if !vc.DiscoveryServiceMultidocConfig() {
-				return errors.New("the public discovery service can only be configured for clusters on version contract 1.14 or newer")
+				return errors.New("the public discovery service can only be configured for clusters on Talos config contract 1.14 or newer")
 			}
 
 			// Turning the public service off while the embedded one is not enabled would leave the cluster with no

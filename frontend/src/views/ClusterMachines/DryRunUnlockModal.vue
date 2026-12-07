@@ -33,7 +33,9 @@ const open = defineModel<boolean>('open', { default: false })
     @confirm="$emit('confirm')"
   >
     <template #description>
-      <slot></slot>
+      <span class="block max-w-2xl">
+        <slot></slot>
+      </span>
     </template>
 
     <ul class="flex flex-col rounded border border-border-default text-xs">

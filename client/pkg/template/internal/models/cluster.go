@@ -93,23 +93,23 @@ type KubernetesCluster struct {
 type TalosCluster struct {
 	// Version is the Talos version.
 	Version string `yaml:"version"`
-	// VersionContract is the version contract (a Talos minor, e.g. "v1.14") the configs of the cluster are generated with.
-	// Empty means the initial version contract of the cluster.
-	VersionContract string `yaml:"versionContract,omitempty"`
+	// ConfigContract is the Talos config contract (a Talos minor, e.g. "v1.14") the configs of the cluster are generated with.
+	// Empty means the initial config contract of the cluster.
+	ConfigContract string `yaml:"configContract,omitempty"`
 }
 
 func (talos TalosCluster) Validate() error {
-	if talos.VersionContract == "" {
+	if talos.ConfigContract == "" {
 		return nil
 	}
 
-	contract, err := config.ParseContractFromVersion(talos.VersionContract)
+	contract, err := config.ParseContractFromVersion(talos.ConfigContract)
 	if err != nil {
-		return fmt.Errorf("invalid version contract %q: %w", talos.VersionContract, err)
+		return fmt.Errorf("invalid Talos config contract %q: %w", talos.ConfigContract, err)
 	}
 
-	if contract.String() != talos.VersionContract {
-		return fmt.Errorf("invalid version contract %q: it must be a Talos minor, e.g. %q", talos.VersionContract, config.TalosVersion1_14)
+	if contract.String() != talos.ConfigContract {
+		return fmt.Errorf("invalid Talos config contract %q: it must be a Talos minor, e.g. %q", talos.ConfigContract, config.TalosVersion1_14)
 	}
 
 	talosContract, err := config.ParseContractFromVersion(talos.Version)
@@ -118,7 +118,7 @@ func (talos TalosCluster) Validate() error {
 	}
 
 	if contract.Greater(talosContract) {
-		return fmt.Errorf("the version contract %q cannot be newer than the Talos version %q", talos.VersionContract, talos.Version)
+		return fmt.Errorf("the Talos config contract %q cannot be newer than the Talos version %q", talos.ConfigContract, talos.Version)
 	}
 
 	return nil
@@ -224,9 +224,9 @@ func (cluster *Cluster) Translate(ctx TranslateContext) ([]resource.Resource, er
 	var resourceList []resource.Resource
 
 	// before the cluster, so that applying the rendered template in order creates the cluster with it
-	if cluster.Talos.VersionContract != "" {
+	if cluster.Talos.ConfigContract != "" {
 		versionContract := omni.NewClusterConfigVersionContract(cluster.Name)
-		versionContract.TypedSpec().Value.Version = cluster.Talos.VersionContract
+		versionContract.TypedSpec().Value.Version = cluster.Talos.ConfigContract
 
 		resourceList = append(resourceList, versionContract)
 	}

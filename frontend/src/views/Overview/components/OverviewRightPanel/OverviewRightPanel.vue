@@ -13,6 +13,7 @@ import type { Resource } from '@/api/grpc'
 import type {
   ClusterDiagnosticsSpec,
   ClusterDiagnosticsSpecNode,
+  ClusterMachineStatusSpec,
   ClusterStatusSpec,
   ControlPlaneStatusSpec,
   EtcdBackupStatusSpec,
@@ -33,22 +34,33 @@ import {
   EtcdBackupStatusType,
   KubernetesStatusType,
   LabelEnterprise,
+  LabelNoKubernetes,
   MetricsNamespace,
+  MinTalosVersion,
 } from '@/api/resources'
 import TButton from '@/components/Button/TButton.vue'
 import TIcon from '@/components/Icon/TIcon.vue'
 import ManagedByTemplatesWarning from '@/components/ManagedByTemplatesWarning.vue'
 import ClusterDestroy from '@/components/Modals/ClusterDestroy.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
+import StatusGlyph from '@/components/Status/StatusGlyph.vue'
 import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import type { BackupsStatus } from '@/methods'
-import { downloadKubeconfig, downloadTalosconfig } from '@/methods'
+import { downloadKubeconfig, downloadTalosconfig, majorMinorVersion } from '@/methods'
 import { useClusterPermissions } from '@/methods/auth'
 import { triggerEtcdBackup, updateClusterLock } from '@/methods/cluster'
 import { useFeatures } from '@/methods/features'
 import { controlPlaneMachineSetId } from '@/methods/machineset'
 import { formatISO } from '@/methods/time'
 import { useResourceWatch } from '@/methods/useResourceWatch'
+import {
+  appliedVersionContracts,
+  discoveryServiceMinVersionContract,
+  kubernetesDisabledMinVersionContract,
+  minInitialVersionContract,
+  parseVersionContract,
+  versionContractRange,
+} from '@/methods/versionContract'
 import { showError, showWarning } from '@/notification'
 import type { DryRunFailure } from '@/views/ClusterMachines/dryRunSummary'
 import DryRunUnlockModal from '@/views/ClusterMachines/DryRunUnlockModal.vue'
@@ -60,18 +72,23 @@ import OverviewRightPanelCondition from '@/views/Overview/components/OverviewRig
 import OverviewRightPanelItem from '@/views/Overview/components/OverviewRightPanel/OverviewRightPanelItem.vue'
 import UpdateKubernetesModal from '@/views/Overview/components/UpdateKubernetesModal.vue'
 import UpdateTalosModal from '@/views/Overview/components/UpdateTalosModal.vue'
+import UpdateVersionContractModal from '@/views/Overview/components/UpdateVersionContractModal.vue'
 
 const {
   clusterId,
   kubernetesUpgradeStatus,
   talosUpgradeStatus,
   failedDryRuns = [],
+  clusterMachineStatuses = [],
+  disablePublicDiscoveryService,
 } = defineProps<{
   clusterId: string
   kubernetesUpgradeStatus?: Resource<KubernetesUpgradeStatusSpec>
   talosUpgradeStatus?: Resource<TalosUpgradeStatusSpec>
   etcdBackups?: BackupsStatus
   failedDryRuns?: DryRunFailure[]
+  clusterMachineStatuses?: Resource<ClusterMachineStatusSpec>[]
+  disablePublicDiscoveryService?: boolean
 }>()
 
 const { data: clusterStatus } = useResourceWatch<ClusterStatusSpec>(() => ({
@@ -311,10 +328,148 @@ const {
   canRemoveClusterMachines,
 } = useClusterPermissions(computed(() => clusterId))
 
+const talosMinor = computed(() => parseVersionContract(clusterStatus.value?.spec.talos_version))
+
+const initialVersionContract = computed(() =>
+  parseVersionContract(clusterStatus.value?.spec.initial_talos_version),
+)
+
+const currentVersionContract = computed(
+  () =>
+    parseVersionContract(clusterStatus.value?.spec.config_version_contract) ??
+    initialVersionContract.value,
+)
+
+const versionContractFloor = computed(() => {
+  const initial = initialVersionContract.value
+
+  if (!initial) return undefined
+
+  const floors = [
+    {
+      active: clusterMachineStatuses.some(
+        (status) => status.metadata.labels?.[LabelNoKubernetes] !== undefined,
+      ),
+      contract: kubernetesDisabledMinVersionContract,
+      requirement: `Machines without Kubernetes need ${majorMinorVersion(kubernetesDisabledMinVersionContract)} or newer`,
+    },
+    {
+      active: !!disablePublicDiscoveryService,
+      contract: discoveryServiceMinVersionContract,
+      requirement: `A disabled public discovery service needs ${majorMinorVersion(discoveryServiceMinVersionContract)} or newer`,
+    },
+  ]
+
+  return floors.find(({ active, contract }) => active && semver.gt(contract, initial))
+})
+
+const versionContracts = computed(() => {
+  if (!initialVersionContract.value || !talosMinor.value) return []
+
+  return versionContractRange(
+    initialVersionContract.value,
+    talosMinor.value,
+    versionContractFloor.value?.contract,
+  )
+})
+
+const versionContractDisabledReason = computed(() => {
+  if (
+    initialVersionContract.value &&
+    semver.lt(initialVersionContract.value, minInitialVersionContract)
+  ) {
+    return `The Talos config contract of clusters created before Talos ${majorMinorVersion(minInitialVersionContract)} can't be changed.`
+  }
+
+  const talosVersion = semver.coerce(clusterStatus.value?.spec.talos_version)
+
+  if (talosVersion && semver.lt(talosVersion, MinTalosVersion)) {
+    return `Talos config contract changes are disabled while the cluster runs Talos older than ${MinTalosVersion}.`
+  }
+
+  if (talosUpgradeInProgress.value) {
+    return 'Talos config contract changes are disabled while a Talos upgrade is in progress.'
+  }
+
+  // a new cluster reports Upgrading until it is first healthy
+  if (kubernetesUpgradeInProgress.value && kubernetesUpgradeStatus?.spec.last_upgrade_version) {
+    return 'Talos config contract changes are disabled while a Kubernetes upgrade is in progress.'
+  }
+
+  if (versionContractFloor.value && talosMinor.value && versionContracts.value.length <= 1) {
+    return `${versionContractFloor.value.requirement}, and Talos ${majorMinorVersion(talosMinor.value)} has no newer contract.`
+  }
+
+  return ''
+})
+
+const versionContractUpdateDisabled = computed(
+  () =>
+    !canUpdateTalos.value ||
+    versionContracts.value.length <= 1 ||
+    !!versionContractDisabledReason.value,
+)
+
+const appliedVersionContractGroups = computed(() => appliedVersionContracts(clusterMachineStatuses))
+
+const machinesBehindVersionContract = computed(() => {
+  const current = currentVersionContract.value
+
+  if (!current) return []
+
+  return appliedVersionContractGroups.value.filter((group) => !semver.eq(group.contract, current))
+})
+
+// the version contract every machine still runs, which the dialog offers as the way back
+const appliedVersionContract = computed(() => {
+  const [group, ...rest] = appliedVersionContractGroups.value
+  const current = currentVersionContract.value
+
+  if (!group || rest.length || !current || semver.eq(group.contract, current)) return undefined
+
+  return group.contract
+})
+
+const failedMachineCount = (machines: string[]) =>
+  clusterMachineStatuses.filter(
+    (status) => machines.includes(status.metadata.id!) && status.spec.last_config_error,
+  ).length
+
+// machines still on another contract are a warning only when the new config failed on them, otherwise it is still rolling out
+const versionContractConfigFailed = computed(() =>
+  machinesBehindVersionContract.value.some(({ machines }) => failedMachineCount(machines) > 0),
+)
+
+const machinesBehindVersionContractDescription = computed(() => {
+  if (!currentVersionContract.value) return ''
+
+  const total = clusterMachineStatuses.length
+  const current = majorMinorVersion(currentVersionContract.value)
+
+  return machinesBehindVersionContract.value
+    .map(({ contract, machines }) => {
+      const failed = failedMachineCount(machines)
+
+      const reason =
+        failed === machines.length
+          ? `because the ${current} config failed`
+          : `and ${machines.length === 1 ? "hasn't" : "haven't"} applied the ${current} config yet`
+
+      return `${machines.length} of ${total} ${total === 1 ? 'machine' : 'machines'} still ${machines.length === 1 ? 'runs' : 'run'} ${majorMinorVersion(contract)} configs ${reason}.`
+    })
+    .concat('See the Machines list.')
+    .join(' ')
+})
+
+const openVersionContractUpdate = () => {
+  if (!versionContractUpdateDisabled.value) updateVersionContractModalOpen.value = true
+}
+
 const clusterDestroyModalOpen = ref(false)
 const downloadSupportBundleModalOpen = ref(false)
 const updateTalosModalOpen = ref(false)
 const updateKubernetesModalOpen = ref(false)
+const updateVersionContractModalOpen = ref(false)
 const exportClusterTemplateModalOpen = ref(false)
 </script>
 
@@ -378,6 +533,64 @@ const exportClusterTemplateModalOpen = ref(false)
           v-if="clusterStatus?.metadata.id"
           v-model:open="updateTalosModalOpen"
           :cluster-name="clusterStatus.metadata.id"
+        />
+      </OverviewRightPanelItem>
+      <OverviewRightPanelItem v-if="currentVersionContract" name="Talos Config Contract">
+        <Tooltip
+          v-if="locked && appliedVersionContract"
+          :description="`Configs in the Talos ${majorMinorVersion(currentVersionContract)} format apply when you unlock.`"
+        >
+          <span>
+            {{ majorMinorVersion(appliedVersionContract) }} ⇾
+            {{ majorMinorVersion(currentVersionContract) }}
+          </span>
+        </Tooltip>
+        <template v-else>
+          {{ majorMinorVersion(currentVersionContract) }}
+          <Tooltip
+            v-if="machinesBehindVersionContract.length"
+            :description="machinesBehindVersionContractDescription"
+          >
+            <StatusGlyph
+              v-if="versionContractConfigFailed"
+              class="size-4"
+              glyph="warning"
+              tone="warning"
+            />
+            <StatusGlyph
+              v-else
+              class="size-4"
+              :glyph="locked ? 'waiting' : 'working'"
+              tone="info"
+            />
+          </Tooltip>
+          <Tooltip
+            v-else-if="
+              talosMinor &&
+              semver.lt(currentVersionContract, talosMinor) &&
+              !versionContractUpdateDisabled
+            "
+            :description="`Configs use the Talos ${majorMinorVersion(currentVersionContract)} format. The cluster runs Talos ${majorMinorVersion(talosMinor)}.`"
+          >
+            <TIcon
+              class="h-4 w-4 cursor-pointer"
+              icon="upgrade-available"
+              @click="openVersionContractUpdate"
+            />
+          </Tooltip>
+        </template>
+
+        <UpdateVersionContractModal
+          v-if="clusterStatus?.metadata.id && initialVersionContract && talosMinor"
+          v-model:open="updateVersionContractModalOpen"
+          :cluster-id="clusterStatus.metadata.id"
+          :locked="locked"
+          :ready="!!clusterStatus.spec.ready"
+          :talos="talosMinor.version"
+          :initial="initialVersionContract.version"
+          :current="currentVersionContract.version"
+          :floor="versionContractFloor"
+          :applied="appliedVersionContract?.version"
         />
       </OverviewRightPanelItem>
       <OverviewRightPanelItem v-if="kubernetesUpgradeStatus" name="Kubernetes Version">
@@ -567,6 +780,22 @@ const exportClusterTemplateModalOpen = ref(false)
           </TButton>
         </Tooltip>
 
+        <Tooltip
+          class="grow"
+          :disabled="!versionContractDisabledReason"
+          :description="versionContractDisabledReason"
+        >
+          <TButton
+            variant="primary"
+            icon="document"
+            icon-position="left"
+            :disabled="versionContractUpdateDisabled"
+            @click="openVersionContractUpdate"
+          >
+            Update Config Contract
+          </TButton>
+        </Tooltip>
+
         <TButton
           is="router-link"
           variant="primary"
@@ -617,7 +846,8 @@ const exportClusterTemplateModalOpen = ref(false)
           @confirm="updateLock(false)"
         >
           Pending config would fail on {{ failedDryRuns.length }}
-          {{ failedDryRuns.length === 1 ? 'machine' : 'machines' }}. Unlocking applies it anyway.
+          {{ failedDryRuns.length === 1 ? 'machine' : 'machines' }}. Unlocking still tries to apply
+          it. A machine that rejects it keeps its current config.
         </DryRunUnlockModal>
 
         <ClusterDestroy

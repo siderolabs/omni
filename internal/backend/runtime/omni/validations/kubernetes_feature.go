@@ -74,11 +74,11 @@ func validateFeatureState(featureState specs.FeatureState) error {
 func validateKubernetesDisabledTalosVersion(contract string) error {
 	versionContract, err := machineryconfig.ParseContractFromVersion(contract)
 	if err != nil {
-		return fmt.Errorf("failed to parse version contract %q: %w", contract, err)
+		return fmt.Errorf("failed to parse Talos config contract %q: %w", contract, err)
 	}
 
 	if !versionContract.Greater(machineryconfig.TalosVersion1_14) {
-		return fmt.Errorf("disabling Kubernetes requires version contract 1.15 or newer, the cluster is on %q", contract)
+		return fmt.Errorf("disabling Kubernetes requires Talos config contract 1.15 or newer, the cluster is on %q", contract)
 	}
 
 	return nil

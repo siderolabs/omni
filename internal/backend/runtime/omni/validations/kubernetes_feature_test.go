@@ -127,7 +127,7 @@ func TestClusterKubernetesFeatureValidation(t *testing.T) {
 	t.Run("old talos", func(t *testing.T) {
 		t.Parallel()
 
-		assertValidationError(t, st.Create(ctx, newFeatureCluster("old-talos", "1.14.0", featureDisabled)), "requires version contract 1.15 or newer")
+		assertValidationError(t, st.Create(ctx, newFeatureCluster("old-talos", "1.14.0", featureDisabled)), "requires Talos config contract 1.15 or newer")
 	})
 
 	t.Run("old version contract", func(t *testing.T) {
@@ -137,7 +137,7 @@ func TestClusterKubernetesFeatureValidation(t *testing.T) {
 		contract.TypedSpec().Value.Version = "v1.14"
 		require.NoError(t, st.Create(ctx, contract))
 
-		assertValidationError(t, st.Create(ctx, newFeatureCluster("old-contract", "1.15.0", featureDisabled)), "requires version contract 1.15 or newer")
+		assertValidationError(t, st.Create(ctx, newFeatureCluster("old-contract", "1.15.0", featureDisabled)), "requires Talos config contract 1.15 or newer")
 	})
 
 	t.Run("kubernetes version", func(t *testing.T) {
@@ -293,7 +293,7 @@ func TestMachineSetKubernetesFeatureValidation(t *testing.T) {
 
 	assertValidationError(t,
 		st.Create(ctx, newFeatureMachineSet("old", "old-workers", false, featureDisabled)),
-		"requires version contract 1.15 or newer",
+		"requires Talos config contract 1.15 or newer",
 	)
 
 	// the cluster was upgraded to Talos 1.15, but its config contract is still pinned to 1.14
@@ -306,7 +306,7 @@ func TestMachineSetKubernetesFeatureValidation(t *testing.T) {
 
 	assertValidationError(t,
 		st.Create(ctx, newFeatureMachineSet("upgraded", "upgraded-workers", false, featureDisabled)),
-		"requires version contract 1.15 or newer",
+		"requires Talos config contract 1.15 or newer",
 	)
 
 	// a cluster without Kubernetes has no etcd to restore from a backup
@@ -394,7 +394,7 @@ func TestMachineSetNodeKubernetesFeatureValidation(t *testing.T) {
 
 	assertValidationError(t,
 		st.Create(ctx, newFeatureMachineSetNode("upgraded-1", upgradedWorkers, featureDisabled)),
-		"requires version contract 1.15 or newer",
+		"requires Talos config contract 1.15 or newer",
 	)
 
 	assertValidationError(t,

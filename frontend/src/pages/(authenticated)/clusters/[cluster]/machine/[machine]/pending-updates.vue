@@ -90,8 +90,8 @@ useTitle('Pending Updates')
   <PageContainer class="flex h-full flex-col gap-compact">
     <template v-if="!loading && !dryRunLoading">
       <TAlert v-if="dryRunFailed" type="warn" title="Pending config would fail">
-        Nothing has been applied. Fix the config patches before unlocking, or unlocking applies it
-        anyway.
+        Nothing has been applied. Fix the config patches before you unlock. Unlocking still tries to
+        apply the config, and a machine that rejects it keeps its current one.
       </TAlert>
 
       <p v-else-if="dryRunPassed" class="flex items-center gap-tight text-xs">
