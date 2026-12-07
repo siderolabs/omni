@@ -5,11 +5,11 @@
 import '../src/index.css'
 
 import { faker } from '@faker-js/faker'
+import { vueRouter } from '@mocks/vueRouter'
 import { type Preview } from '@storybook/vue3-vite'
 import { startOfHour } from 'date-fns'
 import { setupWorker } from 'msw/browser'
 import { mswLoader } from 'msw-storybook-addon/csf3'
-import { vueRouter } from 'storybook-vue3-router'
 import { createMemoryHistory } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
 

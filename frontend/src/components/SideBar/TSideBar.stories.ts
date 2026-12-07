@@ -3,9 +3,9 @@
 // Use of this software is governed by the Business Source License
 // included in the LICENSE file.
 import { createWatchStreamHandler } from '@mocks/helpers'
+import { vueRouter } from '@mocks/vueRouter'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { http, HttpResponse } from 'msw'
-import { vueRouter } from 'storybook-vue3-router'
 import { RouterView } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
 

@@ -2,8 +2,8 @@
 //
 // Use of this software is governed by the Business Source License
 // included in the LICENSE file.
+import { vueRouter } from '@mocks/vueRouter'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { vueRouter } from 'storybook-vue3-router'
 
 import { handlers as machineArchHandlers } from '@/pages/(authenticated)/machines/installation-media/create/arch.mocks'
 import MachineArch from '@/pages/(authenticated)/machines/installation-media/create/arch.vue'

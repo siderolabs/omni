@@ -3,9 +3,9 @@
 // Use of this software is governed by the Business Source License
 // included in the LICENSE file.
 import { faker } from '@faker-js/faker'
+import { vueRouter } from '@mocks/vueRouter'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { delay, http, HttpResponse } from 'msw'
-import { vueRouter } from 'storybook-vue3-router'
 import { RouterView } from 'vue-router'
 
 import { Code } from '@/api/google/rpc/code.pb'
