@@ -37,6 +37,7 @@ import (
 	"github.com/siderolabs/omni/internal/pkg/auth/actor"
 	"github.com/siderolabs/omni/internal/pkg/auth/serviceaccount"
 	"github.com/siderolabs/omni/internal/pkg/authz"
+	"github.com/siderolabs/omni/internal/pkg/authz/grants"
 )
 
 func (s *managementServer) CreateServiceAccount(ctx context.Context, req *management.CreateServiceAccountRequest) (*management.CreateServiceAccountResponse, error) {
@@ -229,18 +230,29 @@ func (s *managementServer) RevokeServiceAccountKey(ctx context.Context, req *man
 func (s *managementServer) serviceAccountKubeconfig(ctx context.Context, req *management.KubeconfigRequest, issuance *auditlog.KubeconfigIssuance) (*management.KubeconfigResponse, error) {
 	cluster := router.ExtractContext(ctx).GetName()
 
-	// This kubeconfig contains a token for the Kubernetes API of the cluster. Issuing it changes nothing in Omni,
-	// but it requires update access to the cluster, so it is also refused on a suspended instance.
-	if err := s.checkResourceGroup(ctx, authz.Clusters, authz.Update, cluster); err != nil {
+	// get the caller with all of its grants, the ones of its preset and of the access policy, for the two checks below
+	subject, err := grants.SubjectWithAllGrants(ctx, s.omniState)
+	if err != nil {
 		return nil, err
 	}
 
-	if err := s.validateServiceAccountRequest(cluster, req); err != nil {
+	// This kubeconfig contains a token for the Kubernetes API of the cluster. Issuing it changes nothing in Omni,
+	// but it requires update access to the cluster, so it is also refused on a suspended instance.
+	if err = authz.CheckResourceGroup(subject, authz.Clusters, authz.Update, authz.Target{Cluster: cluster}); err != nil {
+		return nil, err
+	}
+
+	// The token works on the Kubernetes API with the groups in the request, so the caller can ask only for groups it has itself.
+	if err = authz.CheckKubernetesGroups(subject, cluster, req.GetServiceAccountGroups()); err != nil {
+		return nil, err
+	}
+
+	if err = s.validateServiceAccountRequest(cluster, req); err != nil {
 		return nil, err
 	}
 
 	// the token is for the Kubernetes API of the cluster, so there is nothing to issue it for without Kubernetes
-	if err := s.ensureClusterRunsKubernetes(ctx, cluster); err != nil {
+	if err = s.ensureClusterRunsKubernetes(ctx, cluster); err != nil {
 		return nil, err
 	}
 

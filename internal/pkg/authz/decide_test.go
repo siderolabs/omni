@@ -14,6 +14,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/siderolabs/omni/client/pkg/access/role"
+	"github.com/siderolabs/omni/client/pkg/constants"
 	authres "github.com/siderolabs/omni/client/pkg/omni/resources/auth"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/internal/pkg/authz"
@@ -274,6 +275,45 @@ func TestKubernetesGroupsOfUserWrittenRoles(t *testing.T) {
 	assert.Equal(t, []string{"deployers", "developers"}, authz.KubernetesGroups(grants, "cluster-a"))
 	assert.Equal(t, []string{"developers"}, authz.KubernetesGroups(grants, "cluster-b"))
 	assert.Empty(t, authz.KubernetesGroups(grants, "cluster-c"))
+}
+
+// TestCheckKubernetesGroups checks that a subject can issue a token only with Kubernetes groups it has on the cluster itself.
+func TestCheckKubernetesGroups(t *testing.T) {
+	t.Parallel()
+
+	// a role written by a user: the check reads only its rules
+	developer := &authz.Role{Name: "developer", Rules: []authz.Rule{{Operations: []authz.Operation{authz.KubernetesAccess}}}}
+
+	developerOnA := authenticated(authz.Grant{Role: developer, Scope: authz.Scope{Clusters: []string{"a"}}, KubernetesGroups: []string{"developers", "deployers"}})
+	adminOnA := authenticated(authz.Grant{Role: developer, Scope: authz.Scope{Clusters: []string{"a"}}, KubernetesGroups: []string{constants.DefaultAccessGroup}})
+
+	for _, tt := range []struct {
+		name    string
+		cluster string
+		groups  []string
+		subject authz.Subject
+		code    codes.Code
+	}{
+		{name: "not signed in", cluster: "a", code: codes.Unauthenticated},
+		{name: "no access to the Kubernetes API", cluster: "a", subject: authenticated(on(authz.ClusterManager, "a")), code: codes.PermissionDenied},
+		{name: "no access to the Kubernetes API, no groups asked", cluster: "a", subject: authenticated(on(authz.ClusterViewer, "a")), code: codes.PermissionDenied},
+		{name: "own groups", cluster: "a", subject: developerOnA, groups: []string{"deployers", "developers"}},
+		{name: "one of its own groups", cluster: "a", subject: developerOnA, groups: []string{"developers"}},
+		{name: "no groups", cluster: "a", subject: developerOnA},
+		{name: "a group it does not have", cluster: "a", subject: developerOnA, groups: []string{"developers", "viewers"}, code: codes.PermissionDenied},
+		{name: "system:masters without having it", cluster: "a", subject: developerOnA, groups: []string{constants.DefaultAccessGroup}, code: codes.PermissionDenied},
+		{name: "own groups on another cluster", cluster: "b", subject: developerOnA, groups: []string{"developers"}, code: codes.PermissionDenied},
+		{name: "system:masters gives any group", cluster: "a", subject: adminOnA, groups: []string{"anything"}},
+		{name: "system:masters on another cluster", cluster: "b", subject: adminOnA, groups: []string{"anything"}, code: codes.PermissionDenied},
+		{name: "Operator preset gives any group", cluster: "a", subject: authenticated(authz.PresetGrants(role.Operator)...), groups: []string{"anything"}},
+		{name: "Reader preset", cluster: "a", subject: authenticated(authz.PresetGrants(role.Reader)...), code: codes.PermissionDenied},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.code, status.Code(authz.CheckKubernetesGroups(tt.subject, tt.cluster, tt.groups)))
+		})
+	}
 }
 
 func TestErrNoGrant(t *testing.T) {

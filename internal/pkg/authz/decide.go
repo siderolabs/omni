@@ -13,6 +13,8 @@ import (
 	"github.com/cosi-project/runtime/pkg/state"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+
+	"github.com/siderolabs/omni/client/pkg/constants"
 )
 
 // Subject is the caller of a request.
@@ -169,6 +171,30 @@ func CheckOperation(subject Subject, operation Operation, target Target) error {
 	}
 
 	return noGrantError{status.Errorf(codes.PermissionDenied, "no role grants %s", operation)}
+}
+
+// CheckKubernetesGroups checks whether the subject can issue a token for the Kubernetes API of the cluster with the Kubernetes groups,
+// and returns an error when it cannot.
+//
+// The subject needs access to the Kubernetes API of the cluster, and it can give a token only the groups it has there itself.
+// A subject with system:masters has full access to the Kubernetes API of the cluster, so it can give any group.
+func CheckKubernetesGroups(subject Subject, cluster string, groups []string) error {
+	if err := CheckOperation(subject, KubernetesAccess, Target{Cluster: cluster}); err != nil {
+		return err
+	}
+
+	ownGroups := KubernetesGroups(subject.Grants, cluster)
+	if slices.Contains(ownGroups, constants.DefaultAccessGroup) {
+		return nil
+	}
+
+	for _, group := range groups {
+		if !slices.Contains(ownGroups, group) {
+			return status.Errorf(codes.PermissionDenied, "the Kubernetes group %q is not among the groups of the caller on the cluster", group)
+		}
+	}
+
+	return nil
 }
 
 // CheckInstallDiskConfig checks whether the subject's access to clusters covers the request to the install disk config
