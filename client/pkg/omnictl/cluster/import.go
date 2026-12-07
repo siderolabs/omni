@@ -21,8 +21,9 @@ import (
 )
 
 const (
-	flagImportForce = "force"
-	flagNodes       = "nodes"
+	flagImportForce         = "force"
+	flagInitialTalosVersion = "initial-talos-version"
+	flagNodes               = "nodes"
 )
 
 var abortImportCmd = &cobra.Command{
@@ -136,8 +137,9 @@ func init() {
 		"talos version of the cluster, if not set, will be detected from the nodes")
 	importCmd.Flags().StringVarP(&input.Versions.KubernetesVersion, "kubernetes-version", "", "",
 		"kubernetes version of the cluster, if not set, will be detected from the nodes")
-	importCmd.Flags().StringVarP(&input.Versions.InitialTalosVersion, "initial-talos-version", "", "",
-		"initial talos version used on cluster creation, if not set current talos version will be used")
+	importCmd.Flags().StringVarP(&input.Versions.InitialTalosVersion, flagInitialTalosVersion, "", "",
+		"talos version the cluster was created with, not the version it runs now if it was upgraded since")
+	importCmd.MarkFlagRequired(flagInitialTalosVersion) //nolint:errcheck
 	importCmd.Flags().StringVarP(&input.Versions.InitialKubernetesVersion, "initial-kubernetes-version", "", "",
 		"initial kubernetes version used on cluster creation, if not set current kubernetes version will be used")
 	importCmd.Flags().BoolVarP(&input.DryRun, "dry-run", "d", false, "skip the actual import and show the import plan instead")
