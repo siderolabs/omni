@@ -5,6 +5,7 @@ Use of this software is governed by the Business Source License
 included in the LICENSE file.
 -->
 <script setup lang="ts">
+import { useElementSize } from '@vueuse/core'
 import {
   NavigationMenuItem,
   NavigationMenuLink,
@@ -12,11 +13,17 @@ import {
   NavigationMenuRoot,
 } from 'reka-ui'
 import type { ClassValue } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import { type RouteLocationRaw, RouterLink } from 'vue-router'
 
+import TActionsBox from '@/components/ActionsBox/TActionsBox.vue'
+import TActionsBoxItem from '@/components/ActionsBox/TActionsBoxItem.vue'
+import TIcon from '@/components/Icon/TIcon.vue'
 import { cn } from '@/methods/utils'
 
 import TabItem from './primitives/TabItem.vue'
+import TabLabel from './TabLabel.vue'
+import TabNavFit from './TabNavFit.vue'
 
 // Looks like Tabs, but each tab is a link to a page rather than a panel on this one.
 const props = defineProps<{
@@ -30,33 +37,42 @@ const props = defineProps<{
     to: RouteLocationRaw
     disabled?: boolean
     // Marks a tab as current when the page is one of several it stands for, not just
-    // the one it links to. Defaults to whether the link's own route is the current one.
+    // the one it links to. Defaults to whether the link's own route is the current one,
+    // but only a tab marked current is kept out of More.
     current?: boolean
   }[]
 }>()
 
+// Tabs that don't fit go into "More" rather than scrolling
+const list = useTemplateRef('list')
+const { width: available } = useElementSize(list, { width: Number.POSITIVE_INFINITY, height: 0 })
+const shown = ref<number[]>()
+
+const current = computed(() => props.items.findIndex((item) => item.current))
+
+const isShown = (i: number) => shown.value?.includes(i) ?? true
+const visibleItems = computed(() => props.items.filter((_, i) => isShown(i)))
+const overflowItems = computed(() => props.items.filter((_, i) => !isShown(i)))
+
 // Tabs draws its underline with one sliding TabsIndicator; here each link draws its own,
 // over the divider at the bottom of the list. The list's padding leaves room for the
-// links' focus ring, which the scrolling list would otherwise clip.
+// links' focus ring.
 const linkClass =
   'relative flex items-center gap-tight data-[state=active]:after:absolute data-[state=active]:after:inset-x-0 data-[state=active]:after:-bottom-snug data-[state=active]:after:h-0.5 data-[state=active]:after:bg-accent-default'
-
-// A count badge: a small neutral chip, which isn't clickable on its own
-const countClass =
-  'rounded bg-surface-hover px-micro text-xs font-semibold text-content-default tabular-nums'
 </script>
 
 <template>
-  <NavigationMenuRoot :aria-label="label" class="shrink-0">
+  <NavigationMenuRoot :aria-label="label" class="relative shrink-0">
     <NavigationMenuList
+      ref="list"
       :class="
         cn(
-          'flex gap-base overflow-x-auto pt-micro pb-snug whitespace-nowrap shadow-[inset_0_-1px_0_var(--color-border-default)]',
+          'flex gap-base pt-micro pb-snug whitespace-nowrap shadow-[inset_0_-1px_0_var(--color-border-default)]',
           props.class,
         )
       "
     >
-      <NavigationMenuItem v-for="item in items" :key="item.label" class="flex">
+      <NavigationMenuItem v-for="item in visibleItems" :key="item.label" class="flex">
         <RouterLink v-slot="{ href, navigate, isExactActive }" :to="item.to" custom>
           <!--
             Our own elements under as-child, so our aria-current wins over reka's: "page" only
@@ -72,8 +88,7 @@ const countClass =
               :aria-current="isExactActive ? 'page' : item.current ? 'true' : undefined"
               :data-state="(item.current ?? isExactActive) ? 'active' : 'inactive'"
             >
-              {{ item.label }}
-              <span v-if="item.count !== undefined" :class="countClass">{{ item.count }}</span>
+              <TabLabel :label="item.label" :count="item.count" />
             </span>
 
             <NavigationMenuLink v-else as-child :active="isExactActive">
@@ -83,13 +98,45 @@ const countClass =
                 :data-state="(item.current ?? isExactActive) ? 'active' : 'inactive'"
                 @click="navigate"
               >
-                {{ item.label }}
-                <span v-if="item.count !== undefined" :class="countClass">{{ item.count }}</span>
+                <TabLabel :label="item.label" :count="item.count" />
               </a>
             </NavigationMenuLink>
           </TabItem>
         </RouterLink>
       </NavigationMenuItem>
+
+      <NavigationMenuItem v-if="overflowItems.length" class="flex">
+        <TActionsBox>
+          <!-- A link to reka, so the arrow keys reach More as they do the tabs -->
+          <template #trigger="{ open }">
+            <NavigationMenuLink as-child>
+              <TabItem :class="linkClass">
+                <!-- Named for what it opens -->
+                <button type="button" aria-label="More tabs">
+                  More
+                  <TIcon
+                    icon="chevron-down"
+                    class="size-4 transition-transform"
+                    :class="{ 'rotate-180': open }"
+                  />
+                </button>
+              </TabItem>
+            </NavigationMenuLink>
+          </template>
+
+          <!-- The same links the tabs are, so they open in a new tab too -->
+          <TActionsBoxItem
+            v-for="item in overflowItems"
+            :key="item.label"
+            :disabled="item.disabled"
+            v-bind="item.disabled ? {} : { as: RouterLink, to: item.to }"
+          >
+            <TabLabel :label="item.label" :count="item.count" />
+          </TActionsBoxItem>
+        </TActionsBox>
+      </NavigationMenuItem>
     </NavigationMenuList>
+
+    <TabNavFit v-model:shown="shown" :items :available :current />
   </NavigationMenuRoot>
 </template>
