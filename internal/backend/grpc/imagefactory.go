@@ -25,11 +25,12 @@ import (
 	"google.golang.org/grpc/status"
 
 	imagefactorypb "github.com/siderolabs/omni/client/api/omni/imagefactory"
-	"github.com/siderolabs/omni/client/pkg/access/role"
 	"github.com/siderolabs/omni/client/pkg/imagefactory"
 	imagefactoryinternal "github.com/siderolabs/omni/internal/backend/imagefactory"
 	"github.com/siderolabs/omni/internal/pkg/auth"
 	"github.com/siderolabs/omni/internal/pkg/auth/actor"
+	"github.com/siderolabs/omni/internal/pkg/authz"
+	"github.com/siderolabs/omni/internal/pkg/authz/grants"
 )
 
 // schematicIDPattern matches a factory schematic ID: the hex-encoded SHA-256 of the schematic.
@@ -90,7 +91,8 @@ func (s *imageFactoryServer) gateway(ctx context.Context, mux *gateway.ServeMux,
 func (s *imageFactoryServer) VulnerabilityReport(
 	ctx context.Context, req *imagefactorypb.VulnerabilityReportRequest,
 ) (*imagefactorypb.VulnerabilityReportResponse, error) {
-	if _, err := auth.CheckGRPC(ctx, auth.WithRole(role.Reader)); err != nil {
+	// a report is about a Talos image and not about a resource of Omni, so any authenticated caller can get it
+	if _, err := auth.CheckGRPC(ctx, auth.WithValidSignature(true)); err != nil {
 		return nil, err
 	}
 
@@ -134,7 +136,8 @@ func (s *imageFactoryServer) VulnerabilityReport(
 
 // SBOM implements imagefactorypb.ImageFactoryServiceServer.
 func (s *imageFactoryServer) SBOM(ctx context.Context, req *imagefactorypb.SBOMRequest) (*imagefactorypb.SBOMResponse, error) {
-	if _, err := auth.CheckGRPC(ctx, auth.WithRole(role.Reader)); err != nil {
+	// as for the vulnerability report, any authenticated caller can get it
+	if _, err := auth.CheckGRPC(ctx, auth.WithValidSignature(true)); err != nil {
 		return nil, err
 	}
 
@@ -173,7 +176,8 @@ func (s *imageFactoryServer) SBOM(ctx context.Context, req *imagefactorypb.SBOMR
 
 // VEXDocument implements imagefactorypb.ImageFactoryServiceServer.
 func (s *imageFactoryServer) VEXDocument(ctx context.Context, req *imagefactorypb.VEXDocumentRequest) (*imagefactorypb.VEXDocumentResponse, error) {
-	if _, err := auth.CheckGRPC(ctx, auth.WithRole(role.Reader)); err != nil {
+	// as for the vulnerability report, any authenticated caller can get it
+	if _, err := auth.CheckGRPC(ctx, auth.WithValidSignature(true)); err != nil {
 		return nil, err
 	}
 
@@ -201,7 +205,8 @@ func (s *imageFactoryServer) VEXDocument(ctx context.Context, req *imagefactoryp
 }
 
 func (s *imageFactoryServer) DownloadToken(ctx context.Context, req *imagefactorypb.DownloadTokenRequest) (*imagefactorypb.DownloadTokenResponse, error) {
-	if _, err := auth.CheckGRPC(ctx, auth.WithRole(role.Reader)); err != nil {
+	// check that the caller can read installation media: the token is for downloading them from the image factory
+	if err := grants.CheckResourceGroup(ctx, s.state, authz.MachineManagement, authz.Read, authz.Target{}); err != nil {
 		return nil, err
 	}
 
@@ -238,9 +243,17 @@ func (s *imageFactoryServer) DownloadToken(ctx context.Context, req *imagefactor
 func (s *imageFactoryServer) ClusterArtifactTargets(
 	ctx context.Context, req *imagefactorypb.ClusterArtifactTargetsRequest,
 ) (*imagefactorypb.ClusterArtifactTargetsResponse, error) {
-	if _, err := auth.CheckGRPC(ctx, auth.WithRole(role.Reader)); err != nil {
+	if req.ClusterId == "" {
+		return nil, status.Error(codes.InvalidArgument, "cluster ID is required")
+	}
+
+	// check that the caller can read the cluster
+	if err := grants.CheckResourceGroup(ctx, s.state, authz.Clusters, authz.Read, authz.Target{Cluster: req.ClusterId}); err != nil {
 		return nil, err
 	}
+
+	// The rest runs as Omni itself: a caller with access to this cluster only cannot list the MachineStatus resources of the cluster.
+	ctx = actor.MarkContextAsInternalActor(ctx)
 
 	resp, err := imagefactoryinternal.ClusterArtifactTargets(ctx, s.state, req.ClusterId)
 	if err != nil {
@@ -256,7 +269,7 @@ func (s *imageFactoryServer) ClusterArtifactTargets(
 
 // fetch implements the shape every artifact method shares: resolve the image factory client for the
 // Talos version and fetch the artifact through it, reporting a factory failure as the code and
-// message Omni answers with. Checking the caller's role, validating the request and consulting the
+// message Omni answers with. Checking the caller's access, validating the request and consulting the
 // cache are the caller's, and have all happened by the time it gets here.
 //
 // name appears in the log and error messages, e.g. "failed to get scan report".

@@ -343,27 +343,26 @@ func TestFactoryFailuresAreMapped(t *testing.T) {
 	}
 }
 
-// Every method is behind the Reader role, which is what replaced the auth middleware the HTTP routes
-// these came from were wrapped in.
-func TestReaderRoleIsRequired(t *testing.T) {
+// TestReportsRequireAuthentication checks that a report needs a valid signature and nothing else: it is about a Talos image,
+// and not about a resource of Omni.
+func TestReportsRequireAuthentication(t *testing.T) {
 	for _, test := range []struct {
 		name         string
-		ctxRole      role.Role
-		hasRole      bool
+		preset       role.Role
+		signed       bool
 		expectedCode grpccodes.Code
 	}{
 		{name: "no signature", expectedCode: grpccodes.Unauthenticated},
-		{name: "role none", hasRole: true, ctxRole: role.None, expectedCode: grpccodes.PermissionDenied},
-		{name: "role reader", hasRole: true, ctxRole: role.Reader, expectedCode: grpccodes.OK},
-		{name: "role admin", hasRole: true, ctxRole: role.Admin, expectedCode: grpccodes.OK},
+		{name: "preset none", signed: true, preset: role.None, expectedCode: grpccodes.OK},
+		{name: "preset reader", signed: true, preset: role.Reader, expectedCode: grpccodes.OK},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			factory := &upstreamFactory{}
 			server, _, _ := factoryServer(t, factory)
 
 			ctx := t.Context()
-			if test.hasRole {
-				ctx = ctxstore.WithValue(ctx, auth.RoleContextKey{Role: test.ctxRole})
+			if test.signed {
+				ctx = ctxstore.WithValue(ctx, auth.RoleContextKey{Role: test.preset})
 			}
 
 			_, err := server.VEXDocument(ctx, &imagefactorypb.VEXDocumentRequest{TalosVersion: "v1.13.0"})
@@ -374,6 +373,19 @@ func TestReaderRoleIsRequired(t *testing.T) {
 				require.Empty(t, factory.paths, "the factory must not be reached at all")
 			}
 		})
+	}
+}
+
+// TestClusterArtifactTargetsRequiresCluster checks that a request without a cluster is refused as invalid for every caller.
+func TestClusterArtifactTargetsRequiresCluster(t *testing.T) {
+	server, _, _ := factoryServer(t, &upstreamFactory{})
+
+	for _, preset := range []role.Role{role.None, role.Admin} {
+		ctx := ctxstore.WithValue(t.Context(), auth.RoleContextKey{Role: preset})
+
+		_, err := server.ClusterArtifactTargets(ctx, &imagefactorypb.ClusterArtifactTargetsRequest{})
+
+		require.Equal(t, grpccodes.InvalidArgument, grpcstatus.Code(err), "preset %s", preset)
 	}
 }
 

@@ -13,8 +13,8 @@
 
 # The break-glass configs are enabled on the server. Without that, every break-glass call is refused.
 ClusterArtifactTargets:
-  cluster-a: denied
-  cluster-b: denied
+  cluster-a: allowed
+  cluster-b: allowed
 CreateJoinToken: denied
 CreateSchematic: denied
 CreateSchematicFromRaw: denied
@@ -72,14 +72,14 @@ ResetNodeUniqueToken:
   a machine in cluster-b: denied
   a machine in no cluster: denied
 RevokeServiceAccountKey: denied
-SBOM: denied
+SBOM: allowed
 Talosconfig:
   cluster-a: allowed
   cluster-b: allowed
   no cluster: allowed
   break-glass access to cluster-a: denied
 UpdateUser: denied
-VEXDocument: denied
+VEXDocument: allowed
 ValidateConfig: allowed
 ValidateJSONSchema: allowed
-VulnerabilityReport: denied
+VulnerabilityReport: allowed

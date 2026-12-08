@@ -72,14 +72,14 @@ ResetNodeUniqueToken:
   a machine in cluster-b: denied
   a machine in no cluster: denied
 RevokeServiceAccountKey: denied
-SBOM: denied
+SBOM: allowed
 Talosconfig:
   cluster-a: denied
   cluster-b: denied
   no cluster: denied
   break-glass access to cluster-a: denied
 UpdateUser: denied
-VEXDocument: denied
+VEXDocument: allowed
 ValidateConfig: allowed
 ValidateJSONSchema: allowed
-VulnerabilityReport: denied
+VulnerabilityReport: allowed
