@@ -25,14 +25,13 @@ import (
 	"github.com/siderolabs/talos/pkg/machinery/proto"
 
 	"github.com/siderolabs/omni/client/api/omni/resources"
-	"github.com/siderolabs/omni/client/pkg/access/role"
 	"github.com/siderolabs/omni/internal/pkg/auth"
 	"github.com/siderolabs/omni/internal/pkg/auth/actor"
 )
 
 func (s *ResourceServer) Controllers(ctx context.Context, _ *resources.ControllersRequest) (*resources.ControllersResponse, error) {
-	_, err := auth.CheckGRPC(ctx, auth.WithRole(role.Admin))
-	if err != nil {
+	// It is a tool for developers and exists only in debug builds, so a signed-in caller is enough.
+	if _, err := auth.CheckGRPC(ctx, auth.WithValidSignature(true)); err != nil {
 		return nil, err
 	}
 
@@ -61,8 +60,7 @@ func (s *ResourceServer) Controllers(ctx context.Context, _ *resources.Controlle
 }
 
 func (s *ResourceServer) DependencyGraph(ctx context.Context, req *resources.DependencyGraphRequest) (*resources.DependencyGraphResponse, error) {
-	_, err := auth.CheckGRPC(ctx, auth.WithRole(role.Admin))
-	if err != nil {
+	if _, err := auth.CheckGRPC(ctx, auth.WithValidSignature(true)); err != nil {
 		return nil, err
 	}
 

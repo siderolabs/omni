@@ -319,11 +319,6 @@ func (v *State) permissions(ctx context.Context) (*virtual.Permissions, error) {
 	// the same check as the ReadAuditLog RPC
 	spec.CanReadAuditLog = authz.CheckOperation(subject, authz.AuditLog, authz.Target{}) == nil
 
-	// the Controllers and DependencyGraph RPCs still check the preset of the user
-	if val, ok := ctxstore.Value[auth.RoleContextKey](ctx); ok {
-		spec.CanAccessInternals = val.Role.Check(role.Admin) == nil
-	}
-
 	version, err := resource.ParseVersion("1")
 	if err != nil {
 		return nil, err

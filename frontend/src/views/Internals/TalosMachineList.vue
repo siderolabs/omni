@@ -21,7 +21,7 @@ import { useMachineOptions } from '@/views/Internals/lib/useMachineOptions'
 
 const search = useRouteQuery('q', '')
 
-const { machines, loading } = useMachineOptions()
+const { machines, loading, err } = useMachineOptions()
 
 const filtered = computed(() => {
   const term = search.value.trim().toLowerCase()
@@ -44,7 +44,11 @@ const filtered = computed(() => {
 
     <TInput v-model="search" class="mb-compact" icon="search" title="Search" />
 
-    <div v-if="loading" class="flex grow items-center justify-center">
+    <TAlert v-if="err" type="error" title="Failed to load machines">
+      {{ err }}
+    </TAlert>
+
+    <div v-else-if="loading" class="flex grow items-center justify-center">
       <TSpinner class="size-6" />
     </div>
 

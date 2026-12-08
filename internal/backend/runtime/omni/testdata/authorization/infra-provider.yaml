@@ -715,7 +715,6 @@ flags:
     can_manage_join_tokens: false
     can_read_installation_media: false
     can_manage_installation_media: false
-    can_access_internals: false
   ClusterPermissions.omni.sidero.dev of cluster-a:
     can_add_machines: false
     can_remove_machines: false

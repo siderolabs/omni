@@ -19,7 +19,7 @@ export interface MachineOption {
 
 /** Machines whose Talos resources can be browsed, sorted by name. */
 export function useMachineOptions(skip?: MaybeRefOrGetter<boolean>) {
-  const { data, loading } = useResourceWatch<MachineStatusSpec>(() => ({
+  const { data, loading, err } = useResourceWatch<MachineStatusSpec>(() => ({
     skip: toValue(skip),
     runtime: Runtime.Omni,
     resource: {
@@ -39,5 +39,5 @@ export function useMachineOptions(skip?: MaybeRefOrGetter<boolean>) {
       .sort((a, b) => a.name.localeCompare(b.name)),
   )
 
-  return { machines, loading }
+  return { machines, loading, err }
 }

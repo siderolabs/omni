@@ -546,7 +546,6 @@ flags:
     can_manage_join_tokens: unauthenticated
     can_read_installation_media: unauthenticated
     can_manage_installation_media: unauthenticated
-    can_access_internals: unauthenticated
   ClusterPermissions.omni.sidero.dev of cluster-a:
     can_add_machines: unauthenticated
     can_remove_machines: unauthenticated
