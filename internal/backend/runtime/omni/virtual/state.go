@@ -371,7 +371,8 @@ func (v *State) clusterPermissions(ctx context.Context, ptr resource.Pointer) (*
 	spec.CanSyncKubernetesManifests = can(authz.Clusters, authz.Update)
 
 	// The flag is for three buttons: a reboot goes through the Talos API, a shutdown and a power on through the machine power RPCs.
-	spec.CanRebootMachines = can(authz.Talos, authz.Update) && authz.CheckOperation(subject, authz.MachinePower, cluster) == nil
+	// All three ask for the same access.
+	spec.CanRebootMachines = can(authz.Talos, authz.Update)
 
 	// the same check as the GetSupportBundle RPC
 	spec.CanDownloadSupportBundle = authz.CheckOperation(subject, authz.ClusterDiagnostics, cluster) == nil

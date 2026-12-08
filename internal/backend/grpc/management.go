@@ -1556,14 +1556,16 @@ func (s *managementServer) checkOperation(ctx context.Context, operation authz.O
 }
 
 // checkMachinePower checks that the caller can power the machine on and off, and returns the cluster the machine is in.
+//
+// Powering a machine off is a shutdown through the Talos API, which the caller can also ask for directly.
+// So this is the check of the Talos API for a request which changes a machine.
 func (s *managementServer) checkMachinePower(ctx context.Context, machineID string) (string, error) {
 	cluster, err := grants.ClusterOfMachine(ctx, s.omniState, machineID)
 	if err != nil {
 		return "", err
 	}
 
-	// allowed for a cluster manager on the machines of the cluster, and for a machine manager on every machine
-	if err = s.checkOperation(ctx, authz.MachinePower, cluster); err != nil {
+	if err = talos.CheckModify(ctx, s.omniState, cluster); err != nil {
 		return "", err
 	}
 

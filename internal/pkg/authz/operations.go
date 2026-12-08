@@ -17,8 +17,6 @@ const (
 	// ClusterDiagnostics is collecting the support bundle of a cluster, and checking whether its Kubernetes can be upgraded.
 	// Both are read-only, but they run with Omni's own access, so read access to the cluster is not enough for them.
 	ClusterDiagnostics Operation = "cluster-diagnostics"
-	// MachinePower is powering a machine on and off.
-	MachinePower Operation = "machine-power"
 	// MachineMaintenance is using the Talos API of a machine which is in no cluster, e.g., to install or upgrade Talos.
 	// The Talos API has no roles in maintenance mode, so this operation also covers reading.
 	MachineMaintenance Operation = "machine-maintenance"

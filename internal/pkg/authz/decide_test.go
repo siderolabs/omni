@@ -358,7 +358,7 @@ func TestCheckOperation(t *testing.T) {
 	}{
 		{name: "not signed in", operation: authz.AuditLog, code: codes.Unauthenticated},
 		{name: "omni itself", operation: authz.BreakGlass, subject: authz.Subject{Internal: true}},
-		{name: "infra provider", operation: authz.MachinePower, subject: authz.Subject{Authenticated: true, Provider: true}, code: codes.PermissionDenied},
+		{name: "infra provider", operation: authz.MachineMaintenance, subject: authz.Subject{Authenticated: true, Provider: true}, code: codes.PermissionDenied},
 		{name: "no grants", operation: authz.AuditLog, subject: authenticated(), code: codes.PermissionDenied},
 		{name: "role without the operation", operation: authz.AuditLog, subject: authenticated(on(authz.ClusterManager)), code: codes.PermissionDenied},
 		{name: "role with the operation", operation: authz.AuditLog, subject: authenticated(on(authz.AuditLogViewer))},
@@ -375,24 +375,12 @@ func TestCheckOperation(t *testing.T) {
 			subject: authenticated(on(authz.ClusterViewer, "a")), target: authz.Target{Cluster: "a"}, code: codes.PermissionDenied,
 		},
 		{
-			name: "cluster manager powers a machine of its cluster", operation: authz.MachinePower,
-			subject: authenticated(on(authz.ClusterManager, "a")), target: authz.Target{Cluster: "a"},
-		},
-		{
-			name: "cluster manager powers a machine of another cluster", operation: authz.MachinePower,
-			subject: authenticated(on(authz.ClusterManager, "a")), target: authz.Target{Cluster: "b"}, code: codes.PermissionDenied,
-		},
-		{
-			name: "cluster manager of all clusters does not power a machine in no cluster", operation: authz.MachinePower,
+			name: "cluster manager of all clusters gets no diagnostics without a cluster", operation: authz.ClusterDiagnostics,
 			subject: authenticated(on(authz.ClusterManager, authz.AllClustersPattern)), code: codes.PermissionDenied,
 		},
 		{
-			name: "machine manager powers a machine in no cluster", operation: authz.MachinePower,
+			name: "machine manager has maintenance", operation: authz.MachineMaintenance,
 			subject: authenticated(on(authz.MachineManager)),
-		},
-		{
-			name: "machine manager powers a machine of a cluster", operation: authz.MachinePower,
-			subject: authenticated(on(authz.MachineManager)), target: authz.Target{Cluster: "a"},
 		},
 		{
 			name: "cluster manager has no maintenance", operation: authz.MachineMaintenance,
@@ -403,7 +391,7 @@ func TestCheckOperation(t *testing.T) {
 			subject: suspended(on(authz.ClusterManager, "a")), target: authz.Target{Cluster: "a"},
 		},
 		{
-			name: "suspended, any other operation", operation: authz.MachinePower,
+			name: "suspended, any other operation", operation: authz.MachineMaintenance,
 			subject: suspended(on(authz.MachineManager)), code: codes.PermissionDenied,
 		},
 	} {

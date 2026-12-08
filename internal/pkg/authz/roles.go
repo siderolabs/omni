@@ -45,7 +45,7 @@ var (
 			{Groups: []ResourceGroup{Clusters}, Verbs: AllVerbs},
 			{Groups: []ResourceGroup{Machines}, Verbs: Read},
 			{Groups: []ResourceGroup{Talos}, Verbs: Read | Update},
-			{Operations: []Operation{ClusterDiagnostics, MachinePower}},
+			{Operations: []Operation{ClusterDiagnostics}},
 		},
 	}
 
@@ -79,7 +79,7 @@ var (
 		Rules: []Rule{
 			{Groups: []ResourceGroup{Machines, MachineManagement}, Verbs: AllVerbs},
 			{Groups: []ResourceGroup{Providers}, Verbs: Read},
-			{Operations: []Operation{MachinePower, MachineMaintenance}},
+			{Operations: []Operation{MachineMaintenance}},
 		},
 	}
 
