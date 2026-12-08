@@ -590,8 +590,8 @@ func (s *managementServer) KubernetesUpgradePreChecks(ctx context.Context, req *
 		return nil, status.Error(codes.InvalidArgument, "cluster name is required")
 	}
 
-	// the pre-checks are read-only, but they run with Omni's own access, so read access to the cluster is not enough
-	if err := s.checkOperation(ctx, authz.ClusterDiagnostics, requestContext.Name); err != nil {
+	// the pre-checks are a step of the upgrade, so they ask for the same access as the upgrade
+	if err := s.checkResourceGroup(ctx, authz.Clusters, authz.Update, requestContext.Name); err != nil {
 		return nil, err
 	}
 

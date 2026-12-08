@@ -36,7 +36,7 @@ KubernetesSyncManifests:
   cluster-a: denied
   cluster-b: denied
 KubernetesUpgradePreChecks:
-  cluster-a: allowed
+  cluster-a: denied
   cluster-b: denied
 ListServiceAccounts: denied
 ListUsers: denied
