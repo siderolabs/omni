@@ -76,7 +76,7 @@ require (
 	github.com/siderolabs/kms-client v0.2.0
 	github.com/siderolabs/omni/client v0.0.0-00010101000000-000000000000
 	github.com/siderolabs/proto-codec v0.1.4
-	github.com/siderolabs/siderolink v0.3.19
+	github.com/siderolabs/siderolink v0.3.20
 	github.com/siderolabs/talos/pkg/machinery v1.15.0-beta.1.0.20261202104523-7851c3d3872d
 	github.com/sirupsen/logrus v1.10.2
 	github.com/spf13/cobra v1.10.2

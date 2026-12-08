@@ -1024,6 +1024,7 @@ func provisionFixture(
 	cfg.TypedSpec().Value.PublicKey = genPublicKey(t)
 	cfg.TypedSpec().Value.InitialJoinToken = joinToken
 	cfg.TypedSpec().Value.Subnet = wireguard.NetworkPrefix("").String()
+	cfg.TypedSpec().Value.PresharedKeySeed = genPublicKey(t)
 
 	require.NoError(t, st.Create(ctx, cfg))
 
@@ -1088,7 +1089,7 @@ func (h *testDeviceHandler) Run(ctx context.Context, _ *zap.Logger) error {
 
 func (h *testDeviceHandler) Peers() ([]wgtypes.Peer, error) { return nil, nil }
 
-func (h *testDeviceHandler) PeerEvent(_ context.Context, spec *specs.SiderolinkSpec, deleted bool) error {
+func (h *testDeviceHandler) PeerEvent(_ context.Context, spec *specs.SiderolinkSpec, _ wgtypes.Key, deleted bool) error {
 	pubKey, err := wgtypes.ParseKey(spec.NodePublicKey)
 	if err != nil {
 		return err
@@ -1934,6 +1935,137 @@ func labelsTestRequest(t *testing.T, uuid string, token jointoken.JoinToken) *pb
 		JoinToken:       &encoded,
 		NodeUniqueToken: new(uniqueToken),
 	}
+}
+
+func TestProvisionPresharedKey(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	t.Cleanup(cancel)
+
+	joinToken, err := jointoken.NewNodeUniqueToken(uuid.NewString(), "joinToken").Encode()
+	require.NoError(t, err)
+
+	device := &fakeWireguardHandler{peers: map[string]wgtypes.Peer{}}
+
+	st, provisionHandler := provisionFixture(ctx, t, config.SiderolinkServiceJoinTokensModeStrict, joinToken, device, func(*siderolinkres.PendingMachine) bool {
+		return true
+	})
+
+	cfg, err := safe.StateGetByID[*siderolinkres.Config](ctx, st, siderolinkres.ConfigID)
+	require.NoError(t, err)
+
+	provision := func(t *testing.T, nodeUUID, nodePublicKey, nodeToken string, presharedKeySupported bool) *pb.ProvisionResponse {
+		request := &pb.ProvisionRequest{
+			NodeUuid:              nodeUUID,
+			NodePublicKey:         nodePublicKey,
+			TalosVersion:          new("v1.15.0"),
+			JoinToken:             new(joinToken),
+			PresharedKeySupported: new(presharedKeySupported),
+		}
+
+		if nodeToken != "" {
+			request.NodeUniqueToken = new(nodeToken)
+		}
+
+		response, provisionErr := provisionHandler.Provision(ctx, request)
+		require.NoError(t, provisionErr)
+
+		return response
+	}
+
+	newNodeToken := func(t *testing.T) string {
+		nodeToken, tokenErr := jointoken.NewNodeUniqueToken(uuid.NewString(), "node").Encode()
+		require.NoError(t, tokenErr)
+
+		return nodeToken
+	}
+
+	assertPresharedKey := func(t *testing.T, nodePublicKey string, response *pb.ProvisionResponse, presharedKeySupported bool) {
+		var presharedKey wgtypes.Key
+
+		if presharedKeySupported {
+			var keyErr error
+
+			presharedKey, keyErr = siderolink.PresharedKey(cfg.TypedSpec().Value.PresharedKeySeed, nodePublicKey)
+			require.NoError(t, keyErr)
+
+			assert.Equal(t, presharedKey.String(), response.PresharedKey)
+		} else {
+			assert.Empty(t, response.PresharedKey)
+		}
+
+		assert.EventuallyWithT(t, func(collect *assert.CollectT) {
+			peer, ok := device.GetPeersMap()[nodePublicKey]
+			if !assert.True(collect, ok, "the peer is not added") {
+				return
+			}
+
+			assert.Equal(collect, presharedKey, peer.PresharedKey)
+		}, 10*time.Second, 50*time.Millisecond)
+	}
+
+	t.Run("supported", func(t *testing.T) {
+		t.Parallel()
+
+		nodePublicKey := genPublicKey(t)
+
+		assertPresharedKey(t, nodePublicKey, provision(t, uuid.NewString(), nodePublicKey, newNodeToken(t), true), true)
+	})
+
+	t.Run("not supported", func(t *testing.T) {
+		t.Parallel()
+
+		nodePublicKey := genPublicKey(t)
+
+		assertPresharedKey(t, nodePublicKey, provision(t, uuid.NewString(), nodePublicKey, newNodeToken(t), false), false)
+	})
+
+	t.Run("pending machine", func(t *testing.T) {
+		t.Parallel()
+
+		nodePublicKey := genPublicKey(t)
+
+		assertPresharedKey(t, nodePublicKey, provision(t, uuid.NewString(), nodePublicKey, "", true), true)
+	})
+
+	t.Run("existing link starts to support it", func(t *testing.T) {
+		t.Parallel()
+
+		nodeUUID := uuid.NewString()
+		nodePublicKey := genPublicKey(t)
+		nodeToken := newNodeToken(t)
+
+		assertPresharedKey(t, nodePublicKey, provision(t, nodeUUID, nodePublicKey, nodeToken, false), false)
+		assertPresharedKey(t, nodePublicKey, provision(t, nodeUUID, nodePublicKey, nodeToken, true), true)
+	})
+}
+
+func TestPresharedKey(t *testing.T) {
+	t.Parallel()
+
+	seed := genPublicKey(t)
+	nodeA := genPublicKey(t)
+	nodeB := genPublicKey(t)
+
+	keyA, err := siderolink.PresharedKey(seed, nodeA)
+	require.NoError(t, err)
+
+	sameKeyA, err := siderolink.PresharedKey(seed, nodeA)
+	require.NoError(t, err)
+
+	keyB, err := siderolink.PresharedKey(seed, nodeB)
+	require.NoError(t, err)
+
+	otherSeedKeyA, err := siderolink.PresharedKey(genPublicKey(t), nodeA)
+	require.NoError(t, err)
+
+	assert.Equal(t, keyA, sameKeyA)
+	assert.NotEqual(t, keyA, keyB)
+	assert.NotEqual(t, keyA, otherSeedKeyA)
+
+	_, err = siderolink.PresharedKey("", nodeA)
+	require.Error(t, err)
 }
 
 // TestProvisionWithLabels covers the user labels a v3 join token carries.

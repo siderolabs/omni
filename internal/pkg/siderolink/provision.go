@@ -362,6 +362,7 @@ func updateResource[T res](ctx context.Context, logger *zap.Logger,
 		s.NodePublicKey = provisionContext.request.NodePublicKey
 
 		s.TalosVersion = provisionContext.request.GetTalosVersion()
+		s.PresharedKeySupported = provisionContext.request.GetPresharedKeySupported()
 
 		s.VirtualAddrport, err = resolveVirtualAddrPort(provisionContext)
 		if err != nil {
@@ -710,13 +711,24 @@ func genProvisionResponse(ctx context.Context, logger *zap.Logger, st state.Stat
 		zap.Bool("grpc_tunnel_mode", spec.VirtualAddrport != ""),
 	)
 
-	return &pb.ProvisionResponse{
+	resp := &pb.ProvisionResponse{
 		ServerEndpoint:    pb.MakeEndpoints(endpoints...),
 		ServerPublicKey:   wgConfig.PublicKey,
 		NodeAddressPrefix: spec.NodeSubnet,
 		ServerAddress:     wgConfig.ServerAddress,
 		GrpcPeerAddrPort:  spec.VirtualAddrport,
-	}, nil
+	}
+
+	if spec.PresharedKeySupported {
+		presharedKey, err := PresharedKey(wgConfig.PresharedKeySeed, spec.NodePublicKey)
+		if err != nil {
+			return nil, err
+		}
+
+		resp.PresharedKey = presharedKey.String()
+	}
+
+	return resp, nil
 }
 
 func generateLinkSpec(provisionContext *provisionContext, resourceType resource.Type) (*specs.SiderolinkSpec, error) {
@@ -754,6 +766,8 @@ func generateLinkSpec(provisionContext *provisionContext, resourceType resource.
 		VirtualAddrport: virtualAddrPort,
 		Connected:       true,
 		TalosVersion:    provisionContext.request.GetTalosVersion(),
+
+		PresharedKeySupported: provisionContext.request.GetPresharedKeySupported(),
 	}, nil
 }
 

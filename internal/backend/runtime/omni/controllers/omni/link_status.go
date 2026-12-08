@@ -18,6 +18,7 @@ import (
 	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/siderolabs/gen/xerrors"
 	"go.uber.org/zap"
+	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 
 	"github.com/siderolabs/omni/client/api/omni/specs"
 	"github.com/siderolabs/omni/client/pkg/constants"
@@ -67,6 +68,9 @@ func NewLinkStatusController[T siderolinkSpecWrapper](peers *siderolink.PeersPoo
 		},
 		qtransform.WithExtraMappedInput[*siderolinkres.GRPCTunnelConfig](
 			qtransform.MapperSameID[T](),
+		),
+		qtransform.WithExtraMappedInput[*siderolinkres.Config](
+			qtransform.MapperNone(),
 		),
 		qtransform.WithOutputKind(controller.OutputShared),
 		qtransform.WithConcurrency(32),
@@ -135,7 +139,12 @@ func (handler *linkStatusHandler[T]) reconcileRunning(ctx context.Context, r con
 		}
 	}
 
-	if err := handler.peers.Add(ctx, link.TypedSpec().Value, link.Metadata()); err != nil {
+	presharedKey, keyErr := handler.presharedKey(ctx, r, link.TypedSpec().Value)
+	if keyErr != nil {
+		return keyErr
+	}
+
+	if err := handler.peers.Add(ctx, link.TypedSpec().Value, presharedKey, link.Metadata()); err != nil {
 		return err
 	}
 
@@ -148,6 +157,19 @@ func (handler *linkStatusHandler[T]) reconcileRunning(ctx context.Context, r con
 	helpers.CopyAllAnnotations(link, linkStatus)
 
 	return nil
+}
+
+func (handler *linkStatusHandler[T]) presharedKey(ctx context.Context, r controller.Reader, spec *specs.SiderolinkSpec) (wgtypes.Key, error) {
+	if !spec.PresharedKeySupported {
+		return wgtypes.Key{}, nil
+	}
+
+	config, err := safe.ReaderGetByID[*siderolinkres.Config](ctx, r, siderolinkres.ConfigID)
+	if err != nil {
+		return wgtypes.Key{}, err
+	}
+
+	return siderolink.PresharedKey(config.TypedSpec().Value.PresharedKeySeed, spec.NodePublicKey)
 }
 
 func (handler *linkStatusHandler[T]) reconcileTearingDown(ctx context.Context, _ controller.Reader, _ *zap.Logger, link T) error {

@@ -7,6 +7,8 @@ package siderolink
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"fmt"
 	"net/netip"
 
@@ -40,7 +42,7 @@ type WireguardHandler interface {
 	SetupDevice(wireguard.DeviceConfig) error
 	Shutdown() error
 	Run(context.Context, *zap.Logger) error
-	PeerEvent(context.Context, *specs.SiderolinkSpec, bool) error
+	PeerEvent(context.Context, *specs.SiderolinkSpec, wgtypes.Key, bool) error
 	Peers() ([]wgtypes.Peer, error)
 }
 
@@ -54,7 +56,7 @@ type PhysicalWireguardHandler struct {
 var DefaultWireguardHandler = &PhysicalWireguardHandler{events: make(chan wireguard.PeerEvent, 500)}
 
 // PeerEvent implements WireguardHandler.
-func (handler *PhysicalWireguardHandler) PeerEvent(ctx context.Context, spec *specs.SiderolinkSpec, deleted bool) error {
+func (handler *PhysicalWireguardHandler) PeerEvent(ctx context.Context, spec *specs.SiderolinkSpec, presharedKey wgtypes.Key, deleted bool) error {
 	address, err := netip.ParsePrefix(spec.NodeSubnet)
 	if err != nil {
 		return err
@@ -81,9 +83,28 @@ func (handler *PhysicalWireguardHandler) PeerEvent(ctx context.Context, spec *sp
 		Address:                     address.Addr(),
 		PersistentKeepAliveInterval: new(wireguard.RecommendedPersistentKeepAliveInterval),
 		VirtualAddr:                 virtualAddrPort.Addr(),
+		PresharedKey:                &presharedKey,
 	})
 
 	return nil
+}
+
+// PresharedKey derives the WireGuard pre-shared key of the peer with the given public key from the pre-shared key seed.
+func PresharedKey(seed, nodePublicKey string) (wgtypes.Key, error) {
+	seedKey, err := wgtypes.ParseKey(seed)
+	if err != nil {
+		return wgtypes.Key{}, fmt.Errorf("failed to parse the pre-shared key seed: %w", err)
+	}
+
+	publicKey, err := wgtypes.ParseKey(nodePublicKey)
+	if err != nil {
+		return wgtypes.Key{}, fmt.Errorf("failed to parse the node public key: %w", err)
+	}
+
+	mac := hmac.New(sha256.New, seedKey[:])
+	mac.Write(publicKey[:])
+
+	return wgtypes.NewKey(mac.Sum(nil))
 }
 
 // EventCh implements the wireguard.PeerSource interface.

@@ -34,6 +34,7 @@ func (m *SiderolinkConfigSpec) CloneVT() *SiderolinkConfigSpec {
 	r.ServerAddress = m.ServerAddress
 	r.InitialJoinToken = m.InitialJoinToken
 	r.AdvertisedEndpoint = m.AdvertisedEndpoint
+	r.PresharedKeySeed = m.PresharedKeySeed
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = make([]byte, len(m.unknownFields))
 		copy(r.unknownFields, m.unknownFields)
@@ -57,6 +58,7 @@ func (m *SiderolinkSpec) CloneVT() *SiderolinkSpec {
 	r.VirtualAddrport = m.VirtualAddrport
 	r.RemoteAddr = m.RemoteAddr
 	r.TalosVersion = m.TalosVersion
+	r.PresharedKeySupported = m.PresharedKeySupported
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = make([]byte, len(m.unknownFields))
 		copy(r.unknownFields, m.unknownFields)
@@ -404,6 +406,9 @@ func (this *SiderolinkConfigSpec) EqualVT(that *SiderolinkConfigSpec) bool {
 	if this.AdvertisedEndpoint != that.AdvertisedEndpoint {
 		return false
 	}
+	if this.PresharedKeySeed != that.PresharedKeySeed {
+		return false
+	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
@@ -439,6 +444,9 @@ func (this *SiderolinkSpec) EqualVT(that *SiderolinkSpec) bool {
 		return false
 	}
 	if this.TalosVersion != that.TalosVersion {
+		return false
+	}
+	if this.PresharedKeySupported != that.PresharedKeySupported {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -886,6 +894,13 @@ func (m *SiderolinkConfigSpec) MarshalToSizedBufferVT(dAtA []byte) (int, error) 
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
+	if len(m.PresharedKeySeed) > 0 {
+		i -= len(m.PresharedKeySeed)
+		copy(dAtA[i:], m.PresharedKeySeed)
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.PresharedKeySeed)))
+		i--
+		dAtA[i] = 0x4a
+	}
 	if len(m.AdvertisedEndpoint) > 0 {
 		i -= len(m.AdvertisedEndpoint)
 		copy(dAtA[i:], m.AdvertisedEndpoint)
@@ -967,6 +982,16 @@ func (m *SiderolinkSpec) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
+	}
+	if m.PresharedKeySupported {
+		i--
+		if m.PresharedKeySupported {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x58
 	}
 	if len(m.TalosVersion) > 0 {
 		i -= len(m.TalosVersion)
@@ -1908,6 +1933,10 @@ func (m *SiderolinkConfigSpec) SizeVT() (n int) {
 	if l > 0 {
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
+	l = len(m.PresharedKeySeed)
+	if l > 0 {
+		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
 	n += len(m.unknownFields)
 	return n
 }
@@ -1944,6 +1973,9 @@ func (m *SiderolinkSpec) SizeVT() (n int) {
 	l = len(m.TalosVersion)
 	if l > 0 {
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
+	if m.PresharedKeySupported {
+		n += 2
 	}
 	n += len(m.unknownFields)
 	return n
@@ -2523,6 +2555,38 @@ func (m *SiderolinkConfigSpec) UnmarshalVT(dAtA []byte) error {
 			}
 			m.AdvertisedEndpoint = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
+		case 9:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field PresharedKeySeed", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.PresharedKeySeed = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := protohelpers.Skip(dAtA[iNdEx:])
@@ -2786,6 +2850,26 @@ func (m *SiderolinkSpec) UnmarshalVT(dAtA []byte) error {
 			}
 			m.TalosVersion = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
+		case 11:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field PresharedKeySupported", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.PresharedKeySupported = bool(v != 0)
 		default:
 			iNdEx = preIndex
 			skippy, err := protohelpers.Skip(dAtA[iNdEx:])

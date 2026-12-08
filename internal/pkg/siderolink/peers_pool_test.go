@@ -41,20 +41,20 @@ func TestPeersPool(t *testing.T) {
 
 		require.NoError(t, pool.Add(ctx, &specs.SiderolinkSpec{
 			NodePublicKey: id1,
-		}, omni.NewCluster("a").Metadata()))
+		}, wgtypes.Key{}, omni.NewCluster("a").Metadata()))
 
 		require.NoError(t, pool.Add(ctx, &specs.SiderolinkSpec{
 			NodePublicKey: id1,
-		}, omni.NewCluster("a").Metadata()))
+		}, wgtypes.Key{}, omni.NewCluster("a").Metadata()))
 		require.NoError(t, pool.Add(ctx, &specs.SiderolinkSpec{
 			NodePublicKey: id1,
-		}, omni.NewCluster("b").Metadata()))
+		}, wgtypes.Key{}, omni.NewCluster("b").Metadata()))
 
 		assert.Len(t, wgHandler.GetPeersMap(), 1)
 
 		require.NoError(t, pool.Add(ctx, &specs.SiderolinkSpec{
 			NodePublicKey: id2,
-		}, omni.NewCluster("b").Metadata()))
+		}, wgtypes.Key{}, omni.NewCluster("b").Metadata()))
 
 		assert.Len(t, wgHandler.GetPeersMap(), 2)
 

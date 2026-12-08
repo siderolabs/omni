@@ -11,6 +11,7 @@ import (
 
 	"github.com/cosi-project/runtime/pkg/resource"
 	"go.uber.org/zap"
+	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 
 	"github.com/siderolabs/omni/client/api/omni/specs"
 )
@@ -74,13 +75,13 @@ func GetPeerID(spec interface {
 
 // Add a wireguard peer.
 // if the peer exists, only the reference counter is increased.
-func (pool *PeersPool) Add(ctx context.Context, spec *specs.SiderolinkSpec, owner *resource.Metadata) error {
+func (pool *PeersPool) Add(ctx context.Context, spec *specs.SiderolinkSpec, presharedKey wgtypes.Key, owner *resource.Metadata) error {
 	pool.peersMu.Lock()
 	defer pool.peersMu.Unlock()
 
 	oid := getOwnerID(owner)
 
-	if err := pool.wgHandler.PeerEvent(ctx, spec, false); err != nil {
+	if err := pool.wgHandler.PeerEvent(ctx, spec, presharedKey, false); err != nil {
 		return err
 	}
 
@@ -133,7 +134,7 @@ func (pool *PeersPool) Remove(ctx context.Context, peerID PeerID, owner *resourc
 		return nil
 	}
 
-	if err := pool.wgHandler.PeerEvent(ctx, existing.link, true); err != nil {
+	if err := pool.wgHandler.PeerEvent(ctx, existing.link, wgtypes.Key{}, true); err != nil {
 		return err
 	}
 

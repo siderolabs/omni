@@ -14,6 +14,8 @@ message SiderolinkConfigSpec {
   string server_address = 6;
   string initial_join_token = 7;
   string advertised_endpoint = 8;
+  // PresharedKeySeed is the secret the WireGuard pre-shared key of each peer is derived from.
+  string preshared_key_seed = 9;
 }
 
 // SiderolinkSpec describes each node connection information.
@@ -30,6 +32,7 @@ message SiderolinkSpec {
   string remote_addr = 8;
   reserved 9;
   string talos_version = 10;
+  bool preshared_key_supported = 11;
 }
 
 // LinkStatusSpec is created when the link peer event was submitted.

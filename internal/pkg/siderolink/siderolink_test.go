@@ -67,14 +67,14 @@ func (h *fakeWireguardHandler) Shutdown() error {
 	return nil
 }
 
-func (h *fakeWireguardHandler) PeerEvent(_ context.Context, spec *specs.SiderolinkSpec, deleted bool) error {
+func (h *fakeWireguardHandler) PeerEvent(_ context.Context, spec *specs.SiderolinkSpec, presharedKey wgtypes.Key, deleted bool) error {
 	h.peersMu.Lock()
 	defer h.peersMu.Unlock()
 
 	if deleted {
 		delete(h.peers, spec.NodePublicKey)
 	} else {
-		h.peers[spec.NodePublicKey] = wgtypes.Peer{}
+		h.peers[spec.NodePublicKey] = wgtypes.Peer{PresharedKey: presharedKey}
 	}
 
 	return nil
@@ -500,6 +500,38 @@ func TestSiderolinkSuite(t *testing.T) {
 	t.Parallel()
 
 	suite.Run(t, new(SiderolinkSuite))
+}
+
+func TestManagerPresharedKeySeed(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	t.Cleanup(cancel)
+
+	st := state.WrapCore(inmem.NewState())
+
+	params := sideromanager.Params{
+		WireguardEndpoint:  "127.0.0.1:0",
+		MachineAPIEndpoint: "127.0.0.1:0",
+	}
+
+	startAndReadSeed := func() string {
+		_, err := sideromanager.NewManager(ctx, st, &fakeWireguardHandler{peers: map[string]wgtypes.Peer{}}, params, zaptest.NewLogger(t), nil, nil, nil, nil)
+		require.NoError(t, err)
+
+		cfg, err := safe.StateGetByID[*siderolink.Config](ctx, st, siderolink.ConfigID)
+		require.NoError(t, err)
+
+		return cfg.TypedSpec().Value.PresharedKeySeed
+	}
+
+	seed := startAndReadSeed()
+
+	seedKey, err := wgtypes.ParseKey(seed)
+	require.NoError(t, err)
+	assert.NotEqual(t, wgtypes.Key{}, seedKey)
+
+	assert.Equal(t, seed, startAndReadSeed(), "the seed must not change across restarts")
 }
 
 // TestIP from TEST-NET-1 network which can never be used.

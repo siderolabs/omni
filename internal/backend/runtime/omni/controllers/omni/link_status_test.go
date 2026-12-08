@@ -48,14 +48,14 @@ func (h *fakeWireguardHandler) Shutdown() error {
 	return nil
 }
 
-func (h *fakeWireguardHandler) PeerEvent(_ context.Context, spec *specs.SiderolinkSpec, deleted bool) error {
+func (h *fakeWireguardHandler) PeerEvent(_ context.Context, spec *specs.SiderolinkSpec, presharedKey wgtypes.Key, deleted bool) error {
 	h.peersMu.Lock()
 	defer h.peersMu.Unlock()
 
 	if deleted {
 		delete(h.peers, spec.NodePublicKey)
 	} else {
-		h.peers[spec.NodePublicKey] = wgtypes.Peer{}
+		h.peers[spec.NodePublicKey] = wgtypes.Peer{PresharedKey: presharedKey}
 	}
 
 	return nil

@@ -375,6 +375,16 @@ func (manager *Manager) getOrCreateConfig(ctx context.Context, serverAddr netip.
 		spec.WireguardEndpoint = params.WireguardEndpoint
 		spec.AdvertisedEndpoint = params.AdvertisedEndpoint
 
+		// never replaced, a new seed would change the pre-shared key of every connected machine
+		if spec.PresharedKeySeed == "" {
+			seed, seedErr := wgtypes.GenerateKey()
+			if seedErr != nil {
+				return fmt.Errorf("error generating pre-shared key seed: %w", seedErr)
+			}
+
+			spec.PresharedKeySeed = seed.String()
+		}
+
 		return nil
 	}); err != nil {
 		return nil, err

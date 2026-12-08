@@ -29,6 +29,7 @@ export type SiderolinkConfigSpec = {
   server_address?: string
   initial_join_token?: string
   advertised_endpoint?: string
+  preshared_key_seed?: string
 }
 
 export type SiderolinkSpec = {
@@ -39,6 +40,7 @@ export type SiderolinkSpec = {
   virtual_addrport?: string
   remote_addr?: string
   talos_version?: string
+  preshared_key_supported?: boolean
 }
 
 export type LinkStatusSpec = {
