@@ -275,6 +275,7 @@ export const SchematicConfigurationType = "SchematicConfigurations.omni.sidero.d
 export const SecretRotationType = "SecretRotations.omni.sidero.dev";
 export const ClusterSecretsType = "ClusterSecrets.omni.sidero.dev";
 export const ClusterSecretsRotationStatusType = "ClusterSecretsRotationStatuses.omni.sidero.dev";
+export const ClusterSecretsStatusType = "ClusterSecretsStatuses.omni.sidero.dev";
 export const TalosExtensionsType = "TalosExtensions.omni.sidero.dev";
 export const TalosUpgradeStatusType = "TalosUpgradeStatuses.omni.sidero.dev";
 export const TalosVersionType = "TalosVersions.omni.sidero.dev";

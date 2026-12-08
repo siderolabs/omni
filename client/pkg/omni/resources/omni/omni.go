@@ -106,6 +106,7 @@ func init() {
 	registry.MustRegisterResource(KernelArgsType, &KernelArgs{})
 	registry.MustRegisterResource(KernelArgsStatusType, &KernelArgsStatus{})
 	registry.MustRegisterResource(ClusterSecretsRotationStatusType, &ClusterSecretsRotationStatus{})
+	registry.MustRegisterResource(ClusterSecretsStatusType, &ClusterSecretsStatus{})
 	registry.MustRegisterResource(ClusterMachineSecretsType, &ClusterMachineSecrets{})
 	registry.MustRegisterResource(SecretRotationType, &SecretRotation{})
 	registry.MustRegisterResource(RotateTalosCAType, &RotateTalosCA{})

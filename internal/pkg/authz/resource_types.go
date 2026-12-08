@@ -193,6 +193,7 @@ var resourceTypes = map[resource.Type]ResourceType{
 	omni.ClusterMachineType:                          {Cluster: ClusterByLabel, Verbs: Read, Group: Clusters},
 	omni.ClusterMetricsType:                          {Verbs: Read, Access: RequiresAuthentication},
 	omni.ClusterSecretsRotationStatusType:            {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
+	omni.ClusterSecretsStatusType:                    {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
 	omni.ClusterSecretsType:                          {Cluster: ClusterByID},
 	omni.ClusterStatusMetricsType:                    {Verbs: Read, Access: RequiresAuthentication},
 	omni.ClusterStatusType:                           {Cluster: ClusterByID, Verbs: Read, Group: Clusters},

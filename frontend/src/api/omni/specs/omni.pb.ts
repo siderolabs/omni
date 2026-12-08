@@ -245,6 +245,14 @@ export enum SecretRotationSpecComponent {
   KUBERNETES_CA = 2,
 }
 
+export enum ClusterSecretsStatusSpecKeyStatusAlgorithm {
+  UNKNOWN = 0,
+  RSA = 1,
+  ECDSA = 2,
+  ED25519 = 3,
+  ML_DSA = 4,
+}
+
 export enum NotificationSpecType {
   INFO = 0,
   WARNING = 1,
@@ -1242,6 +1250,20 @@ export type ClusterSecretsRotationStatusSpec = {
   step?: string
   status?: string
   pause_reason?: OperationPauseReason
+}
+
+export type ClusterSecretsStatusSpecKeyStatus = {
+  algorithm?: ClusterSecretsStatusSpecKeyStatusAlgorithm
+  parameters?: string
+  not_after?: GoogleProtobufTimestamp.Timestamp
+}
+
+export type ClusterSecretsStatusSpec = {
+  talos_ca?: ClusterSecretsStatusSpecKeyStatus
+  kubernetes_ca?: ClusterSecretsStatusSpecKeyStatus
+  kubernetes_aggregator_ca?: ClusterSecretsStatusSpecKeyStatus
+  kubernetes_service_account_key?: ClusterSecretsStatusSpecKeyStatus
+  etcd_ca?: ClusterSecretsStatusSpecKeyStatus
 }
 
 export type ClusterMachineSecretsSpecRotation = {

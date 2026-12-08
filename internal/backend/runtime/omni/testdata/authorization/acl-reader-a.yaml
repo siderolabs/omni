@@ -220,6 +220,7 @@ resources:
       - ClusterKubernetesManifestsStatuses.omni.sidero.dev
       - ClusterKubernetesNodes.omni.sidero.dev
       - ClusterSecretsRotationStatuses.omni.sidero.dev
+      - ClusterSecretsStatuses.omni.sidero.dev
       - ClusterStatuses.omni.sidero.dev
       - ClusterTaints.omni.sidero.dev
       - ClusterUUIDs.omni.sidero.dev

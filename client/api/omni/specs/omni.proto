@@ -1943,6 +1943,37 @@ message ClusterSecretsRotationStatusSpec {
   OperationPauseReason pause_reason = 6;
 }
 
+// ClusterSecretsStatusSpec describes the keys in the cluster secrets, without the keys themselves.
+message ClusterSecretsStatusSpec {
+  message KeyStatus {
+    enum Algorithm {
+      UNKNOWN = 0;
+      RSA = 1;
+      ECDSA = 2;
+      ED25519 = 3;
+      ML_DSA = 4;
+    }
+
+    // Algorithm of the key.
+    Algorithm algorithm = 1;
+    // Parameters of the algorithm, e.g. 4096 for RSA, P-384 for ECDSA, ML-DSA-65 for ML-DSA, empty for Ed25519.
+    string parameters = 2;
+    // Expiry of the CA certificate, not set for keys without a certificate.
+    google.protobuf.Timestamp not_after = 3;
+  }
+
+  // Talos API CA.
+  KeyStatus talos_ca = 1;
+  // Kubernetes CA, not set when the cluster has no Kubernetes.
+  KeyStatus kubernetes_ca = 2;
+  // Kubernetes aggregator CA, not set when the cluster has no Kubernetes.
+  KeyStatus kubernetes_aggregator_ca = 3;
+  // Kubernetes service account key, not set when the cluster has no Kubernetes.
+  KeyStatus kubernetes_service_account_key = 4;
+  // etcd CA, not set when the cluster has no etcd.
+  KeyStatus etcd_ca = 5;
+}
+
 // ClusterMachineSecretsSpec describes cluster machine secrets.
 message ClusterMachineSecretsSpec {
   // Data holds serialized cluster machine secrets.

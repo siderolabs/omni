@@ -35,6 +35,7 @@ resources:
       - ClusterMetrics.omni.sidero.dev
       - ClusterSecrets.omni.sidero.dev
       - ClusterSecretsRotationStatuses.omni.sidero.dev
+      - ClusterSecretsStatuses.omni.sidero.dev
       - ClusterStatusMetrics.omni.sidero.dev
       - ClusterStatuses.omni.sidero.dev
       - ClusterTaints.omni.sidero.dev
