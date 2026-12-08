@@ -37,7 +37,7 @@ const forwarded = useForwardProps(delegatedProps)
         {
           'border border-border-strong bg-surface-card px-snug py-tight text-xs':
             variant === 'default',
-          'p-tight leading-none hover:bg-surface-hover': variant === 'breadcrumb',
+          'p-tight leading-tight hover:bg-surface-hover': variant === 'breadcrumb',
         },
         props.class,
       )
