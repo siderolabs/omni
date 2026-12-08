@@ -19,13 +19,20 @@ defineOptions({
   inheritAttrs: false,
 })
 
+defineSlots<{
+  default(): unknown
+  trigger?(props: { open: boolean }): unknown
+}>()
+
 const toggleState = ref(false)
 </script>
 
 <template>
   <DropdownMenuRoot v-model:open="toggleState">
     <DropdownMenuTrigger v-bind="$attrs" as-child @click.stop>
-      <IconButton icon="action-horizontal" />
+      <slot name="trigger" :open="toggleState">
+        <IconButton icon="action-horizontal" />
+      </slot>
     </DropdownMenuTrigger>
 
     <DropdownMenuPortal>
