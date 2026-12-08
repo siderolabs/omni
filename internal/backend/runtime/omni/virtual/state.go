@@ -345,9 +345,17 @@ func (v *State) clusterPermissions(ctx context.Context, ptr resource.Pointer) (*
 	clusterPermissions := virtual.NewClusterPermissions(ptr.ID())
 	spec := clusterPermissions.TypedSpec().Value
 
-	// the same check as the Kubeconfig and Talosconfig RPCs: the configs contain no credentials, so every user can get them
-	spec.CanDownloadKubeconfig = subject.Authenticated && !subject.Provider
-	spec.CanDownloadTalosconfig = subject.Authenticated && !subject.Provider
+	// The Kubeconfig and Talosconfig RPCs give a config to every user, as the configs contain no credentials.
+	// The UI offers a config only to a user who can use it.
+	kubernetesGroups, err := v.kubernetesGroups(ctx, ptr.ID())
+	if err != nil {
+		return nil, err
+	}
+
+	// the Kubernetes proxy refuses a token which has no groups (see claims.Validate in the k8sproxy package)
+	spec.CanDownloadKubeconfig = len(kubernetesGroups) > 0
+	// the Talos proxy lets a caller through which can change or read the machines of the cluster
+	spec.CanDownloadTalosconfig = can(authz.Talos, authz.Update) || can(authz.Talos, authz.Read)
 
 	spec.CanReadConfigPatches = can(authz.Clusters, authz.Read)
 	spec.CanReadMachineConfig = can(authz.Clusters, authz.Read)
@@ -392,6 +400,21 @@ func (v *State) clusterPermissions(ctx context.Context, ptr resource.Pointer) (*
 	clusterPermissions.Metadata().SetVersion(version)
 
 	return clusterPermissions, nil
+}
+
+// kubernetesGroups returns the Kubernetes groups of the caller on the cluster, the same ones the token of kubectl gets.
+//
+// The grants of the subject cannot answer this on a suspended instance: there the context has every preset lowered
+// to Reader, while kubectl keeps working with the groups of the stored role of the user.
+func (v *State) kubernetesGroups(ctx context.Context, cluster string) ([]string, error) {
+	identity, _ := ctxstore.Value[auth.IdentityContextKey](ctx)
+
+	groups, err := grants.KubernetesGroups(ctx, v.PrimaryState, identity.Identity, cluster)
+	if err != nil && !state.IsNotFoundError(err) {
+		return nil, err
+	}
+
+	return groups, nil
 }
 
 func (v *State) labelsCompletion(ctx context.Context, ptr resource.Pointer) (*virtual.LabelsCompletion, error) {
