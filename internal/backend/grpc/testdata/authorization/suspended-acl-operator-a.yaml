@@ -19,7 +19,7 @@ CreateServiceAccount: denied
 CreateUser: denied
 DestroyServiceAccount: denied
 DestroyUser: denied
-GetInstallationMediaURL: denied
+GetInstallationMediaURL: allowed
 GetMachineJoinConfig: allowed
 GetSupportBundle:
   cluster-a: allowed

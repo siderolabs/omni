@@ -155,7 +155,7 @@ func (s *managementServer) CreateSchematic(ctx context.Context, request *managem
 
 // CreateSchematicFromRaw implements managementServer.
 func (s *managementServer) CreateSchematicFromRaw(ctx context.Context, request *management.CreateSchematicFromRawRequest) (*management.CreateSchematicResponse, error) {
-	err := s.checkInstallationMedia(ctx)
+	err := s.checkInstallationMedia(ctx, authz.Create)
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +206,8 @@ var installationMediaKinds = map[management.InstallationMediaURLRequest_Installa
 
 // GetInstallationMediaURL implements managementServer.
 func (s *managementServer) GetInstallationMediaURL(ctx context.Context, request *management.InstallationMediaURLRequest) (*management.InstallationMediaURLResponse, error) {
-	if err := s.checkInstallationMedia(ctx); err != nil {
+	// check that the caller can read installation media: the schematic already exists, nothing is created here
+	if err := s.checkInstallationMedia(ctx, authz.Read); err != nil {
 		return nil, err
 	}
 
@@ -368,12 +369,12 @@ func (s *managementServer) getJoinOptions(
 	return opts, grpcTunnelEnabled, nil
 }
 
-// checkInstallationMedia checks that the caller can get installation media, which is created with Omni's credentials for the image factory.
+// checkInstallationMedia checks that the caller has the given access to installation media, which is created with Omni's credentials for the image factory.
 // The infra providers need it to create machines.
-func (s *managementServer) checkInstallationMedia(ctx context.Context) error {
+func (s *managementServer) checkInstallationMedia(ctx context.Context, verb authz.Verbs) error {
 	if grants.Subject(ctx).Provider {
 		return nil
 	}
 
-	return s.checkResourceGroup(ctx, authz.MachineManagement, authz.Create, "")
+	return s.checkResourceGroup(ctx, authz.MachineManagement, verb, "")
 }
