@@ -14,6 +14,7 @@ import (
 	"slices"
 	"time"
 
+	cosiruntime "github.com/cosi-project/runtime/pkg/controller/runtime"
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/resource/meta"
 	"github.com/cosi-project/runtime/pkg/state"
@@ -239,6 +240,24 @@ func NewState(ctx context.Context, params *config.Params, logger *zap.Logger, me
 		secondaryPersistentState: secondaryPersistentState,
 		secondaryStorageDB:       secondaryStorageDB,
 	}, nil
+}
+
+// newCachedState returns the cached state of the controller runtime, except for the infra provider namespaces,
+// which are served by the state itself.
+//
+// The infra provider state checks the access to its namespaces itself. A read which is answered from the cache
+// does not reach it, so a request for those namespaces must never be answered from the cache.
+func newCachedState(st state.CoreState, controllerRuntime *cosiruntime.Runtime) state.CoreState {
+	cached := controllerRuntime.CachedState()
+
+	return namespaced.NewState(func(ns resource.Namespace) state.CoreState {
+		// never the cache here: the infra provider state has to see every request for its namespaces
+		if infraprovider.IsInfraProviderNamespace(ns) {
+			return st
+		}
+
+		return cached
+	})
 }
 
 func newNamespacedState(

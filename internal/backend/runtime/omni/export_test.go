@@ -8,6 +8,7 @@ package omni
 import (
 	"context"
 
+	cosiruntime "github.com/cosi-project/runtime/pkg/controller/runtime"
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/state"
 	"go.etcd.io/etcd/server/v3/embed"
@@ -52,6 +53,11 @@ func CheckForKindAccess(ctx context.Context, st state.State, verb state.Verb, ki
 // AuthorizationValidationOptions exposes authorizationValidationOptions for tests.
 func AuthorizationValidationOptions(st state.State) []validated.StateOption {
 	return authorizationValidationOptions(st)
+}
+
+// NewCachedState exposes newCachedState for tests.
+func NewCachedState(st state.CoreState, controllerRuntime *cosiruntime.Runtime) state.CoreState {
+	return newCachedState(st, controllerRuntime)
 }
 
 // NewRuntimeForTest creates a minimal Runtime backed by st for unit tests.

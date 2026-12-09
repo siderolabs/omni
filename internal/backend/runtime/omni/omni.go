@@ -405,6 +405,8 @@ func NewRuntime(cfg *config.Params, talosClientFactory *talos.ClientFactory, dns
 		validations.Options(defaultState, etcdBackupStoreFactory, cfg),
 	)
 
+	cachedState := newCachedState(defaultState, controllerRuntime)
+
 	return &Runtime{
 		controllerRuntime:       controllerRuntime,
 		talosClientFactory:      talosClientFactory,
@@ -415,7 +417,7 @@ func NewRuntime(cfg *config.Params, talosClientFactory *talos.ClientFactory, dns
 		resourceLogger:          resourceLogger,
 		powerStageWatcher:       powerStageWatcher,
 		state:                   state.WrapCore(validated.NewState(defaultState, validationOptions...)),
-		cachedState:             state.WrapCore(validated.NewState(controllerRuntime.CachedState(), validationOptions...)),
+		cachedState:             state.WrapCore(validated.NewState(cachedState, validationOptions...)),
 		virtual:                 st.Virtual(),
 		logger:                  logger,
 	}, nil
