@@ -146,3 +146,17 @@ export const Phone: Story = {
     await expect(await menu.findByRole('menuitem', { name: 'Shut down' })).toBeVisible()
   },
 }
+
+/** On a phone the cluster sits above the machine name, which wraps rather than being cut off. */
+export const PhoneLongNames: Story = {
+  globals: { viewport: { value: 'mobile2', isRotated: false } },
+  args: { clusterId: 'virtual-machines-guest-os' },
+  beforeEach({ msw }) {
+    msw.use(
+      ...handlers({
+        cluster: 'virtual-machines-guest-os',
+        hostname: 'virtual-machines-guest-os-control-planes-hr48nj',
+      }),
+    )
+  },
+}

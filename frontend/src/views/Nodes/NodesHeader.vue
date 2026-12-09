@@ -128,7 +128,26 @@ const actions = computed(() =>
 
 <template>
   <div class="flex items-start justify-between gap-tight sm:flex-wrap">
-    <NodesBreadcrumbs class="min-w-0" :cluster-id :machine-id />
+    <NodesBreadcrumbs class="min-w-0 max-sm:w-full" :cluster-id :machine-id>
+      <template #actions>
+        <TActionsBox
+          v-if="actions.length"
+          aria-label="Machine actions"
+          class="mt-tight shrink-0 sm:hidden"
+        >
+          <TActionsBoxItem
+            v-for="action in actions"
+            :key="action.label"
+            :icon="action.icon"
+            :danger="action.danger"
+            :disabled="action.disabled"
+            @select="action.run"
+          >
+            {{ action.label }}
+          </TActionsBoxItem>
+        </TActionsBox>
+      </template>
+    </NodesBreadcrumbs>
 
     <div class="flex max-sm:hidden">
       <TButton
@@ -148,19 +167,6 @@ const actions = computed(() =>
         {{ action.label }}
       </TButton>
     </div>
-
-    <TActionsBox v-if="actions.length" aria-label="Machine actions" class="shrink-0 sm:hidden">
-      <TActionsBoxItem
-        v-for="action in actions"
-        :key="action.label"
-        :icon="action.icon"
-        :danger="action.danger"
-        :disabled="action.disabled"
-        @select="action.run"
-      >
-        {{ action.label }}
-      </TActionsBoxItem>
-    </TActionsBox>
 
     <NodePowerOn v-model:open="powerOnModalOpen" :cluster-id="clusterId" :machine-id="machineId" />
 

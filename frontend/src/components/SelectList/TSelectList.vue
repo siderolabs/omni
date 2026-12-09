@@ -57,6 +57,8 @@ const {
   overheadTitle?: boolean
   /** Shown in the trigger while nothing is selected. */
   placeholder?: string
+  /** Wraps a long selection onto more lines rather than truncating it. */
+  wrap?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -168,7 +170,7 @@ function labelFromValue(value?: T | null) {
 
     <SelectRoot v-model="selectedItem" :disabled @update:open="onOpen">
       <SelectTrigger :id="triggerId" :variant>
-        <SelectValue>
+        <SelectValue :class="wrap && 'text-left wrap-break-word whitespace-normal'">
           <SelectLabel
             v-if="title && !overheadTitle"
             :for="triggerId"
