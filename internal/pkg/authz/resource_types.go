@@ -93,6 +93,7 @@ type ResourceGroup string
 // The resource groups.
 const (
 	// Clusters are the clusters and everything which exists because of a cluster.
+	// Update on it also allows the talos-upgrade and kubernetes-upgrade operations.
 	Clusters ResourceGroup = "clusters"
 	// ExposedServices are the services of the clusters which are exposed through the workload proxy.
 	// Read on it gives full access to a service through the proxy, as far as the service allows.
@@ -133,8 +134,13 @@ type ResourceType struct {
 	// It is set on the types with a cluster label which also have resources without it, and can be the same as Group.
 	// For example, a config patch can be for a cluster or for a machine. The one for a machine is a setting of that machine.
 	GroupWithoutCluster ResourceGroup
-	Cluster             ClusterRelation
-	Access              Access
+	// ReadOperations are the operations which also allow reading a resource of the type, in the scope of their grant.
+	//
+	// They are for a caller which works with a resource of the type through an operation and has no read access to its group,
+	// e.g., a caller which can only upgrade a cluster reads the Cluster to change its version, and the status of the upgrade.
+	ReadOperations []Operation
+	Cluster        ClusterRelation
+	Access         Access
 	// Verbs are the verbs a caller of the API can ever be allowed, whatever its grants are.
 	Verbs Verbs
 	// ProviderReadable is set for the types outside the infra provider namespaces which the infra providers read.
@@ -198,7 +204,7 @@ var resourceTypes = map[resource.Type]ResourceType{
 	omni.ClusterStatusMetricsType:                    {Verbs: Read, Access: RequiresAuthentication},
 	omni.ClusterStatusType:                           {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
 	omni.ClusterTaintType:                            {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
-	omni.ClusterType:                                 {Cluster: ClusterByID, Verbs: AllVerbs, Group: Clusters},
+	omni.ClusterType:                                 {Cluster: ClusterByID, Verbs: AllVerbs, Group: Clusters, ReadOperations: []Operation{TalosUpgrade, KubernetesUpgrade}},
 	omni.ClusterUUIDType:                             {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
 	omni.ClusterWorkloadProxyStatusType:              {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
 	omni.ConfigPatchType:                             {Cluster: ClusterByLabel, Verbs: AllVerbs, Group: Clusters, GroupWithoutCluster: MachineManagement},
@@ -230,7 +236,7 @@ var resourceTypes = map[resource.Type]ResourceType{
 	omni.KubernetesNodeAuditResultType:               {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
 	omni.KubernetesStatusType:                        {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
 	omni.KubernetesUpgradeManifestStatusType:         {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
-	omni.KubernetesUpgradeStatusType:                 {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
+	omni.KubernetesUpgradeStatusType:                 {Cluster: ClusterByID, Verbs: Read, Group: Clusters, ReadOperations: []Operation{KubernetesUpgrade}},
 	omni.KubernetesVersionType:                       {Verbs: Read, Access: RequiresAuthentication},
 	omni.LoadBalancerConfigType:                      {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
 	omni.LoadBalancerStatusType:                      {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
@@ -266,7 +272,7 @@ var resourceTypes = map[resource.Type]ResourceType{
 	omni.SchematicConfigurationType:                  {Cluster: ClusterByLabel, Verbs: Read, Group: Machines, GroupWithoutCluster: Machines},
 	omni.SecretRotationType:                          {Cluster: ClusterByID},
 	omni.TalosExtensionsType:                         {Verbs: Read, Access: RequiresAuthentication},
-	omni.TalosUpgradeStatusType:                      {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
+	omni.TalosUpgradeStatusType:                      {Cluster: ClusterByID, Verbs: Read, Group: Clusters, ReadOperations: []Operation{TalosUpgrade}},
 	omni.TalosVersionType:                            {Verbs: Read, Access: RequiresAuthentication},
 	omni.UpgradeRolloutType:                          {Cluster: ClusterByID, Verbs: Read, Group: Clusters},
 	siderolink.APIConfigType:                         {Verbs: Read, Group: MachineManagement, ProviderReadable: true},

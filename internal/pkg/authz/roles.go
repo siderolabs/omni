@@ -83,6 +83,22 @@ var (
 		},
 	}
 
+	TalosUpgrader = &Role{
+		Name:        "talos-upgrader",
+		Description: "Upgrade Talos on the machines of clusters, read the Cluster resource and follow the upgrade.",
+		Rules: []Rule{
+			{Operations: []Operation{TalosUpgrade}},
+		},
+	}
+
+	KubernetesUpgrader = &Role{
+		Name:        "kubernetes-upgrader",
+		Description: "Upgrade Kubernetes of clusters, run the pre-checks of the upgrade, read the Cluster resource and follow the upgrade.",
+		Rules: []Rule{
+			{Operations: []Operation{KubernetesUpgrade}},
+		},
+	}
+
 	AuditLogViewer = &Role{
 		Name:        "audit-log-viewer",
 		Description: "Read the audit log.",
@@ -103,7 +119,10 @@ var (
 
 // Roles returns the built-in roles.
 func Roles() []*Role {
-	return []*Role{ClusterViewer, ClusterManager, KubernetesUser, WorkloadProxyUser, MachineViewer, MachineManager, AuditLogViewer, AccessManager}
+	return []*Role{
+		ClusterViewer, ClusterManager, KubernetesUser, WorkloadProxyUser, MachineViewer, MachineManager,
+		TalosUpgrader, KubernetesUpgrader, AuditLogViewer, AccessManager,
+	}
 }
 
 // allows reports whether a rule of the role grants the verb on the resource group.
@@ -113,8 +132,13 @@ func (r *Role) allows(group ResourceGroup, verb Verbs) bool {
 	})
 }
 
-// allowsOperation reports whether a rule of the role grants the operation.
+// allowsOperation reports whether a rule of the role grants the operation, or a verb which covers it.
 func (r *Role) allowsOperation(operation Operation) bool {
+	// update on clusters covers the upgrades: a caller which has it can change both versions on the Cluster resource itself
+	if (operation == TalosUpgrade || operation == KubernetesUpgrade) && r.allows(Clusters, Update) {
+		return true
+	}
+
 	return slices.ContainsFunc(r.Rules, func(rule Rule) bool {
 		return slices.Contains(rule.Operations, operation)
 	})

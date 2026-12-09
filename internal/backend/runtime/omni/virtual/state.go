@@ -364,8 +364,9 @@ func (v *State) clusterPermissions(ctx context.Context, ptr resource.Pointer) (*
 
 	spec.CanAddMachines = can(authz.Clusters, authz.Create)
 	spec.CanRemoveMachines = can(authz.Clusters, authz.Destroy)
-	spec.CanUpdateKubernetes = can(authz.Clusters, authz.Update)
-	spec.CanUpdateTalos = can(authz.Clusters, authz.Update)
+	// an upgrade is an update of the Cluster which changes only a version, which these operations allow
+	spec.CanUpdateKubernetes = authz.CheckOperation(subject, authz.KubernetesUpgrade, cluster) == nil
+	spec.CanUpdateTalos = authz.CheckOperation(subject, authz.TalosUpgrade, cluster) == nil
 	// the page creates, changes and deletes config patches
 	spec.CanManageConfigPatches = can(authz.Clusters, authz.Create) && can(authz.Clusters, authz.Update) && can(authz.Clusters, authz.Destroy)
 	spec.CanManageClusterFeatures = can(authz.Clusters, authz.Update)

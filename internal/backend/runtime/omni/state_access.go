@@ -8,12 +8,16 @@ package omni
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/state"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/siderolabs/omni/client/pkg/cosi/labels"
 	"github.com/siderolabs/omni/client/pkg/omni/resources"
@@ -113,6 +117,11 @@ func authorizationValidationOptions(st state.State) []validated.StateOption {
 					ResourceID:        existingRes.Metadata().ID(),
 					Verb:              state.Update,
 				}, existingClusterID, false); err != nil {
+					// the caller has no update access to the type, but its operations can cover the fields this update changes
+					if errors.Is(err, authz.ErrNoGrant) {
+						return checkFieldUpdate(ctx, st, newRes, err)
+					}
+
 					return err
 				}
 
@@ -452,12 +461,133 @@ func (r *Runtime) checkWriteAccess(ctx context.Context, md resource.Metadata, ve
 		return infraprovider.CheckWriteAccess(ctx, r.state, md.Namespace(), md.Type(), verb)
 	}
 
-	return checkAccess(ctx, r.state, state.Access{
+	clusterID := clusterIDFromMetadata(&md)
+
+	err := checkAccess(ctx, r.state, state.Access{
 		ResourceNamespace: md.Namespace(),
 		ResourceType:      md.Type(),
 		ResourceID:        md.ID(),
 		Verb:              verb,
-	}, clusterIDFromMetadata(&md), false)
+	}, clusterID, false)
+
+	// A caller without update access to the type can still change the fields which its operations cover.
+	// Which fields the update changes is known only after decoding, so such a caller passes here, and the state checks the update itself.
+	if verb == state.Update && errors.Is(err, authz.ErrNoGrant) && authz.HasFieldOperations(md.Type()) {
+		subject, subjectErr := grants.SubjectWithAllGrants(ctx, r.state)
+		if subjectErr != nil {
+			return subjectErr
+		}
+
+		if len(authz.WritableFields(subject, authz.Target{Type: md.Type(), Verb: verb, Cluster: clusterID})) > 0 {
+			return nil
+		}
+	}
+
+	return err
+}
+
+// checkFieldUpdate checks an update which was refused because the caller has no update access to the type.
+// It returns that refusal, unless the operations of the caller cover everything the update changes.
+func checkFieldUpdate(ctx context.Context, st state.State, updated resource.Resource, refusal error) error {
+	if !authz.HasFieldOperations(updated.Metadata().Type()) {
+		return refusal
+	}
+
+	subject, err := grants.SubjectWithAllGrants(ctx, st)
+	if err != nil {
+		return err
+	}
+
+	return checkFieldUpdateAs(ctx, st, subject, updated, refusal)
+}
+
+// checkFieldUpdateAs checks that an update changes nothing but the fields of the spec which the operations of the subject allow changing.
+//
+// It is for an update which the subject has no update access for, see authz.WritableFields. The update is allowed when
+// the updated resource is equal to the stored one with those fields taken from the updated one. So every other change
+// refuses it: another field of the spec, a label, an annotation, a finalizer, the owner or the phase.
+// An update which changes nothing is allowed, as applying the same resource twice must work.
+//
+// The stored resource is read here, from the state without the cache, and the update must be for its version.
+// The store replaces only the version it is given, so the resource which was compared is the one which gets replaced.
+// An update for another version gets the conflict error which the store gives for it, so the client reads the resource again and retries.
+func checkFieldUpdateAs(ctx context.Context, st state.State, subject authz.Subject, updated resource.Resource, refusal error) error {
+	stored, err := st.Get(actor.MarkContextAsInternalActor(ctx), updated.Metadata())
+	if err != nil {
+		if state.IsNotFoundError(err) {
+			return refusal
+		}
+
+		return err
+	}
+
+	fields := authz.WritableFields(subject, authz.Target{
+		Type:    stored.Metadata().Type(),
+		Verb:    state.Update,
+		Cluster: clusterIDFromMetadata(stored.Metadata()),
+	})
+	if len(fields) == 0 {
+		return refusal
+	}
+
+	if !stored.Metadata().Version().Equal(updated.Metadata().Version()) {
+		return status.Errorf(codes.FailedPrecondition, "resource %s update conflict: expected version %q, actual version %q",
+			updated.Metadata(), updated.Metadata().Version(), stored.Metadata().Version())
+	}
+
+	expected := stored.DeepCopy()
+
+	if !copySpecFields(expected, updated, fields) || !resource.Equal(expected, updated) {
+		return fmt.Errorf("%w: the operations of the caller cover only these fields of the spec: %s", refusal, strings.Join(fields, ", "))
+	}
+
+	return nil
+}
+
+// copySpecFields copies the top-level fields of the spec from one resource to another, by their name in the proto.
+// It reports false when the specs are not proto messages of the same type, when one of them has no value, or when they have no such field.
+func copySpecFields(dst, src resource.Resource, fields []string) bool {
+	// the spec of every Omni resource is a protobuf.ResourceSpec, which returns its proto message with GetValue
+	type protoSpec interface {
+		GetValue() proto.Message
+	}
+
+	dstSpec, ok := dst.Spec().(protoSpec)
+	if !ok {
+		return false
+	}
+
+	srcSpec, ok := src.Spec().(protoSpec)
+	if !ok {
+		return false
+	}
+
+	// fields are looked up by name through proto reflection, which works only between two messages of the same proto type
+	dstMessage, srcMessage := dstSpec.GetValue().ProtoReflect(), srcSpec.GetValue().ProtoReflect()
+	if dstMessage.Descriptor() != srcMessage.Descriptor() {
+		return false
+	}
+
+	// a spec without a value cannot be written to
+	if !dstMessage.IsValid() || !srcMessage.IsValid() {
+		return false
+	}
+
+	// make each of the fields in dst the same as in src
+	for _, name := range fields {
+		field := dstMessage.Descriptor().Fields().ByName(protoreflect.Name(name))
+		if field == nil { // the spec has no field with this name
+			return false
+		}
+
+		if srcMessage.Has(field) {
+			dstMessage.Set(field, srcMessage.Get(field))
+		} else {
+			dstMessage.Clear(field) // not set in src, e.g., an empty string, so it must not be set in dst either
+		}
+	}
+
+	return true
 }
 
 func clusterIDFromPointer(ptr resource.Pointer) resource.ID {

@@ -97,7 +97,10 @@ func CheckResource(subject Subject, target Target) error {
 		group = resourceType.GroupWithoutCluster
 	}
 
-	if !subject.grants(group, verbOf(target.Verb), target) {
+	// The subject needs a grant on the group of the type. A read is also allowed with an operation which the type
+	// lists in ReadOperations, e.g., a subject with talos-upgrade can read a Cluster.
+	allowed := subject.grants(group, verbOf(target.Verb), target) || subject.readsWithOperation(resourceType, target)
+	if !allowed {
 		return noGrantError{status.Errorf(codes.PermissionDenied, "no role grants %s access to %s", verbOf(target.Verb), target.Type)}
 	}
 
@@ -229,6 +232,23 @@ func CheckInstallDiskConfig(subject Subject, verb state.Verb, cluster string) er
 func (subject Subject) grants(group ResourceGroup, verb Verbs, target Target) bool {
 	for _, grant := range subject.Grants {
 		if grant.Scope.covers(target) && grant.Role.allows(group, verb) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// readsWithOperation reports whether the request is a read which an operation of the subject allows, see ResourceType.ReadOperations.
+//
+// Unlike CheckOperation it does not look at the suspension of the instance, as a suspended instance allows reads.
+func (subject Subject) readsWithOperation(resourceType ResourceType, target Target) bool {
+	if !target.Verb.Readonly() {
+		return false
+	}
+
+	for _, grant := range subject.Grants {
+		if grant.Scope.covers(target) && slices.ContainsFunc(resourceType.ReadOperations, grant.Role.allowsOperation) {
 			return true
 		}
 	}

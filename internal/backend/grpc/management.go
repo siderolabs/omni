@@ -591,16 +591,16 @@ func (s *managementServer) KubernetesUpgradePreChecks(ctx context.Context, req *
 	}
 
 	// the pre-checks are a step of the upgrade, so they ask for the same access as the upgrade
-	if err := s.checkResourceGroup(ctx, authz.Clusters, authz.Update, requestContext.Name); err != nil {
-		return nil, err
-	}
-
-	if err := s.ensureClusterRunsKubernetes(ctx, requestContext.Name); err != nil {
+	if err := s.checkOperation(ctx, authz.KubernetesUpgrade, requestContext.Name); err != nil {
 		return nil, err
 	}
 
 	// the rest runs as Omni itself, authCtx keeps the caller for the audit log
 	authCtx, ctx := ctx, actor.MarkContextAsInternalActor(ctx)
+
+	if err := s.ensureClusterRunsKubernetes(ctx, requestContext.Name); err != nil {
+		return nil, err
+	}
 
 	upgradeStatus, err := safe.StateGet[*omnires.KubernetesUpgradeStatus](ctx, s.omniState, omnires.NewKubernetesUpgradeStatus(requestContext.Name).Metadata())
 	if err != nil {
@@ -1508,8 +1508,9 @@ func (s *managementServer) MachinePowerOn(ctx context.Context, request *manageme
 
 // ensureClusterRunsKubernetes returns a FailedPrecondition error if the cluster has Kubernetes disabled.
 //
-// The cluster is read as the caller. A missing or inaccessible cluster is not an error here: the callers authorize
-// the request and report a missing cluster on their own, so this check must not change their authorization.
+// The cluster is read with the given context: the one of the caller, or the one of Omni itself when the caller is already authorized.
+// A missing or inaccessible cluster is not an error here: the callers authorize the request and report a missing cluster
+// on their own, so this check must not change their authorization.
 func (s *managementServer) ensureClusterRunsKubernetes(ctx context.Context, clusterName string) error {
 	cluster, err := safe.StateGetByID[*omnires.Cluster](ctx, s.omniState, clusterName)
 	if err != nil {

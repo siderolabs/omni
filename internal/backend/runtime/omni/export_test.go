@@ -15,6 +15,7 @@ import (
 
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/etcdbackup/store"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/validated"
+	"github.com/siderolabs/omni/internal/pkg/authz"
 	"github.com/siderolabs/omni/internal/pkg/config"
 )
 
@@ -56,4 +57,9 @@ func AuthorizationValidationOptions(st state.State) []validated.StateOption {
 // NewRuntimeForTest creates a minimal Runtime backed by st for unit tests.
 func NewRuntimeForTest(st state.State) *Runtime {
 	return &Runtime{state: st}
+}
+
+// CheckFieldUpdateAs exposes checkFieldUpdateAs for tests.
+func CheckFieldUpdateAs(ctx context.Context, st state.State, subject authz.Subject, updated resource.Resource, refusal error) error {
+	return checkFieldUpdateAs(ctx, st, subject, updated, refusal)
 }

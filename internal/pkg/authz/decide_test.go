@@ -8,6 +8,7 @@ package authz_test
 import (
 	"testing"
 
+	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/stretchr/testify/assert"
 	"google.golang.org/grpc/codes"
@@ -401,6 +402,120 @@ func TestCheckOperation(t *testing.T) {
 			assert.Equal(t, tt.code, status.Code(authz.CheckOperation(tt.subject, tt.operation, tt.target)))
 		})
 	}
+}
+
+// TestCheckUpgradeOperations checks who can do the two upgrade operations: a role which lists the operation,
+// and a role with update access to clusters, each only in its scope.
+func TestCheckUpgradeOperations(t *testing.T) {
+	t.Parallel()
+
+	talosUpgrader, kubernetesUpgrader := authz.TalosUpgrader, authz.KubernetesUpgrader
+	// a role written by a user, with update access to clusters and without the operations
+	clusterEditor := &authz.Role{Name: "cluster-editor", Rules: []authz.Rule{{Groups: []authz.ResourceGroup{authz.Clusters}, Verbs: authz.Update}}}
+
+	for _, tt := range []struct {
+		name      string
+		operation authz.Operation
+		cluster   string
+		subject   authz.Subject
+		code      codes.Code
+	}{
+		{name: "talos upgrader, its cluster", operation: authz.TalosUpgrade, subject: authenticated(on(talosUpgrader, "a")), cluster: "a"},
+		{name: "talos upgrader, another cluster", operation: authz.TalosUpgrade, subject: authenticated(on(talosUpgrader, "a")), cluster: "b", code: codes.PermissionDenied},
+		{name: "talos upgrader, no cluster", operation: authz.TalosUpgrade, subject: authenticated(on(talosUpgrader, "a")), code: codes.PermissionDenied},
+		{name: "talos upgrader, the Kubernetes upgrade", operation: authz.KubernetesUpgrade, subject: authenticated(on(talosUpgrader, "a")), cluster: "a", code: codes.PermissionDenied},
+		{name: "kubernetes upgrader, its cluster", operation: authz.KubernetesUpgrade, subject: authenticated(on(kubernetesUpgrader, "a")), cluster: "a"},
+		{name: "kubernetes upgrader, the Talos upgrade", operation: authz.TalosUpgrade, subject: authenticated(on(kubernetesUpgrader, "a")), cluster: "a", code: codes.PermissionDenied},
+		{name: "update on clusters, the Talos upgrade", operation: authz.TalosUpgrade, subject: authenticated(on(clusterEditor, "a")), cluster: "a"},
+		{name: "update on clusters, the Kubernetes upgrade", operation: authz.KubernetesUpgrade, subject: authenticated(on(clusterEditor, "a")), cluster: "a"},
+		{name: "update on clusters, another cluster", operation: authz.TalosUpgrade, subject: authenticated(on(clusterEditor, "a")), cluster: "b", code: codes.PermissionDenied},
+		{name: "cluster manager", operation: authz.KubernetesUpgrade, subject: authenticated(on(authz.ClusterManager, "a")), cluster: "a"},
+		{name: "read on clusters", operation: authz.TalosUpgrade, subject: authenticated(on(authz.ClusterViewer, "a")), cluster: "a", code: codes.PermissionDenied},
+		{
+			name: "suspended, talos upgrader", operation: authz.TalosUpgrade,
+			subject: authz.Subject{Authenticated: true, Suspended: true, Grants: []authz.Grant{on(talosUpgrader, "a")}}, cluster: "a", code: codes.PermissionDenied,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.code, status.Code(authz.CheckOperation(tt.subject, tt.operation, authz.Target{Cluster: tt.cluster})))
+		})
+	}
+
+	assert.Contains(t, authz.Roles(), talosUpgrader)
+	assert.Contains(t, authz.Roles(), kubernetesUpgrader)
+
+	// the operations give nothing else: no access to the resources of the cluster, and no access to its Kubernetes API
+	upgrader := authenticated(on(talosUpgrader, "a"), on(kubernetesUpgrader, "a"))
+
+	assert.Equal(t, codes.PermissionDenied, status.Code(authz.CheckResourceGroup(upgrader, authz.Clusters, authz.Read, authz.Target{Cluster: "a"})))
+	assert.Equal(t, codes.PermissionDenied, status.Code(authz.CheckResourceGroup(upgrader, authz.Talos, authz.Read, authz.Target{Cluster: "a"})))
+	assert.Equal(t, codes.PermissionDenied, status.Code(authz.CheckOperation(upgrader, authz.KubernetesAccess, authz.Target{Cluster: "a"})))
+	assert.Equal(t, codes.PermissionDenied, status.Code(authz.CheckOperation(upgrader, authz.ClusterDiagnostics, authz.Target{Cluster: "a"})))
+}
+
+// TestWritableFields checks which fields of a Cluster the upgrade operations allow changing, and where.
+func TestWritableFields(t *testing.T) {
+	t.Parallel()
+
+	cluster := func(id string) authz.Target {
+		return authz.Target{Type: omni.ClusterType, Verb: state.Update, Cluster: id}
+	}
+
+	talosUpgrader, kubernetesUpgrader := on(authz.TalosUpgrader, "a"), on(authz.KubernetesUpgrader, "a")
+
+	assert.Equal(t, []string{"talos_version"}, authz.WritableFields(authenticated(talosUpgrader), cluster("a")))
+	assert.Equal(t, []string{"kubernetes_version"}, authz.WritableFields(authenticated(kubernetesUpgrader), cluster("a")))
+	assert.Equal(t, []string{"talos_version", "kubernetes_version"}, authz.WritableFields(authenticated(talosUpgrader, kubernetesUpgrader), cluster("a")))
+
+	// the scope of the grant
+	assert.Empty(t, authz.WritableFields(authenticated(talosUpgrader), cluster("b")))
+	// another type
+	assert.Empty(t, authz.WritableFields(authenticated(talosUpgrader), authz.Target{Type: omni.MachineSetType, Verb: state.Update, Cluster: "a"}))
+	// read access gives no field
+	assert.Empty(t, authz.WritableFields(authenticated(on(authz.ClusterViewer, "a")), cluster("a")))
+	// a suspended instance is read-only
+	assert.Empty(t, authz.WritableFields(authz.Subject{Authenticated: true, Suspended: true, Grants: []authz.Grant{talosUpgrader}}, cluster("a")))
+}
+
+// TestReadWithOperation checks that an upgrade operation allows reading the Cluster and the status of its own upgrade, and nothing else.
+func TestReadWithOperation(t *testing.T) {
+	t.Parallel()
+
+	read := func(subject authz.Subject, typ resource.Type, cluster string) codes.Code {
+		return status.Code(authz.CheckResource(subject, authz.Target{Type: typ, Verb: state.Get, Cluster: cluster}))
+	}
+
+	talosUpgrader := authenticated(on(authz.TalosUpgrader, "a"))
+
+	assert.Equal(t, codes.OK, read(talosUpgrader, omni.ClusterType, "a"))
+	assert.Equal(t, codes.OK, read(talosUpgrader, omni.TalosUpgradeStatusType, "a"))
+	assert.Equal(t, codes.PermissionDenied, read(talosUpgrader, omni.KubernetesUpgradeStatusType, "a"))
+	assert.Equal(t, codes.PermissionDenied, read(talosUpgrader, omni.ClusterStatusType, "a"))
+	assert.Equal(t, codes.PermissionDenied, read(talosUpgrader, omni.ConfigPatchType, "a"))
+	assert.Equal(t, codes.PermissionDenied, read(talosUpgrader, omni.ClusterType, "b"))
+
+	kubernetesUpgrader := authenticated(on(authz.KubernetesUpgrader, "a"))
+
+	assert.Equal(t, codes.OK, read(kubernetesUpgrader, omni.ClusterType, "a"))
+	assert.Equal(t, codes.OK, read(kubernetesUpgrader, omni.KubernetesUpgradeStatusType, "a"))
+	assert.Equal(t, codes.PermissionDenied, read(kubernetesUpgrader, omni.TalosUpgradeStatusType, "a"))
+
+	// a list of all clusters needs a grant on all clusters
+	listAll := authz.Target{Type: omni.ClusterType, Verb: state.List, AllClusters: true}
+
+	assert.Equal(t, codes.PermissionDenied, status.Code(authz.CheckResource(talosUpgrader, listAll)))
+	assert.Equal(t, codes.OK, status.Code(authz.CheckResource(authenticated(on(authz.TalosUpgrader, authz.AllClustersPattern)), listAll)))
+
+	// reading works on a suspended instance, as every read does
+	suspended := authz.Subject{Authenticated: true, Suspended: true, Grants: []authz.Grant{on(authz.TalosUpgrader, "a")}}
+
+	assert.Equal(t, codes.OK, read(suspended, omni.ClusterType, "a"))
+
+	// the operation allows no write by itself: an update is decided by the fields it changes, outside of CheckResource
+	assert.ErrorIs(t, authz.CheckResource(talosUpgrader, authz.Target{Type: omni.ClusterType, Verb: state.Update, Cluster: "a"}), authz.ErrNoGrant)
+	assert.Equal(t, codes.PermissionDenied, status.Code(authz.CheckResource(talosUpgrader, authz.Target{Type: omni.ClusterType, Verb: state.Destroy, Cluster: "a"})))
 }
 
 func TestCheckResourceGroup(t *testing.T) {

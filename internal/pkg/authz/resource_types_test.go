@@ -55,10 +55,30 @@ func TestResourceTypesHaveAGroup(t *testing.T) {
 	}
 }
 
+// TestReadOperations checks that a type which can be read with an operation has no resources which belong to no cluster.
+//
+// The check of a list of such a type asks for a second resource group, which an operation does not cover.
+// It has to be designed before the first type of that kind gets read operations.
+func TestReadOperations(t *testing.T) {
+	t.Parallel()
+
+	for _, res := range registry.Resources {
+		typ := res.ResourceDefinition().Type
+
+		if resourceType := authz.LookupResourceType(typ); len(resourceType.ReadOperations) > 0 {
+			assert.Empty(t, resourceType.GroupWithoutCluster, "type %s", typ)
+			assert.NotEqual(t, authz.NoCluster, resourceType.Cluster, "type %s", typ)
+		}
+	}
+}
+
 func TestLookupResourceType(t *testing.T) {
 	t.Parallel()
 
-	assert.Equal(t, authz.ResourceType{Group: authz.Clusters, Cluster: authz.ClusterByID, Verbs: authz.AllVerbs}, authz.LookupResourceType(omni.ClusterType))
+	assert.Equal(t,
+		authz.ResourceType{Group: authz.Clusters, Cluster: authz.ClusterByID, Verbs: authz.AllVerbs, ReadOperations: []authz.Operation{authz.TalosUpgrade, authz.KubernetesUpgrade}},
+		authz.LookupResourceType(omni.ClusterType),
+	)
 	assert.Equal(t, authz.ResourceType{Group: authz.Clusters, Cluster: authz.ClusterByLabel, Verbs: authz.Read}, authz.LookupResourceType(omni.ClusterMachineType))
 	assert.Equal(t, authz.ResourceType{Cluster: authz.ClusterByID}, authz.LookupResourceType(omni.ClusterSecretsType))
 	assert.Equal(t, authz.ResourceType{Group: authz.Machines, Cluster: authz.ClusterByMachine, Verbs: authz.Read}, authz.LookupResourceType(omni.MachineStatusType))
