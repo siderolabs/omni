@@ -20,6 +20,7 @@ import type {
   MachineInstallDiskConfigSpec,
   MachineInstallDiskStatusSpec,
   MachineStatusSpec,
+  MachineStatusSpecHardwareStatus,
   TalosVersionSpec,
 } from '@/api/omni/specs/omni.pb'
 import type { PermissionsSpec, VersionContractSpec } from '@/api/omni/specs/virtual.pb'
@@ -59,6 +60,56 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const machineIDs = faker.helpers.multiple(() => faker.string.uuid(), { count: 8 })
+
+const GiB = 1024 * 1024 * 1024
+
+// a mix of bare metal and VMs, including a VM whose firmware reports no memory modules
+const hardwareProfiles: Pick<
+  MachineStatusSpecHardwareStatus,
+  'processors' | 'memory_modules' | 'memory_total_bytes'
+>[] = [
+  {
+    processors: Array.from({ length: 2 }, () => ({
+      frequency: 2000,
+      core_count: 32,
+      thread_count: 64,
+      manufacturer: 'Intel(R) Corporation',
+      description: 'Intel(R) Corporation Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz',
+    })),
+    memory_modules: Array.from({ length: 8 }, () => ({ size_mb: 32768, description: 'Samsung' })),
+    memory_total_bytes: String(Math.round(251.5 * GiB)),
+  },
+  {
+    processors: [
+      {
+        frequency: 2850,
+        core_count: 24,
+        thread_count: 48,
+        manufacturer: 'Advanced Micro Devices, Inc.',
+        description: 'Advanced Micro Devices, Inc. AMD EPYC 7443P 24-Core Processor',
+      },
+    ],
+    memory_modules: Array.from({ length: 4 }, () => ({ size_mb: 16384, description: 'Micron' })),
+    memory_total_bytes: String(Math.round(62.7 * GiB)),
+  },
+  {
+    processors: [
+      {
+        frequency: 2000,
+        core_count: 4,
+        thread_count: 4,
+        manufacturer: 'QEMU',
+        description: 'QEMU pc-i440fx-11.1',
+      },
+    ],
+    memory_modules: [{ size_mb: 8192, description: 'QEMU' }],
+    memory_total_bytes: String(Math.round(7.73 * GiB)),
+  },
+  {
+    processors: [{ core_count: 2, thread_count: 2, description: 'QEMU Virtual CPU version 2.5+' }],
+    memory_total_bytes: String(Math.round(3.82 * GiB)),
+  },
+]
 
 const talosVersions = faker.helpers
   .uniqueArray<string>(
@@ -148,7 +199,7 @@ export const Data: Story = {
           type: MachineStatusType,
           namespace: DefaultNamespace,
         },
-        initialResources: machineIDs.map((id) => ({
+        initialResources: machineIDs.map((id, index) => ({
           spec: {
             talos_version: DefaultTalosVersion,
             connected: true,
@@ -157,8 +208,7 @@ export const Data: Story = {
               addresses: [faker.internet.ipv4()],
             },
             hardware: {
-              processors: [{ manufacturer: 'Intel', description: faker.hacker.noun() }],
-              memory_modules: [{ size_mb: faker.helpers.arrayElement([8192, 16384, 32768]) }],
+              ...hardwareProfiles[index % hardwareProfiles.length],
               blockdevices: [
                 {
                   linux_name: 'sda',

@@ -149,3 +149,52 @@ func TestPollCPUCores(t *testing.T) {
 		})
 	}
 }
+
+func TestPollNUMATopology(t *testing.T) {
+	for _, test := range []struct {
+		topology *hardware.NUMATopologySpec
+		name     string
+		want     uint64
+	}{
+		{
+			name: "missing topology",
+		},
+		{
+			name: "sums all nodes, including memoryless ones",
+			topology: &hardware.NUMATopologySpec{
+				Nodes: []hardware.NUMANodeSpec{
+					{ID: 0, CPUs: []uint32{0, 1}, MemoryTotalBytes: 32 << 30},
+					{ID: 1, CPUs: []uint32{2, 3}, MemoryTotalBytes: 31 << 30},
+					{ID: 2, CPUs: []uint32{4}},
+				},
+			},
+			want: 63 << 30,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			st := state.WrapCore(inmem.NewState())
+
+			if test.topology != nil {
+				topology := hardware.NewNUMATopology()
+				*topology.TypedSpec() = *test.topology
+
+				require.NoError(t, st.Create(t.Context(), topology))
+			}
+
+			var info machine.Info
+
+			require.NoError(t, machine.PollNUMATopology(t.Context(), &fakeTalosClient{st: st}, &info))
+			require.NotNil(t, info.MemoryTotalBytes)
+			require.Equal(t, test.want, *info.MemoryTotalBytes)
+		})
+	}
+}
+
+func TestPollMemoryTotalLegacy(t *testing.T) {
+	// a total reported by a newer Talos must not stay on the machine
+	info := machine.Info{MemoryTotalBytes: new(uint64(8 << 30))}
+
+	require.NoError(t, machine.PollMemoryTotalLegacy(t.Context(), &fakeTalosClient{}, &info))
+	require.NotNil(t, info.MemoryTotalBytes)
+	require.Zero(t, *info.MemoryTotalBytes)
+}

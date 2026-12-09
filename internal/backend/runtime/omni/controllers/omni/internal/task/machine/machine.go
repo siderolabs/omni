@@ -58,6 +58,8 @@ type Info struct { //nolint:govet
 	MemoryModules []*specs.MachineStatusSpec_HardwareStatus_MemoryModule
 	Blockdevices  []*specs.MachineStatusSpec_HardwareStatus_BlockDevice
 
+	MemoryTotalBytes *uint64
+
 	PlatformMetadata *specs.MachineStatusSpec_PlatformMetadata
 	Schematic        *talosschematic.SchematicInfo
 
@@ -246,6 +248,9 @@ func (spec CollectTaskSpec) RunTask(ctx context.Context, logger *zap.Logger, not
 		hardware.MemoryModuleType: {
 			namespace: hardware.NamespaceName,
 		},
+		hardware.NUMATopologyType: {
+			namespace: hardware.NamespaceName,
+		},
 		runtime.PlatformMetadataType: {
 			namespace: runtime.NamespaceName,
 		},
@@ -297,6 +302,10 @@ func (spec CollectTaskSpec) RunTask(ctx context.Context, logger *zap.Logger, not
 
 	if _, ok := registeredTypes[runtime.KernelCmdlineType]; ok {
 		skipPollers["kernelCmdlineFile"] = struct{}{}
+	}
+
+	if _, ok := registeredTypes[hardware.NUMATopologyType]; ok {
+		skipPollers["memoryTotalLegacy"] = struct{}{}
 	}
 
 	if quirks.New(pointer.SafeDeref(info.TalosVersion)).SkipDataPartitions() {

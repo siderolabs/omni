@@ -353,6 +353,7 @@ export type MachineStatusSpecHardwareStatus = {
   memory_modules?: MachineStatusSpecHardwareStatusMemoryModule[]
   blockdevices?: MachineStatusSpecHardwareStatusBlockDevice[]
   arch?: string
+  memory_total_bytes?: string
 }
 
 export type MachineStatusSpecNetworkStatusNetworkLinkStatus = {

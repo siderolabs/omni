@@ -121,6 +121,8 @@ const machineStatusLink = (
         { manufacturer: 'Intel(R) Corporation', core_count: 16, frequency: 2400 },
       ],
       memory_modules: Array.from({ length: 4 }, () => ({ size_mb: 16384 })),
+      // what the kernel sees of the 64 GiB installed
+      memory_total_bytes: String(63 * 1024 * 1024 * 1024),
     },
     security_state: { secure_boot: true, booted_with_uki: true },
     ...status,

@@ -8,4 +8,6 @@ package machine
 var (
 	PollCPUCores          = pollCPUCores
 	PollKernelCmdlineFile = pollKernelCmdlineFile
+	PollNUMATopology      = pollNUMATopology
+	PollMemoryTotalLegacy = pollMemoryTotalLegacy
 )

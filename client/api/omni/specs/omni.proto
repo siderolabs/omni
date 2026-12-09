@@ -133,6 +133,9 @@ message MachineStatusSpec {
     repeated BlockDevice blockdevices = 3;
     // Machine architecture.
     string arch = 4;
+    // Total memory as the Linux kernel sees it (MemTotal), in bytes, from the Talos NUMA topology.
+    // Zero when Talos does not report it (before Talos 1.15).
+    uint64 memory_total_bytes = 5;
   }
 
   // NetworkStatus describes the status of a machine network .

@@ -472,6 +472,10 @@ func (ctrl *MachineStatusController) handleNotification(ctx context.Context, r c
 			spec.Hardware.MemoryModules = event.MemoryModules
 		}
 
+		if event.MemoryTotalBytes != nil {
+			spec.Hardware.MemoryTotalBytes = *event.MemoryTotalBytes
+		}
+
 		if event.Blockdevices != nil {
 			spec.Hardware.Blockdevices = event.Blockdevices
 		}

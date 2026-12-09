@@ -7,7 +7,6 @@ included in the LICENSE file.
 <script setup lang="ts">
 import { computedAsync, useIntervalFn, useNow } from '@vueuse/core'
 import type { NodeSpec as V1NodeSpec, NodeStatus as V1NodeStatus } from 'kubernetes-types/core/v1'
-import prettyBytes from 'pretty-bytes'
 import { computed, useId } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -50,6 +49,7 @@ import TStatus from '@/components/Status/TStatus.vue'
 import Tag from '@/components/Tag/Tag.vue'
 import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { TCommonStatuses } from '@/constants'
+import { formatMemory, formatProcessors } from '@/lib/hardware'
 import { getStatus } from '@/methods'
 import { addMachineLabels, removeMachineLabels } from '@/methods/machine'
 import { clusterMachineShowsOperation, machineOperationProgress } from '@/methods/machineOperation'
@@ -232,38 +232,11 @@ const roles = computed(() =>
 
 const status = computed(() => getStatus(node.value!))
 
-const getCPUInfo = () => {
-  const processors = machineStatus.value?.spec.message_status?.hardware?.processors
-  if (!processors?.length) {
-    return 'Not Detected'
-  }
+const getCPUInfo = () =>
+  formatProcessors(machineStatus.value?.spec.message_status?.hardware).join('; ') || 'Not Detected'
 
-  const cpus = processors
-    .map(({ frequency, manufacturer, core_count }) => {
-      const freq = frequency ? `${frequency / 1000} GHz ` : ''
-      return `${freq}${manufacturer}, ${core_count} Cores`
-    })
-    .reduce<Record<string, number>>((counts, cpu) => {
-      counts[cpu] ??= 0
-      counts[cpu]++
-
-      return counts
-    }, {})
-
-  return Object.entries(cpus)
-    .map(([cpu, count]) => (count > 1 ? `${count} x ${cpu}` : cpu))
-    .join(', ')
-}
-
-const getMemInfo = () => {
-  const total =
-    machineStatus.value?.spec.message_status?.hardware?.memory_modules?.reduce(
-      (prev, current) => prev + (current.size_mb ?? 0),
-      0,
-    ) ?? 0
-
-  return prettyBytes(total * 1024 * 1024, { binary: true })
-}
+const getMemInfo = () =>
+  formatMemory(machineStatus.value?.spec.message_status?.hardware) || 'Not Detected'
 
 const getSecureBootStatus = () => {
   const securityState = machineStatus?.value?.spec.message_status?.security_state

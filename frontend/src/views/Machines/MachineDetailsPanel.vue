@@ -5,7 +5,6 @@ Use of this software is governed by the Business Source License
 included in the LICENSE file.
 -->
 <script setup lang="ts">
-import pluralize from 'pluralize'
 import prettyBytes from 'pretty-bytes'
 import { computed, h } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -20,6 +19,7 @@ import {
   TalosSystemInformationType,
 } from '@/api/resources'
 import type { SystemInformationSpec } from '@/api/talos/hardware.pb'
+import { formatMemory, formatProcessors } from '@/lib/hardware'
 import { useMachineName } from '@/methods/node'
 import { formatFullDateTime } from '@/methods/time'
 import { useResourceWatch } from '@/methods/useResourceWatch'
@@ -50,28 +50,9 @@ const { data: sysInfo } = useResourceWatch<SystemInformationSpec>(() => ({
 
 const machineName = useMachineName(() => machine)
 
-const processors = computed(() =>
-  machine?.spec.message_status?.hardware?.processors?.map(
-    ({ frequency, core_count, description }) => {
-      const parts: string[] = []
+const processors = computed(() => formatProcessors(machine?.spec.message_status?.hardware))
 
-      if (frequency) parts.push(`${frequency / 1000} GHz`)
-      if (core_count) parts.push(pluralize('core', core_count, true))
-      if (description?.trim()) parts.push(description.trim())
-
-      return parts.join(', ')
-    },
-  ),
-)
-
-const memorymodules = computed(() =>
-  machine?.spec.message_status?.hardware?.memory_modules
-    ?.filter((mem) => !!mem.size_mb)
-    .map(
-      ({ description, size_mb = 0 }) =>
-        `${prettyBytes(size_mb * 1024 * 1024, { binary: true })} ${description}`,
-    ),
-)
+const memory = computed(() => formatMemory(machine?.spec.message_status?.hardware))
 
 const clusterName = computed(() => machine?.spec.message_status?.cluster)
 
@@ -103,7 +84,7 @@ const secureBoot = computed(() => {
         title="Hardware"
         :sections="[
           { title: 'Processors', value: processors, emptyText: 'No processors detected' },
-          { title: 'Memory', value: memorymodules, emptyText: 'No memory modules detected' },
+          { title: 'Memory', value: memory, emptyText: 'No memory detected' },
           {
             title: 'Block devices',
             value: machine?.spec.message_status?.hardware?.blockdevices?.map(

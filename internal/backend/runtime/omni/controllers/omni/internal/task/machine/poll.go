@@ -53,6 +53,7 @@ var resourcePollers = map[string]machinePollFunction{
 	hardware.ProcessorType:       pollProcessors,
 	hardware.CPUCoreType:         pollCPUCores,
 	hardware.MemoryModuleType:    pollMemory,
+	hardware.NUMATopologyType:    pollNUMATopology,
 	runtime.PlatformMetadataType: pollPlatformMetadata,
 	runtime.MetaKeyType:          pollMeta,
 	runtime.ExtensionStatusType:  pollExtensions,
@@ -75,6 +76,9 @@ var machinePollers = map[string]machinePollFunction{
 
 	// Talos below 1.11 has no KernelCmdline resource, the file is read instead.
 	"kernelCmdlineFile": pollKernelCmdlineFile,
+
+	// Talos below 1.15 has no NUMATopology resource, so the kernel memory total is cleared instead.
+	"memoryTotalLegacy": pollMemoryTotalLegacy,
 }
 
 var allPollers = merged(resourcePollers, machinePollers)
@@ -368,6 +372,34 @@ func pollMemory(ctx context.Context, c talosClient, info *Info) error {
 			return nil
 		},
 	)
+}
+
+// pollNUMATopology reads the total memory from the Linux kernel view of the NUMA nodes, which matches MemTotal.
+//
+// Unlike the SMBIOS memory modules, it is reported on machines whose firmware leaves the module sizes empty (common for VMs) and follows memory hotplug.
+func pollNUMATopology(ctx context.Context, c talosClient, info *Info) error {
+	info.MemoryTotalBytes = new(uint64(0))
+
+	return forEachResource(
+		ctx,
+		c,
+		hardware.NamespaceName,
+		hardware.NUMATopologyType,
+		func(r *hardware.NUMATopology) error {
+			info.MemoryTotalBytes = new(r.TypedSpec().MemoryTotalBytes())
+
+			return nil
+		},
+	)
+}
+
+// pollMemoryTotalLegacy clears the kernel memory total on Talos without the NUMATopology resource.
+//
+// Without it, a total reported by a newer Talos, e.g. the maintenance ISO the machine was installed from, would stay on the machine.
+func pollMemoryTotalLegacy(_ context.Context, _ talosClient, info *Info) error {
+	info.MemoryTotalBytes = new(uint64(0))
+
+	return nil
 }
 
 func pollPlatformMetadata(ctx context.Context, c talosClient, info *Info) error {

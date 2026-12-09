@@ -195,6 +195,7 @@ func (m *MachineStatusSpec_HardwareStatus) CloneVT() *MachineStatusSpec_Hardware
 	}
 	r := new(MachineStatusSpec_HardwareStatus)
 	r.Arch = m.Arch
+	r.MemoryTotalBytes = m.MemoryTotalBytes
 	if rhs := m.Processors; rhs != nil {
 		tmpContainer := make([]*MachineStatusSpec_HardwareStatus_Processor, len(rhs))
 		for k, v := range rhs {
@@ -3936,6 +3937,9 @@ func (this *MachineStatusSpec_HardwareStatus) EqualVT(that *MachineStatusSpec_Ha
 		}
 	}
 	if this.Arch != that.Arch {
+		return false
+	}
+	if this.MemoryTotalBytes != that.MemoryTotalBytes {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -9279,6 +9283,11 @@ func (m *MachineStatusSpec_HardwareStatus) MarshalToSizedBufferVT(dAtA []byte) (
 	if m.unknownFields != nil {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
+	}
+	if m.MemoryTotalBytes != 0 {
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(m.MemoryTotalBytes))
+		i--
+		dAtA[i] = 0x28
 	}
 	if len(m.Arch) > 0 {
 		i -= len(m.Arch)
@@ -19064,6 +19073,9 @@ func (m *MachineStatusSpec_HardwareStatus) SizeVT() (n int) {
 	if l > 0 {
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
+	if m.MemoryTotalBytes != 0 {
+		n += 1 + protohelpers.SizeOfVarint(uint64(m.MemoryTotalBytes))
+	}
 	n += len(m.unknownFields)
 	return n
 }
@@ -24439,6 +24451,25 @@ func (m *MachineStatusSpec_HardwareStatus) UnmarshalVT(dAtA []byte) error {
 			}
 			m.Arch = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
+		case 5:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field MemoryTotalBytes", wireType)
+			}
+			m.MemoryTotalBytes = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.MemoryTotalBytes |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := protohelpers.Skip(dAtA[iNdEx:])

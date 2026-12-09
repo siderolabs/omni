@@ -10240,9 +10240,12 @@ type MachineStatusSpec_HardwareStatus struct {
 	// Blockdevice information.
 	Blockdevices []*MachineStatusSpec_HardwareStatus_BlockDevice `protobuf:"bytes,3,rep,name=blockdevices,proto3" json:"blockdevices,omitempty"`
 	// Machine architecture.
-	Arch          string `protobuf:"bytes,4,opt,name=arch,proto3" json:"arch,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Arch string `protobuf:"bytes,4,opt,name=arch,proto3" json:"arch,omitempty"`
+	// Total memory as the Linux kernel sees it (MemTotal), in bytes, from the Talos NUMA topology.
+	// Zero when Talos does not report it (before Talos 1.15).
+	MemoryTotalBytes uint64 `protobuf:"varint,5,opt,name=memory_total_bytes,json=memoryTotalBytes,proto3" json:"memory_total_bytes,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *MachineStatusSpec_HardwareStatus) Reset() {
@@ -10301,6 +10304,13 @@ func (x *MachineStatusSpec_HardwareStatus) GetArch() string {
 		return x.Arch
 	}
 	return ""
+}
+
+func (x *MachineStatusSpec_HardwareStatus) GetMemoryTotalBytes() uint64 {
+	if x != nil {
+		return x.MemoryTotalBytes
+	}
+	return 0
 }
 
 // NetworkStatus describes the status of a machine network .
@@ -13221,7 +13231,7 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"\x05image\x18\x02 \x01(\tR\x05image\"3\n" +
 	"\tMetaValue\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\rR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value\"\x89\x1d\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\"\xb7\x1d\n" +
 	"\x11MachineStatusSpec\x12#\n" +
 	"\rtalos_version\x18\x01 \x01(\tR\ftalosVersion\x12C\n" +
 	"\bhardware\x18\x02 \x01(\v2'.specs.MachineStatusSpec.HardwareStatusR\bhardware\x12@\n" +
@@ -13243,14 +13253,15 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"powerState\x12;\n" +
 	"\x0esecurity_state\x18\x15 \x01(\v2\x14.specs.SecurityStateR\rsecurityState\x12%\n" +
 	"\x0ekernel_cmdline\x18\x16 \x01(\tR\rkernelCmdline\x12,\n" +
-	"\x12talos_version_name\x18\x17 \x01(\tR\x10talosVersionName\x1a\xba\t\n" +
+	"\x12talos_version_name\x18\x17 \x01(\tR\x10talosVersionName\x1a\xe8\t\n" +
 	"\x0eHardwareStatus\x12Q\n" +
 	"\n" +
 	"processors\x18\x01 \x03(\v21.specs.MachineStatusSpec.HardwareStatus.ProcessorR\n" +
 	"processors\x12[\n" +
 	"\x0ememory_modules\x18\x02 \x03(\v24.specs.MachineStatusSpec.HardwareStatus.MemoryModuleR\rmemoryModules\x12W\n" +
 	"\fblockdevices\x18\x03 \x03(\v23.specs.MachineStatusSpec.HardwareStatus.BlockDeviceR\fblockdevices\x12\x12\n" +
-	"\x04arch\x18\x04 \x01(\tR\x04arch\x1a\xb1\x01\n" +
+	"\x04arch\x18\x04 \x01(\tR\x04arch\x12,\n" +
+	"\x12memory_total_bytes\x18\x05 \x01(\x04R\x10memoryTotalBytes\x1a\xb1\x01\n" +
 	"\tProcessor\x12\x1d\n" +
 	"\n" +
 	"core_count\x18\x01 \x01(\rR\tcoreCount\x12!\n" +

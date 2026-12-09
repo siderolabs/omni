@@ -6,7 +6,6 @@ included in the LICENSE file.
 -->
 <script setup lang="ts">
 import { computedAsync } from '@vueuse/core'
-import pluralize from 'pluralize'
 import prettyBytes from 'pretty-bytes'
 import { computed, ref, watch, watchEffect } from 'vue'
 import WordHighlighter from 'vue-word-highlighter'
@@ -24,6 +23,7 @@ import TListItem from '@/components/List/TListItem.vue'
 import ConfigPatchEditModal from '@/components/Modals/ConfigPatchEditModal.vue'
 import TSelectList from '@/components/SelectList/TSelectList.vue'
 import Tooltip from '@/components/Tooltip/Tooltip.vue'
+import { formatMemory, formatProcessors } from '@/lib/hardware'
 import { getPatch } from '@/methods/getPatch'
 import type { InstallDiskSelectItem } from '@/methods/installdisk'
 import { installDiskFallbackItem, installDiskSelectItems } from '@/methods/installdisk'
@@ -189,15 +189,21 @@ watch(machineSetNode, () => {
   state.value.setMachine(machineSetIndex.value, item.metadata.id!, machineSetNode.value)
 })
 
-const memoryModules = computed(() =>
-  (item.spec.hardware?.memory_modules || []).filter((mem) => mem.size_mb),
-)
+const processors = computed(() => formatProcessors(item.spec.hardware))
+
+const memory = computed(() => formatMemory(item.spec.hardware))
 
 const options = computed(() => {
-  let memoryCapacity = 0
-  for (const mem of memoryModules.value) {
-    memoryCapacity += mem.size_mb ?? 0
-  }
+  // The requirements are about installed RAM, so use the SMBIOS memory modules. When the firmware
+  // doesn't report them (common for VMs), estimate it from the kernel total rounded up to whole GiB,
+  // as the kernel sees a bit less than is installed: a 2 GiB VM sees about 1.93 GiB.
+  // This is the same estimate as the omni.sidero.dev/mem label, so the two agree.
+  const modulesMiB = (item.spec.hardware?.memory_modules ?? []).reduce(
+    (total, module) => total + (module.size_mb ?? 0),
+    0,
+  )
+  const kernelGiB = Math.ceil(Number(item.spec.hardware?.memory_total_bytes || '0') / 1024 ** 3)
+  const memoryCapacity = modulesMiB || kernelGiB * 1024
 
   const cpMemoryThreshold = 2 * 1024
   const workerMemoryTheshold = 1024
@@ -414,18 +420,9 @@ const onSavePatchConfig = (config: string) => {
         <div class="mt-compact mb-tight">Addresses</div>
         <div class="mt-compact mb-tight">Network Interfaces</div>
         <div>
-          <div v-for="(processor, index) in item?.spec?.hardware?.processors" :key="index">
-            <template v-if="processor.frequency">{{ processor.frequency / 1000 }} GHz,</template>
-            {{ pluralize('core', processor.core_count, true) }},
-            {{ processor.description }}
-          </div>
+          <div v-for="(processor, index) in processors" :key="index">{{ processor }}</div>
         </div>
-        <div>
-          <div v-for="(mem, index) in memoryModules" :key="index">
-            {{ prettyBytes((mem?.size_mb || 0) * 1024 * 1024, { binary: true }) }}
-            {{ mem.description }}
-          </div>
-        </div>
+        <div>{{ memory }}</div>
         <div>
           <div v-for="(dev, index) in item?.spec?.hardware?.blockdevices" :key="index">
             {{ dev.linux_name }} {{ prettyBytes(Number(dev.size || '0')) }}

@@ -131,6 +131,44 @@ func TestReconcileMachineStatusLabels(t *testing.T) {
 			},
 		},
 		{
+			name: "memory label keeps the smbios size over the kernel total",
+			spec: &specs.MachineStatusSpec{
+				Hardware: &specs.MachineStatusSpec_HardwareStatus{
+					MemoryModules: []*specs.MachineStatusSpec_HardwareStatus_MemoryModule{
+						{
+							SizeMb: 16384,
+						},
+					},
+					MemoryTotalBytes: 15 * 1024 * 1024 * 1024,
+				},
+			},
+			want: map[string]string{
+				omni.MachineStatusLabelMem: "16GiB",
+			},
+		},
+		{
+			name: "memory label rounds the kernel total up to whole GiB",
+			spec: &specs.MachineStatusSpec{
+				Hardware: &specs.MachineStatusSpec_HardwareStatus{
+					MemoryTotalBytes: 1930 * 1024 * 1024,
+				},
+			},
+			want: map[string]string{
+				omni.MachineStatusLabelMem: "2GiB",
+			},
+		},
+		{
+			name: "memory label falls back to the kernel total without smbios sizes",
+			spec: &specs.MachineStatusSpec{
+				Hardware: &specs.MachineStatusSpec_HardwareStatus{
+					MemoryTotalBytes: 63 * 1024 * 1024 * 1024,
+				},
+			},
+			want: map[string]string{
+				omni.MachineStatusLabelMem: "63GiB",
+			},
+		},
+		{
 			name: "linux intel vendor",
 			spec: &specs.MachineStatusSpec{
 				Hardware: &specs.MachineStatusSpec_HardwareStatus{

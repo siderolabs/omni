@@ -166,6 +166,16 @@ func ReconcileMachineStatusLabels(machineStatus *MachineStatus) {
 			memMB += int(mem.GetSizeMb())
 		}
 
+		// the label keeps the installed SMBIOS size so that machine classes matching on it don't change,
+		// as the kernel total is lower by what the firmware and the kernel reserve;
+		// the kernel total is only used when the firmware doesn't report the memory modules (common for VMs),
+		// rounded up to whole GiB to estimate the installed size, so that a 2 GiB VM is labeled 2GiB rather than 1GiB
+		if memMB == 0 {
+			const gib = 1024 * 1024 * 1024
+
+			memMB = int((machineStatus.TypedSpec().Value.GetHardware().GetMemoryTotalBytes()+gib-1)/gib) * 1024
+		}
+
 		if memMB >= 1024 {
 			return fmt.Sprintf("%dGiB", memMB/1024)
 		}
