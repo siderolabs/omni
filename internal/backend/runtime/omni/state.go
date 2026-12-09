@@ -42,6 +42,7 @@ import (
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/validated"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/validations"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/virtual"
+	"github.com/siderolabs/omni/internal/pkg/auth/actor"
 	"github.com/siderolabs/omni/internal/pkg/config"
 	"github.com/siderolabs/omni/internal/version"
 )
@@ -258,6 +259,16 @@ func newCachedState(st state.CoreState, controllerRuntime *cosiruntime.Runtime) 
 
 		return cached
 	})
+}
+
+// newRuntimeStates returns the two states which the runtime serves the requests from outside with: the state itself,
+// and the cached one which the reads of the resource APIs use. Both have the same checks on top.
+//
+// This is the single place which puts them together. Production and the tests both call it, so that the tests check
+// the composition which runs, and not a copy of it.
+func newRuntimeStates(st state.State, controllerRuntime *cosiruntime.Runtime, options []validated.StateOption) (validatedState, cachedState state.State) {
+	return state.WrapCore(validated.NewState(st, options...)),
+		state.WrapCore(validated.NewState(newCachedState(st, controllerRuntime), options...))
 }
 
 func newNamespacedState(
@@ -536,18 +547,36 @@ func NewTestState(logger *zap.Logger) (*State, error) {
 // NewAuthorizedState is for tests. It returns the production composition of the namespaced state over in-memory storage, with only the
 // authorization checks on top. The second state is the same composition without the authorization checks.
 func NewAuthorizedState(apiURL string) (authorized, unauthorized state.State, err error) {
-	return newTestState(apiURL, false)
+	authorized, _, unauthorized, _, err = newTestStates(apiURL, false)
+
+	return authorized, unauthorized, err
 }
 
 // NewValidatedState is for tests. It is NewAuthorizedState with all validations of the resource API on top, the same ones as in production.
 func NewValidatedState(apiURL string) (validatedState, unauthorized state.State, err error) {
-	return newTestState(apiURL, true)
+	validatedState, _, unauthorized, _, err = newTestStates(apiURL, true)
+
+	return validatedState, unauthorized, err
 }
 
-func newTestState(apiURL string, allValidations bool) (checked, unauthorized state.State, err error) {
+// NewAuthorizedStates is for tests. It is NewAuthorizedState plus the cached state, which the reads of the resource APIs use.
+//
+// The cache is filled by the controller runtime, which runs until the context is done.
+func NewAuthorizedStates(ctx context.Context, apiURL string) (authorized, cached, unauthorized state.State, err error) {
+	authorized, cached, unauthorized, controllerRuntime, err := newTestStates(apiURL, false)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+
+	go controllerRuntime.Run(actor.MarkContextAsInternalActor(ctx)) //nolint:errcheck
+
+	return authorized, cached, unauthorized, nil
+}
+
+func newTestStates(apiURL string, allValidations bool) (checked, cached, unauthorized state.State, controllerRuntime *cosiruntime.Runtime, err error) {
 	storeFactory, err := store.NewStoreFactory(config.EtcdBackup{})
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 
 	defaultCoreState := inmem.NewState()
@@ -555,10 +584,17 @@ func newTestState(apiURL string, allValidations bool) (checked, unauthorized sta
 
 	unauthorized = state.WrapCore(newNamespacedState(defaultCoreState, inmem.NewState(), virtualState, zap.NewNop(), storeFactory))
 
+	controllerRuntime, err = cosiruntime.NewRuntime(unauthorized, zap.NewNop(), RuntimeCacheOptions()...)
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+
 	options := authorizationValidationOptions(unauthorized)
 	if allValidations {
 		options = slices.Concat(options, validations.Options(unauthorized, storeFactory, config.Default()))
 	}
 
-	return state.WrapCore(validated.NewState(unauthorized, options...)), unauthorized, nil
+	checked, cached = newRuntimeStates(unauthorized, controllerRuntime, options)
+
+	return checked, cached, unauthorized, controllerRuntime, nil
 }

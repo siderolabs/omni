@@ -14,12 +14,14 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/resource/meta"
 	"github.com/cosi-project/runtime/pkg/resource/protobuf"
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.yaml.in/yaml/v4"
 	"google.golang.org/grpc/codes"
@@ -155,7 +157,7 @@ func TestAuthorizationGolden(t *testing.T) {
 			for _, kq := range kindQueries {
 				kind := resource.NewMetadata(rd.DefaultNamespace, rd.Type, "", resource.VersionUndefined)
 
-				behavior.situations = append(behavior.situations, situation{name: kq.situation, results: w.kindResults(ctx, kind, kq.queries)})
+				behavior.situations = append(behavior.situations, situation{name: kq.situation, results: w.kindResults(t, ctx, kind, kq.queries)})
 			}
 
 			behaviors[i] = append(behaviors[i], behavior)
@@ -325,18 +327,39 @@ func linkStatusTargets() []target {
 
 // world is a fresh state with the subjects, the access policy and the infra providers in it.
 type world struct {
-	authorized   state.State
+	authorized state.State
+	// cached is the state which the reads of the resource APIs use: the same checks, over the cache of the controller runtime.
+	cached       state.State
 	unauthorized state.State
 	keys         authztest.Keys
 }
 
 func newWorld(t *testing.T, keys authztest.Keys) *world {
-	authorized, unauthorized, err := omniruntime.NewAuthorizedState("https://omni.example.org")
+	authorized, cached, unauthorized, err := omniruntime.NewAuthorizedStates(t.Context(), "https://omni.example.org")
 	require.NoError(t, err)
 
 	authztest.Seed(t, unauthorized, keys)
 
-	return &world{authorized: authorized, unauthorized: unauthorized, keys: keys}
+	return &world{authorized: authorized, cached: cached, unauthorized: unauthorized, keys: keys}
+}
+
+// requireSameThroughCache checks that a read gets the same outcome through the cached state as through the state itself.
+//
+// The access checks are the same for both. A layer between them and the store which answers a read by itself,
+// like the cache, must not change who gets an answer.
+func (w *world) requireSameThroughCache(t *testing.T, read string, want string, do func(st state.State) error) {
+	t.Helper()
+
+	// the cache follows the store with a delay, and a read which finds an older resource can get a different outcome
+	var got string
+
+	if !assert.Eventually(t, func() bool {
+		got = outcome(do(w.cached))
+
+		return got == want
+	}, 10*time.Second, time.Millisecond) {
+		require.FailNowf(t, "a read through the cached state differs", "%s: %q through the state itself, %q through the cached state", read, want, got)
+	}
 }
 
 // subjectContexts signs every subject in, in the order of subjects.
@@ -442,6 +465,12 @@ func (w *world) resourceResults(t *testing.T, ctx context.Context, typ resource.
 		return err
 	})
 
+	w.requireSameThroughCache(t, fmt.Sprintf("get of %s (%s)", typ, tgt.situation), get.outcome, func(st state.State) error {
+		_, err := st.Get(ctx, ptr)
+
+		return err
+	})
+
 	watch := call("watch", func() error {
 		watchCtx, cancel := context.WithCancel(ctx)
 		defer cancel()
@@ -478,7 +507,7 @@ var infraProviderStatusOf = map[resource.Type]resource.Type{
 }
 
 // kindResults does a list and a watch of a whole type as the subject in the context.
-func (w *world) kindResults(ctx context.Context, kind resource.Kind, queries [][]resource.LabelQueryOption) []result {
+func (w *world) kindResults(t *testing.T, ctx context.Context, kind resource.Kind, queries [][]resource.LabelQueryOption) []result {
 	listOpts := make([]state.ListOption, 0, len(queries))
 	watchOpts := make([]state.WatchKindOption, 0, len(queries))
 
@@ -488,6 +517,12 @@ func (w *world) kindResults(ctx context.Context, kind resource.Kind, queries [][
 	}
 
 	_, listErr := w.authorized.List(ctx, kind, listOpts...)
+
+	w.requireSameThroughCache(t, fmt.Sprintf("list of %s", kind.Type()), outcome(listErr), func(st state.State) error {
+		_, err := st.List(ctx, kind, listOpts...)
+
+		return err
+	})
 
 	watchCtx, cancel := context.WithCancel(ctx)
 	defer cancel()

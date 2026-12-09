@@ -75,7 +75,6 @@ import (
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/schematic"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/secrets"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/talosupgrade"
-	"github.com/siderolabs/omni/internal/backend/runtime/omni/validated"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/validations"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/virtual"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/virtual/pkg/producers"
@@ -405,7 +404,7 @@ func NewRuntime(cfg *config.Params, talosClientFactory *talos.ClientFactory, dns
 		validations.Options(defaultState, etcdBackupStoreFactory, cfg),
 	)
 
-	cachedState := newCachedState(defaultState, controllerRuntime)
+	validatedState, cachedState := newRuntimeStates(defaultState, controllerRuntime, validationOptions)
 
 	return &Runtime{
 		controllerRuntime:       controllerRuntime,
@@ -416,8 +415,8 @@ func NewRuntime(cfg *config.Params, talosClientFactory *talos.ClientFactory, dns
 		workloadProxyReconciler: workloadProxyReconciler,
 		resourceLogger:          resourceLogger,
 		powerStageWatcher:       powerStageWatcher,
-		state:                   state.WrapCore(validated.NewState(defaultState, validationOptions...)),
-		cachedState:             state.WrapCore(validated.NewState(cachedState, validationOptions...)),
+		state:                   validatedState,
+		cachedState:             cachedState,
 		virtual:                 st.Virtual(),
 		logger:                  logger,
 	}, nil
