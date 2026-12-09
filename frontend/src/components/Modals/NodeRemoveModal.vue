@@ -181,7 +181,7 @@ async function onConfirm() {
     if (forceEtcdLeave.value) messages.push('Force leave etcd was requested.')
     if (forceDelete.value) messages.push('Force delete was requested.')
 
-    showSuccess(`The Machine ${node.value} was removed from the Machine Set`, messages.join(' '))
+    showSuccess(`Machine ${node.value} was removed from its machine set`, messages.join(' '))
 
     emit('onRemove')
     open.value = false
@@ -189,7 +189,7 @@ async function onConfirm() {
     if (e instanceof ClusterCommandError) {
       showError(e.errorNotification.title, e.errorNotification.details)
     } else {
-      showError('Failed to remove the node', e instanceof Error ? e.message : String(e))
+      showError('Failed to remove the machine', e instanceof Error ? e.message : String(e))
     }
   } finally {
     isRemoving.value = false
@@ -206,7 +206,7 @@ async function onConfirm() {
     :loading="clusterMachineStatusLoading || machineSetNodesLoading || isRemoving"
     @confirm="onConfirm"
   >
-    <template #description>Node {{ node }}</template>
+    <template #description>Machine {{ node }}</template>
 
     <div class="max-w-sm">
       <ManagedByTemplatesWarning warning-style="popup" />
@@ -232,7 +232,7 @@ async function onConfirm() {
           <TCheckbox
             v-model="forceEtcdLeave"
             :disabled="!isControlPlane"
-            label="force etcd leave"
+            label="Force etcd leave"
           />
         </Tooltip>
 
@@ -246,7 +246,7 @@ async function onConfirm() {
             </p>
           </template>
 
-          <TCheckbox v-model="forceDelete" label="force delete" />
+          <TCheckbox v-model="forceDelete" label="Force delete" />
         </Tooltip>
       </div>
 

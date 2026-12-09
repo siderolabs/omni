@@ -8,27 +8,35 @@ included in the LICENSE file.
 import { computed, ref } from 'vue'
 
 import { Runtime } from '@/api/common/omni.pb'
-import type { MachineSetNodeSpec, MachineSpec } from '@/api/omni/specs/omni.pb'
+import {
+  type MachineSetNodeSpec,
+  type MachineSpec,
+  MachineStatusSpecPowerState,
+} from '@/api/omni/specs/omni.pb'
 import {
   DefaultNamespace,
   LabelIsManagedByStaticInfraProvider,
   MachineSetNodeType,
   MachineType,
 } from '@/api/resources'
+import TActionsBox from '@/components/ActionsBox/TActionsBox.vue'
+import TActionsBoxItem from '@/components/ActionsBox/TActionsBoxItem.vue'
 import TButton from '@/components/Button/TButton.vue'
+import type { IconType } from '@/components/Icon/TIcon.vue'
 import NodeRebootModal from '@/components/Modals/NodeRebootModal.vue'
 import NodeRemoveCancelModal from '@/components/Modals/NodeRemoveCancelModal.vue'
 import NodeRemoveModal from '@/components/Modals/NodeRemoveModal.vue'
 import NodeShutdownModal from '@/components/Modals/NodeShutdownModal.vue'
-import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { useClusterPermissions } from '@/methods/auth'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 import NodePowerOn from '@/views/Modals/NodePowerOn.vue'
 import NodesBreadcrumbs from '@/views/Nodes/NodesBreadcrumbs.vue'
 
-const { clusterId, machineId } = defineProps<{
+const { clusterId, machineId, powerState } = defineProps<{
   clusterId: string
   machineId: string
+  /** The machine's power state, from its status; unknown while it loads. */
+  powerState?: MachineStatusSpecPowerState
 }>()
 
 const powerOnModalOpen = ref(false)
@@ -62,74 +70,97 @@ const isManagedByStaticInfraProvider = computed(
 const { canRebootMachines, canRemoveMachines, canAddClusterMachines } = useClusterPermissions(
   computed(() => clusterId),
 )
+
+interface Action {
+  label: string
+  icon: IconType
+  disabled: boolean
+  danger?: boolean
+  run(): void
+}
+
+// The machine's actions: buttons, or on a phone one menu. Only actions that could work show.
+// Omni can only power on a machine a static infra provider manages, and while the power state
+// is unknown every power action that could apply shows.
+const isOn = computed(() => powerState === MachineStatusSpecPowerState.POWER_STATE_ON)
+const isOff = computed(() => powerState === MachineStatusSpecPowerState.POWER_STATE_OFF)
+
+const actions = computed(() =>
+  (
+    [
+      !isOn.value &&
+        isManagedByStaticInfraProvider.value && {
+          label: 'Power on',
+          icon: 'power',
+          disabled: !canRebootMachines.value,
+          run: () => (powerOnModalOpen.value = true),
+        },
+      !isOff.value && {
+        label: 'Shut down',
+        icon: 'power',
+        disabled: !canRebootMachines.value,
+        run: () => (nodeShutdownModalOpen.value = true),
+      },
+      !isOff.value && {
+        label: 'Reboot',
+        icon: 'arrow-path-circle',
+        disabled: !canRebootMachines.value,
+        run: () => (nodeRebootModalOpen.value = true),
+      },
+      machineSetNode.value
+        ? {
+            label: 'Remove',
+            icon: 'delete',
+            disabled: !canRemoveMachines.value,
+            danger: true,
+            run: () => (nodeRemoveModalOpen.value = true),
+          }
+        : !loading.value && {
+            label: 'Cancel remove',
+            icon: 'rollback',
+            disabled: !canAddClusterMachines.value,
+            run: () => (nodeRemoveCancelModalOpen.value = true),
+          },
+    ] satisfies (Action | false)[]
+  ).filter((action) => action !== false),
+)
 </script>
 
 <template>
-  <div class="flex flex-wrap items-start justify-between gap-tight">
-    <NodesBreadcrumbs :cluster-id :machine-id />
+  <div class="flex items-start justify-between gap-tight sm:flex-wrap">
+    <NodesBreadcrumbs class="min-w-0" :cluster-id :machine-id />
 
-    <div class="flex">
-      <Tooltip
-        :description="
-          isManagedByStaticInfraProvider
-            ? undefined
-            : 'Power on is only available for machines managed by a static infra provider. For other machines, power on the machine manually.'
-        "
-      >
-        <TButton
-          class="header-button"
-          icon="power"
-          icon-position="left"
-          variant="secondary"
-          :disabled="!canRebootMachines || !isManagedByStaticInfraProvider"
-          @click="powerOnModalOpen = true"
-        >
-          Power On
-        </TButton>
-      </Tooltip>
+    <div class="flex max-sm:hidden">
       <TButton
+        v-for="action in actions"
+        :key="action.label"
         class="header-button"
-        icon="power"
+        :class="[
+          action.danger &&
+            'text-status-danger-text hover:text-status-danger-text active:text-status-danger-text',
+        ]"
+        :icon="action.icon"
         icon-position="left"
         variant="secondary"
-        :disabled="!canRebootMachines"
-        @click="nodeShutdownModalOpen = true"
+        :disabled="action.disabled"
+        @click="action.run"
       >
-        Shutdown
-      </TButton>
-      <TButton
-        class="header-button"
-        icon="arrow-path-circle"
-        icon-position="left"
-        variant="secondary"
-        :disabled="!canRebootMachines"
-        @click="nodeRebootModalOpen = true"
-      >
-        Reboot
-      </TButton>
-      <TButton
-        v-if="machineSetNode"
-        class="header-button text-status-danger-text hover:text-status-danger-text active:text-status-danger-text"
-        icon="delete"
-        icon-position="left"
-        variant="secondary"
-        :disabled="!canRemoveMachines"
-        @click="nodeRemoveModalOpen = true"
-      >
-        Remove
-      </TButton>
-      <TButton
-        v-else-if="!loading"
-        class="header-button"
-        icon="rollback"
-        icon-position="left"
-        variant="secondary"
-        :disabled="!canAddClusterMachines"
-        @click="nodeRemoveCancelModalOpen = true"
-      >
-        Cancel Remove
+        {{ action.label }}
       </TButton>
     </div>
+
+    <TActionsBox v-if="actions.length" aria-label="Machine actions" class="shrink-0 sm:hidden">
+      <TActionsBoxItem
+        v-for="action in actions"
+        :key="action.label"
+        :icon="action.icon"
+        :danger="action.danger"
+        :disabled="action.disabled"
+        @select="action.run"
+      >
+        {{ action.label }}
+      </TActionsBoxItem>
+    </TActionsBox>
 
     <NodePowerOn v-model:open="powerOnModalOpen" :cluster-id="clusterId" :machine-id="machineId" />
 

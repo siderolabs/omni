@@ -57,7 +57,7 @@ const powerOn = async () => {
   } catch (e) {
     close()
 
-    showError('Failed to Issue Power On', e instanceof Error ? e.message : String(e))
+    showError('Failed to power on the machine', e instanceof Error ? e.message : String(e))
 
     return
   } finally {
@@ -66,19 +66,21 @@ const powerOn = async () => {
 
   close()
 
-  showSuccess('Machine Power On', `Power on request sent for machine ${nodeName.value}.`)
+  showSuccess('Machine powering on', `Power on request sent for machine ${nodeName.value}.`)
 }
 </script>
 
 <template>
   <ConfirmModal
     v-model:open="open"
-    :title="`Power on the Machine ${nodeName} ?`"
-    action-label="Power On"
+    title="Power on machine"
+    action-label="Power on"
     :disabled="!canRebootMachines"
     :loading="loading"
     @confirm="powerOn"
   >
+    <template #description>Machine {{ nodeName }}</template>
+
     <p class="text-xs">Please confirm the action.</p>
   </ConfirmModal>
 </template>

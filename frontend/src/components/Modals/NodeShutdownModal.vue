@@ -40,10 +40,10 @@ async function shutdown() {
   try {
     await ManagementService.MachinePowerOff({ machine_id: machineId })
 
-    showSuccess('Machine Shutdown', `Shutdown request sent for machine ${nodeName.value}.`)
+    showSuccess('Machine shutting down', `Shutdown request sent for machine ${nodeName.value}.`)
     open.value = false
   } catch (e) {
-    showError('Failed to Issue Shutdown', e instanceof Error ? e.message : String(e))
+    showError('Failed to shut down the machine', e instanceof Error ? e.message : String(e))
   } finally {
     isShuttingDown.value = false
   }
@@ -53,13 +53,13 @@ async function shutdown() {
 <template>
   <ConfirmModal
     v-model:open="open"
-    title="Shutdown machine"
-    action-label="Shutdown"
+    title="Shut down machine"
+    action-label="Shut down"
     :loading="isShuttingDown"
     :disabled="!canRebootMachines"
     @confirm="shutdown"
   >
-    <template #description>Node {{ nodeName }}</template>
+    <template #description>Machine {{ nodeName }}</template>
 
     <p class="text-xs">Please confirm the action.</p>
   </ConfirmModal>

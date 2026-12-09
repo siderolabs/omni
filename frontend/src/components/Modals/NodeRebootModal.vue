@@ -58,9 +58,9 @@ async function reboot() {
     if (error) throw new Error(error)
 
     open.value = false
-    showSuccess('Machine Reboot', `Machine ${nodeName.value} is rebooting now.`)
+    showSuccess('Machine rebooting', `Machine ${nodeName.value} is rebooting now.`)
   } catch (e) {
-    showError('Failed to Issue Reboot', e instanceof Error ? e.message : String(e))
+    showError('Failed to reboot the machine', e instanceof Error ? e.message : String(e))
 
     return
   } finally {
@@ -78,7 +78,7 @@ async function reboot() {
     :disabled="!canRebootMachines"
     @confirm="reboot"
   >
-    <template #description>Node {{ nodeName }}</template>
+    <template #description>Machine {{ nodeName }}</template>
 
     <p class="text-xs">Please confirm the action.</p>
   </ConfirmModal>

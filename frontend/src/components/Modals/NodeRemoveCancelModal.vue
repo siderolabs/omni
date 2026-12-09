@@ -61,13 +61,13 @@ async function onConfirm() {
   try {
     await restoreNode(clusterMachine.value)
 
-    showSuccess(`Node ${nodeName.value} was restored`)
+    showSuccess(`Machine ${nodeName.value} was restored`)
     open.value = false
   } catch (e) {
     if (e instanceof ClusterCommandError) {
       showError(e.errorNotification.title, e.errorNotification.details)
     } else {
-      showError('Failed to restore the node', e instanceof Error ? e.message : String(e))
+      showError('Failed to restore the machine', e instanceof Error ? e.message : String(e))
     }
   } finally {
     isRestoring.value = false
@@ -79,12 +79,12 @@ async function onConfirm() {
   <ConfirmModal
     v-model:open="open"
     title="Cancel machine removal"
-    action-label="Restore Machine"
+    action-label="Restore machine"
     :loading="clusterMachineLoading || isRestoring"
     :disabled="!canRestore || isRestoring || !!clusterMachineErr"
     @confirm="onConfirm"
   >
-    <template #description>Node {{ nodeName }}</template>
+    <template #description>Machine {{ nodeName }}</template>
 
     <div class="flex flex-col gap-tight text-xs">
       <p v-if="clusterMachineErr" class="text-xs text-status-danger-text">
