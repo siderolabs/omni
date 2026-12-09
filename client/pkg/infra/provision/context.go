@@ -7,6 +7,7 @@ package provision
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -208,6 +209,37 @@ func (context *Context[T]) UnmarshalProviderData(dest any) error {
 	}
 
 	return yaml.Unmarshal([]byte(context.machineRequest.TypedSpec().Value.ProviderData), dest)
+}
+
+// ListMachines returns copies of all machines this provider manages, the ones being torn down included:
+// an address or other resource a machine holds stays taken until its machine is actually gone.
+//
+// Changing the returned machines changes nothing in the state.
+//
+// The list holds only what has been saved. The changes the current step makes to State are not in it,
+// and a machine other requests are provisioning appears with the changes of its last completed step.
+// A provider that runs several provision steps at once and hands out unique values from the list has
+// to keep track of the values it handed out but has not seen saved yet.
+func (context *Context[T]) ListMachines(ctx context.Context) ([]T, error) {
+	md := context.State.Metadata()
+
+	list, err := context.runtime.List(ctx, resource.NewMetadata(md.Namespace(), md.Type(), "", resource.VersionUndefined))
+	if err != nil {
+		return nil, err
+	}
+
+	machines := make([]T, 0, len(list.Items))
+
+	for _, item := range list.Items {
+		machine, ok := item.DeepCopy().(T)
+		if !ok {
+			return nil, fmt.Errorf("unexpected resource type %T", item)
+		}
+
+		machines = append(machines, machine)
+	}
+
+	return machines, nil
 }
 
 // CreateConfigPatch for the provisioned machine.

@@ -743,6 +743,96 @@ func TestProvisionStepMutationsRestricted(t *testing.T) {
 	})
 }
 
+// TestProvisionContextListMachines checks that a step sees the saved machines of other requests through
+// ListMachines, and that changing the returned copies changes neither the state nor the step's own State.
+func TestProvisionContextListMachines(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	t.Cleanup(cancel)
+
+	type listed struct {
+		err       error
+		ownState  string
+		addresses []string
+	}
+
+	results := make(chan listed, 8)
+
+	p := &stepProvisioner{
+		steps: []provision.Step[*TestResource]{
+			// Saved before the next step runs, so the list step of a later request sees it.
+			provision.NewStep("tag", func(_ context.Context, _ *zap.Logger, pctx provision.Context[*TestResource]) error {
+				pctx.State.TypedSpec().Value.ManagementAddress = pctx.GetRequestID()
+
+				return nil
+			}),
+			provision.NewStep("list", func(ctx context.Context, _ *zap.Logger, pctx provision.Context[*TestResource]) error {
+				machines, err := pctx.ListMachines(ctx)
+				if err != nil {
+					results <- listed{err: err}
+
+					return err
+				}
+
+				addresses := make([]string, 0, len(machines))
+
+				for _, machine := range machines {
+					addresses = append(addresses, machine.TypedSpec().Value.ManagementAddress)
+
+					machine.TypedSpec().Value.ManagementAddress = "changed"
+				}
+
+				results <- listed{
+					addresses: addresses,
+					ownState:  pctx.State.TypedSpec().Value.ManagementAddress,
+				}
+
+				return nil
+			}),
+		},
+	}
+
+	st := setupInfra(ctx, t, p)
+	createSiderolinkConfigs(ctx, t, st)
+
+	receive := func() listed {
+		select {
+		case res := <-results:
+			require.NoError(t, res.err)
+
+			return res
+		case <-ctx.Done():
+			require.FailNow(t, "the list step did not run")
+		}
+
+		return listed{}
+	}
+
+	for _, id := range []string{"list-a", "list-b"} {
+		machineRequest := infrares.NewMachineRequest(id)
+		machineRequest.Metadata().Labels().Set(omni.LabelInfraProviderID, providerID)
+
+		require.NoError(t, st.Create(ctx, machineRequest))
+
+		rtestutils.AssertResources(ctx, t, st, []string{id}, func(mrs *infrares.MachineRequestStatus, assert *assert.Assertions) {
+			assert.Equal(specs.MachineRequestStatusSpec_PROVISIONED, mrs.TypedSpec().Value.Stage)
+		})
+	}
+
+	first := receive()
+	require.ElementsMatch(t, []string{"list-a"}, first.addresses)
+	require.Equal(t, "list-a", first.ownState)
+
+	second := receive()
+	require.ElementsMatch(t, []string{"list-a", "list-b"}, second.addresses)
+	require.Equal(t, "list-b", second.ownState)
+
+	rtestutils.AssertResources(ctx, t, st, []string{"list-a", "list-b"}, func(machine *TestResource, assert *assert.Assertions) {
+		assert.Equal(machine.Metadata().ID(), machine.TypedSpec().Value.ManagementAddress)
+	})
+}
+
 // TestInstallationMediaWireConversion covers the two conversions between a provision step's spec and the
 // management API, since a provider only ever gets what these two carry across.
 func TestInstallationMediaWireConversion(t *testing.T) {
