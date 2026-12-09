@@ -152,10 +152,7 @@ func (backend *TalosBackend) GetConnection(ctx context.Context, fullMethodName s
 		return ctx, nil, accessErr
 	}
 
-	md = md.Copy()
-
-	// Always strip the "node" header — Omni has already resolved and routed directly.
-	md.Delete(nodeHeaderKey)
+	forwardedMD := forwardedMetadata(md)
 
 	// Preserve the "nodes" header (rewritten with resolved node addresses) when
 	// the original request had "nodes". Talos apid uses it for One2Many fan-out (2+ nodes)
@@ -168,19 +165,38 @@ func (backend *TalosBackend) GetConnection(ctx context.Context, fullMethodName s
 			return info.GetAddress()
 		})
 
-		setHeaderData(ctx, md, nodesHeaderKey, addresses...)
+		setHeaderData(ctx, forwardedMD, nodesHeaderKey, addresses...)
 	}
 
-	backend.setRoleHeaders(ctx, md, fullMethodName, nodes, hasModifyAccess)
+	backend.setRoleHeaders(ctx, forwardedMD, fullMethodName, nodes, hasModifyAccess)
 
-	ctx, err = backend.setRedactionHeader(ctx, md, nodes)
+	ctx, err = backend.setRedactionHeader(ctx, forwardedMD, nodes)
 	if err != nil {
 		return ctx, nil, err
 	}
 
-	outCtx := metadata.NewOutgoingContext(ctx, md)
+	outCtx := metadata.NewOutgoingContext(ctx, forwardedMD)
 
 	return outCtx, backend.conn, nil
+}
+
+// forwardedMetadataKeys are the only caller metadata keys forwarded to Talos.
+var forwardedMetadataKeys = []string{
+	"context",
+	"runtime",
+	"x-forwarded-for", // for auditing
+}
+
+func forwardedMetadata(incoming metadata.MD) metadata.MD {
+	md := metadata.MD{}
+
+	for _, key := range forwardedMetadataKeys {
+		if values := incoming.Get(key); len(values) > 0 {
+			md.Set(key, values...)
+		}
+	}
+
+	return md
 }
 
 // setRedactionHeader forwards a client's redaction request as enforce, and records it for the sensitive read guard.

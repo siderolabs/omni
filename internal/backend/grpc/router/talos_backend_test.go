@@ -144,6 +144,40 @@ func TestTalosBackendHeaderDeletion(t *testing.T) {
 		require.Empty(t, outMD.Get("node"), "node header must always be stripped")
 		require.NotEmpty(t, outMD.Get("nodes"), "nodes header must be preserved so Talos apid can handle One2Many fan-out")
 	})
+
+	t.Run("only allowlisted caller metadata is forwarded", func(t *testing.T) {
+		t.Parallel()
+
+		incomingMD := metadata.Pairs(
+			"node", "some-node",
+			"cluster", "test-cluster",
+			"context", "my-context",
+			"runtime", "Talos",
+			"grpcgateway-cookie", "publicKeyId=id; publicKeyIdSignatureBase64=signature",
+			"grpcgateway-origin", "https://omni.example.com",
+			"x-forwarded-for", "192.0.2.1",
+			"x-sidero-signature", "siderov1 user@example.com id signature",
+			"x-sidero-payload", "{}",
+			"x-sidero-timestamp", "1",
+			"proxyfrom", "some-node",
+			"talos-role", string(role.Admin),
+			"x-talos-dev-redact", "accept",
+		)
+		ctx := metadata.NewIncomingContext(t.Context(), incomingMD)
+
+		outCtx, _, err := newBackend().GetConnection(ctx, machine.MachineService_Hostname_FullMethodName)
+		require.NoError(t, err)
+
+		outMD, ok := metadata.FromOutgoingContext(outCtx)
+		require.True(t, ok)
+		require.Equal(t, metadata.Pairs(
+			"context", "my-context",
+			"runtime", "Talos",
+			"talos-role", string(role.Reader),
+			"x-talos-dev-redact", "enforce",
+			"x-forwarded-for", "192.0.2.1",
+		), outMD)
+	})
 }
 
 func TestTalosBackendAuditsAfterVerifier(t *testing.T) {
