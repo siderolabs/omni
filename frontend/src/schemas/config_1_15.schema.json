@@ -3047,6 +3047,13 @@
           "description": "Optional guest CPU geometry and host CPU pinning.\n\nGeometry counts describe the guest, not host CPU IDs. When any dimension is set,\nall three must be positive and their product must equal count.\nPinning may be configured without guest geometry.\n",
           "markdownDescription": "Optional guest CPU geometry and host CPU pinning.\n\nGeometry counts describe the guest, not host CPU IDs. When any dimension is set,\nall three must be positive and their product must equal `count`.\nPinning may be configured without guest geometry.",
           "x-intellij-html-description": "\u003cp\u003eOptional guest CPU geometry and host CPU pinning.\u003c/p\u003e\n\n\u003cp\u003eGeometry counts describe the guest, not host CPU IDs. When any dimension is set,\nall three must be positive and their product must equal \u003ccode\u003ecount\u003c/code\u003e.\nPinning may be configured without guest geometry.\u003c/p\u003e\n"
+        },
+        "slice": {
+          "type": "string",
+          "title": "slice",
+          "description": "Name of the CPUPartitionConfig slice of the virtual machine root this virtual machine\nruns in.\n\nOptional; omitting it selects the CPUs of the root outside every named slice. A slice\nrequires a CPU partition policy which bounds the virtual machine root, and the host CPU\npins must stay within the CPUs of the selected slice.\n",
+          "markdownDescription": "Name of the `CPUPartitionConfig` slice of the virtual machine root this virtual machine\nruns in.\n\nOptional; omitting it selects the CPUs of the root outside every named slice. A slice\nrequires a CPU partition policy which bounds the virtual machine root, and the host CPU\npins must stay within the CPUs of the selected slice.",
+          "x-intellij-html-description": "\u003cp\u003eName of the \u003ccode\u003eCPUPartitionConfig\u003c/code\u003e slice of the virtual machine root this virtual machine\nruns in.\u003c/p\u003e\n\n\u003cp\u003eOptional; omitting it selects the CPUs of the root outside every named slice. A slice\nrequires a CPU partition policy which bounds the virtual machine root, and the host CPU\npins must stay within the CPUs of the selected slice.\u003c/p\u003e\n"
         }
       },
       "additionalProperties": false,
@@ -3253,9 +3260,9 @@
         "video": {
           "$ref": "#/$defs/hypervisor.VirtualMachineVideo",
           "title": "video",
-          "description": "Video device presented to the guest on amd64 when a VNC console is enabled.\nOther architectures use libvirt’s defaults; without VNC this block has no effect.\nOptional; omitting it uses vga with libvirt’s default VRAM on amd64.\n",
-          "markdownDescription": "Video device presented to the guest on amd64 when a VNC console is enabled.\nOther architectures use libvirt's defaults; without VNC this block has no effect.\nOptional; omitting it uses `vga` with libvirt's default VRAM on amd64.",
-          "x-intellij-html-description": "\u003cp\u003eVideo device presented to the guest on amd64 when a VNC console is enabled.\nOther architectures use libvirt\u0026rsquo;s defaults; without VNC this block has no effect.\nOptional; omitting it uses \u003ccode\u003evga\u003c/code\u003e with libvirt\u0026rsquo;s default VRAM on amd64.\u003c/p\u003e\n"
+          "description": "Video device presented to the guest, with or without a VNC console.\nOptional; omitting it uses vga on amd64 and virtio on arm64, with libvirt’s default VRAM.\n",
+          "markdownDescription": "Video device presented to the guest, with or without a VNC console.\nOptional; omitting it uses `vga` on amd64 and `virtio` on arm64, with libvirt's default VRAM.",
+          "x-intellij-html-description": "\u003cp\u003eVideo device presented to the guest, with or without a VNC console.\nOptional; omitting it uses \u003ccode\u003evga\u003c/code\u003e on amd64 and \u003ccode\u003evirtio\u003c/code\u003e on arm64, with libvirt\u0026rsquo;s default VRAM.\u003c/p\u003e\n"
         }
       },
       "additionalProperties": false,
@@ -3892,16 +3899,16 @@
             "cirrus"
           ],
           "title": "model",
-          "description": "Video model: vga (default), virtio, bochs, or cirrus.\n",
-          "markdownDescription": "Video model: `vga` (default), `virtio`, `bochs`, or `cirrus`.",
-          "x-intellij-html-description": "\u003cp\u003eVideo model: \u003ccode\u003evga\u003c/code\u003e (default), \u003ccode\u003evirtio\u003c/code\u003e, \u003ccode\u003ebochs\u003c/code\u003e, or \u003ccode\u003ecirrus\u003c/code\u003e.\u003c/p\u003e\n"
+          "description": "Video model: vga (default), virtio, bochs, or cirrus.\nOn arm64 the device is always virtio, as the UEFI firmware draws only to it; this setting is ignored there.\n",
+          "markdownDescription": "Video model: `vga` (default), `virtio`, `bochs`, or `cirrus`.\nOn arm64 the device is always `virtio`, as the UEFI firmware draws only to it; this setting is ignored there.",
+          "x-intellij-html-description": "\u003cp\u003eVideo model: \u003ccode\u003evga\u003c/code\u003e (default), \u003ccode\u003evirtio\u003c/code\u003e, \u003ccode\u003ebochs\u003c/code\u003e, or \u003ccode\u003ecirrus\u003c/code\u003e.\nOn arm64 the device is always \u003ccode\u003evirtio\u003c/code\u003e, as the UEFI firmware draws only to it; this setting is ignored there.\u003c/p\u003e\n"
         },
         "vramMiB": {
           "type": "integer",
           "title": "vramMiB",
-          "description": "Video RAM in MiB for vga and bochs. Zero leaves libvirt’s default.\nNonzero values must be powers of two: 1–512 MiB for vga, 4–256 MiB for bochs.\nMust be zero for virtio and cirrus, for which libvirt ignores this setting.\nThis does not set the guest’s resolution or enable 3D acceleration.\n",
-          "markdownDescription": "Video RAM in MiB for `vga` and `bochs`. Zero leaves libvirt's default.\nNonzero values must be powers of two: 1–512 MiB for `vga`, 4–256 MiB for `bochs`.\nMust be zero for `virtio` and `cirrus`, for which libvirt ignores this setting.\nThis does not set the guest's resolution or enable 3D acceleration.",
-          "x-intellij-html-description": "\u003cp\u003eVideo RAM in MiB for \u003ccode\u003evga\u003c/code\u003e and \u003ccode\u003ebochs\u003c/code\u003e. Zero leaves libvirt\u0026rsquo;s default.\nNonzero values must be powers of two: 1–512 MiB for \u003ccode\u003evga\u003c/code\u003e, 4–256 MiB for \u003ccode\u003ebochs\u003c/code\u003e.\nMust be zero for \u003ccode\u003evirtio\u003c/code\u003e and \u003ccode\u003ecirrus\u003c/code\u003e, for which libvirt ignores this setting.\nThis does not set the guest\u0026rsquo;s resolution or enable 3D acceleration.\u003c/p\u003e\n"
+          "description": "Video RAM in MiB for vga and bochs. Zero leaves libvirt’s default.\nNonzero values must be powers of two: 1–512 MiB for vga, 4–256 MiB for bochs.\nMust be zero for virtio and cirrus, for which libvirt ignores this setting.\nIgnored on arm64, where the device is always virtio.\nThis does not set the guest’s resolution or enable 3D acceleration.\n",
+          "markdownDescription": "Video RAM in MiB for `vga` and `bochs`. Zero leaves libvirt's default.\nNonzero values must be powers of two: 1–512 MiB for `vga`, 4–256 MiB for `bochs`.\nMust be zero for `virtio` and `cirrus`, for which libvirt ignores this setting.\nIgnored on arm64, where the device is always `virtio`.\nThis does not set the guest's resolution or enable 3D acceleration.",
+          "x-intellij-html-description": "\u003cp\u003eVideo RAM in MiB for \u003ccode\u003evga\u003c/code\u003e and \u003ccode\u003ebochs\u003c/code\u003e. Zero leaves libvirt\u0026rsquo;s default.\nNonzero values must be powers of two: 1–512 MiB for \u003ccode\u003evga\u003c/code\u003e, 4–256 MiB for \u003ccode\u003ebochs\u003c/code\u003e.\nMust be zero for \u003ccode\u003evirtio\u003c/code\u003e and \u003ccode\u003ecirrus\u003c/code\u003e, for which libvirt ignores this setting.\nIgnored on arm64, where the device is always \u003ccode\u003evirtio\u003c/code\u003e.\nThis does not set the guest\u0026rsquo;s resolution or enable 3D acceleration.\u003c/p\u003e\n"
         }
       },
       "additionalProperties": false,
@@ -7336,7 +7343,7 @@
         "kind",
         "name"
       ],
-      "description": "Layer2VIPConfig is a config document to configure virtual IP using Layer 2 (Ethernet) advertisement.\\nVirtual IP configuration should be used only on controlplane nodes to provide virtual IP for Kubernetes API server.\\nAny other use cases are not supported and may lead to unexpected behavior.\\nVirtual IP will be announced from only one node at a time using gratuitous ARP announcements for IPv4.\\n"
+      "description": "Layer2VIPConfig is a config document to configure virtual IP using Layer 2 (Ethernet) advertisement.\\nVirtual IP configuration should be used only on controlplane nodes to provide virtual IP for Kubernetes API server.\\nAny other use cases are not supported and may lead to unexpected behavior.\\nVirtual IP will be announced from only one node at a time using gratuitous ARP announcements for IPv4,\\nand unsolicited Neighbor Advertisements for IPv6.\\nIPv6 virtual IP is assigned as deprecated (preferred lifetime 0), so it is never used as the source address for the outgoing connections.\\n"
     },
     "network.LinkAliasConfigV1Alpha1": {
       "properties": {
@@ -8904,7 +8911,7 @@
         "apiVersion",
         "kind"
       ],
-      "description": "CPUPartitionConfig is a CPU partition config document.\\nCPUPartitionConfig declares the host CPUs each fixed Talos workload root may run on.\\n\\nThe roots are `init`, `system`, `podruntime`, `kubepods`, `taloscontainers` and\\n`virtualMachines`. A root left out of the document is unrestricted; a root listed in\\nthe document must name at least one CPU. Roots may overlap each other.\\n\\nThe document does not require virtual machines: omit `virtualMachines` to partition\\nthe host services and Kubernetes pods of an ordinary node.\\n\\nThe virtual machine root may be divided into named, pairwise disjoint slices. An\\nexclusive slice must not overlap any other root, and every other root must then be\\nbounded explicitly.\\n\\nIn container mode the document is validated but declares no policy.\\n"
+      "description": "CPUPartitionConfig is a CPU partition config document.\\nCPUPartitionConfig declares the host CPUs each fixed Talos workload root may run on.\\n\\nThe roots are `init`, `system`, `podruntime`, `kubepods`, `taloscontainers` and\\n`virtualMachines`. A root left out of the document is unrestricted; a root listed in\\nthe document must name at least one CPU. Roots may overlap each other.\\n\\nThe document does not require virtual machines: omit `virtualMachines` to partition\\nthe host services and Kubernetes pods of an ordinary node.\\n\\nThe virtual machine root may be divided into named, pairwise disjoint slices. An\\nexclusive slice must not overlap any other root, and every other root must then be\\nbounded explicitly. An exclusive slice must not name CPUs isolated with the `isolcpus`\\nkernel argument: the kernel refuses to make it a partition root, so the policy fails.\\n\\nThe policy is applied once at boot, before the workloads it governs start, and never\\nre-applied. Adding, changing or removing the document takes effect after the next\\nreboot; apply and patch print a warning saying so. Talos does not watch or repair the\\nCPU masks afterwards, and never restarts or moves running processes, pods or virtual\\nmachines.\\n\\nEvery root must name only CPUs online at boot. If a CPU is offline at boot, for example\\nafter SMT is disabled or the machine is resized, the whole policy fails: the kubelet,\\nTalos containers and virtual machines are not started until the document is fixed and\\nthe node is rebooted. The Talos API stays available.\\n\\nBounding `kubepods` switches the kubelet to the `static` CPU manager policy with\\n`reservedSystemCPUs` set to the online CPUs outside `kubepods`, so at least one online\\nCPU must stay outside `kubepods`.\\n\\nIn container mode the document is validated but declares no policy.\\n"
     },
     "runtime.CPUPartitionRoot": {
       "properties": {
@@ -8928,9 +8935,9 @@
         "name": {
           "type": "string",
           "title": "name",
-          "description": "Unique slice name: 1 to 63 ASCII letters, digits and hyphens. shared is reserved.\n",
-          "markdownDescription": "Unique slice name: 1 to 63 ASCII letters, digits and hyphens. `shared` is reserved.",
-          "x-intellij-html-description": "\u003cp\u003eUnique slice name: 1 to 63 ASCII letters, digits and hyphens. \u003ccode\u003eshared\u003c/code\u003e is reserved.\u003c/p\u003e\n"
+          "description": "Unique slice name: 1 to 63 ASCII letters, digits and hyphens. shared and cgroup are reserved.\n",
+          "markdownDescription": "Unique slice name: 1 to 63 ASCII letters, digits and hyphens. `shared` and `cgroup` are reserved.",
+          "x-intellij-html-description": "\u003cp\u003eUnique slice name: 1 to 63 ASCII letters, digits and hyphens. \u003ccode\u003eshared\u003c/code\u003e and \u003ccode\u003ecgroup\u003c/code\u003e are reserved.\u003c/p\u003e\n"
         },
         "cpus": {
           "type": "string",
@@ -9271,9 +9278,9 @@
         "cgroupRankingExpression": {
           "type": "string",
           "title": "cgroupRankingExpression",
-          "description": "This expression defines how to rank cgroups for OOM handler.\n\nThe cgroup with the highest rank (score) will be evicted first.\nThe expression must evaluate to a double value.\n\nThis expression receives the following parameters:\n- memory_max - Optional - in bytes\n- memory_current - Optional - in bytes\n- memory_peak - Optional - in bytes\n- path - string, path to the cgroup\n- class - int. This represents cgroup QoS class, and matches one of the constants, which are also provided: Besteffort, Burstable, Guaranteed, Podruntime, System\n",
-          "markdownDescription": "This expression defines how to rank cgroups for OOM handler.\n\nThe cgroup with the highest rank (score) will be evicted first.\nThe expression must evaluate to a double value.\n\nThis expression receives the following parameters:\n- memory_max - Optional\u003cuint\u003e - in bytes\n- memory_current - Optional\u003cuint\u003e - in bytes\n- memory_peak - Optional\u003cuint\u003e - in bytes\n- path - string, path to the cgroup\n- class - int. This represents cgroup QoS class, and matches one of the constants, which are also provided: Besteffort, Burstable, Guaranteed, Podruntime, System",
-          "x-intellij-html-description": "\u003cp\u003eThis expression defines how to rank cgroups for OOM handler.\u003c/p\u003e\n\n\u003cp\u003eThe cgroup with the highest rank (score) will be evicted first.\nThe expression must evaluate to a double value.\u003c/p\u003e\n\n\u003cp\u003eThis expression receives the following parameters:\n- memory_max - Optional\u003cuint\u003e - in bytes\n- memory_current - Optional\u003cuint\u003e - in bytes\n- memory_peak - Optional\u003cuint\u003e - in bytes\n- path - string, path to the cgroup\n- class - int. This represents cgroup QoS class, and matches one of the constants, which are also provided: Besteffort, Burstable, Guaranteed, Podruntime, System\u003c/p\u003e\n"
+          "description": "This expression defines how to rank cgroups for OOM handler.\n\nThe cgroup with the highest rank (score) will be evicted first.\nThe expression must evaluate to a double value.\n\nThis expression receives the following parameters:\n- memory_max - Optional - in bytes\n- memory_current - Optional - in bytes\n- memory_peak - Optional - in bytes\n- path - string, path to the cgroup\n- class - int. This represents cgroup QoS class, and matches one of the constants, which are also provided: Besteffort, Burstable, Guaranteed, Podruntime, System.\n  Containers are in the Besteffort class, and virtual machines in the Burstable class.\n",
+          "markdownDescription": "This expression defines how to rank cgroups for OOM handler.\n\nThe cgroup with the highest rank (score) will be evicted first.\nThe expression must evaluate to a double value.\n\nThis expression receives the following parameters:\n- memory_max - Optional\u003cuint\u003e - in bytes\n- memory_current - Optional\u003cuint\u003e - in bytes\n- memory_peak - Optional\u003cuint\u003e - in bytes\n- path - string, path to the cgroup\n- class - int. This represents cgroup QoS class, and matches one of the constants, which are also provided: Besteffort, Burstable, Guaranteed, Podruntime, System.\n  Containers are in the Besteffort class, and virtual machines in the Burstable class.",
+          "x-intellij-html-description": "\u003cp\u003eThis expression defines how to rank cgroups for OOM handler.\u003c/p\u003e\n\n\u003cp\u003eThe cgroup with the highest rank (score) will be evicted first.\nThe expression must evaluate to a double value.\u003c/p\u003e\n\n\u003cp\u003eThis expression receives the following parameters:\n- memory_max - Optional\u003cuint\u003e - in bytes\n- memory_current - Optional\u003cuint\u003e - in bytes\n- memory_peak - Optional\u003cuint\u003e - in bytes\n- path - string, path to the cgroup\n- class - int. This represents cgroup QoS class, and matches one of the constants, which are also provided: Besteffort, Burstable, Guaranteed, Podruntime, System.\n  Containers are in the Besteffort class, and virtual machines in the Burstable class.\u003c/p\u003e\n"
         },
         "strictCgroupClassOrdering": {
           "type": "boolean",

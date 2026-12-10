@@ -334,7 +334,7 @@ func TestSecretRotation(t *testing.T) {
 						assertions.False(versionOK)
 					})
 
-				talosCA, err := gensecrets.NewTalosCA(gensecrets.NewFixedClock(time.Now()).Now())
+				talosCA, err := gensecrets.NewTalosCA(gensecrets.NewFixedClock(time.Now()).Now(), config.TalosVersion1_10)
 				require.NoError(t, err)
 
 				// SecretRotation resource is updated to indicate that secret rotation is in progress

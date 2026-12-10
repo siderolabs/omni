@@ -955,9 +955,9 @@ spec:
       destination: frontend/src/schemas/config_1_12.schema.json
     - source: https://raw.githubusercontent.com/siderolabs/talos/v1.13.13/pkg/machinery/config/schemas/config.schema.json
       destination: frontend/src/schemas/config_1_13.schema.json
-    - source: https://raw.githubusercontent.com/siderolabs/talos/v1.14.7/pkg/machinery/config/schemas/config.schema.json
+    - source: https://raw.githubusercontent.com/siderolabs/talos/v1.14.8/pkg/machinery/config/schemas/config.schema.json
       destination: frontend/src/schemas/config_1_14.schema.json
-    - source: https://raw.githubusercontent.com/siderolabs/talos/v1.15.0-beta.1/pkg/machinery/config/schemas/config.schema.json
+    - source: https://raw.githubusercontent.com/siderolabs/talos/v1.15.0-rc.0/pkg/machinery/config/schemas/config.schema.json
       destination: frontend/src/schemas/config_1_15.schema.json
   destinationRoot: src/api
   specs:

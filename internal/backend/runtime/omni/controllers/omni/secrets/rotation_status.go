@@ -103,9 +103,6 @@ func (s *Rotator) Options() []qtransform.ControllerOption {
 		qtransform.WithExtraMappedDestroyReadyInput[*omni.MachinePendingUpdates](
 			mappers.MapByClusterLabel[*omni.ClusterSecrets](),
 		),
-		qtransform.WithExtraMappedInput[*omni.ClusterConfigVersion](
-			qtransform.MapperSameID[*omni.ClusterSecrets](),
-		),
 		qtransform.WithExtraMappedInput[*omni.RotateTalosCA](
 			qtransform.MapperSameID[*omni.ClusterSecrets](),
 		),
@@ -242,13 +239,26 @@ func (s *Rotator) createInitialStage(currentPhase specs.SecretRotationSpec_Phase
 			return err
 		}
 
+		var versionContract *config.VersionContract
+
+		if shouldRotateTalosCA || shouldRotateKubernetesCA {
+			clusterStatus, err := safe.ReaderGetByID[*omni.ClusterStatus](ctx, r, secretRotation.Metadata().ID())
+			if err != nil {
+				return err
+			}
+
+			if versionContract, err = config.ParseContractFromVersion(clusterStatus.TypedSpec().Value.TalosVersion); err != nil {
+				return err
+			}
+		}
+
 		// This is a trigger condition to move to the next stage
-		if shouldRotateTalosCA {
+		if shouldRotateTalosCA { //nolint:dupl
 			logger.Info("starting rotation", zap.String("cluster", secretRotation.Metadata().ID()), zap.String("component", specs.SecretRotationSpec_TALOS_CA.String()))
 
 			return s.startCARotation(rotationStatus, cmSecretsMap, specs.SecretRotationSpec_TALOS_CA, rotateTalosCA.Metadata().Version().String(),
 				func() (ca *x509.CertificateAuthority, err error) {
-					return talossecrets.NewTalosCA(talossecrets.NewFixedClock(time.Now()).Now())
+					return talossecrets.NewTalosCA(talossecrets.NewFixedClock(time.Now()).Now(), versionContract)
 				},
 				func(rotatingComponent specs.SecretRotationSpec_Component, ca *x509.CertificateAuthority) error {
 					return safe.WriterModify[*omni.SecretRotation](ctx, r, secretRotation,
@@ -266,21 +276,11 @@ func (s *Rotator) createInitialStage(currentPhase specs.SecretRotationSpec_Phase
 		}
 
 		// This is a trigger condition to move to the next stage
-		if shouldRotateKubernetesCA {
+		if shouldRotateKubernetesCA { //nolint:dupl
 			logger.Info("starting rotation", zap.String("cluster", secretRotation.Metadata().ID()), zap.String("component", specs.SecretRotationSpec_KUBERNETES_CA.String()))
 
 			return s.startCARotation(rotationStatus, cmSecretsMap, specs.SecretRotationSpec_KUBERNETES_CA, rotateKubernetesCA.Metadata().Version().String(),
 				func() (ca *x509.CertificateAuthority, err error) {
-					clusterConfigVersion, err := safe.ReaderGetByID[*omni.ClusterConfigVersion](ctx, r, secretRotation.Metadata().ID())
-					if err != nil {
-						return nil, err
-					}
-
-					versionContract, err := config.ParseContractFromVersion(clusterConfigVersion.TypedSpec().Value.Version)
-					if err != nil {
-						return nil, err
-					}
-
 					return talossecrets.NewKubernetesCA(talossecrets.NewFixedClock(time.Now()).Now(), versionContract)
 				},
 				func(rotatingComponent specs.SecretRotationSpec_Component, ca *x509.CertificateAuthority) error {

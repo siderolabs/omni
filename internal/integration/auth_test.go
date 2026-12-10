@@ -61,6 +61,7 @@ import (
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/validated"
 	"github.com/siderolabs/omni/internal/integration/authz"
 	"github.com/siderolabs/omni/internal/pkg/auth"
+	omniconsts "github.com/siderolabs/omni/internal/pkg/constants"
 	"github.com/siderolabs/omni/internal/pkg/grpcutil"
 )
 
@@ -1141,7 +1142,7 @@ func AssertResourceAuthzWithACL(ctx context.Context, rootCli *client.Client) Tes
 
 		clusterUnauthorized := omni.NewCluster("unauthorized-" + testID)
 		clusterUnauthorized.TypedSpec().Value.TalosVersion = constants.DefaultTalosVersion
-		clusterUnauthorized.TypedSpec().Value.KubernetesVersion = "1.32.7"
+		clusterUnauthorized.TypedSpec().Value.KubernetesVersion = omniconsts.DefaultKubernetesVersion
 
 		userState := userCli.Omni().State()
 
@@ -1157,7 +1158,7 @@ func AssertResourceAuthzWithACL(ctx context.Context, rootCli *client.Client) Tes
 		// create a cluster that is authorized to the user by the ACL
 		clusterAuthorized := omni.NewCluster(clusterAuthorizedID)
 		clusterAuthorized.TypedSpec().Value.TalosVersion = constants.DefaultTalosVersion
-		clusterAuthorized.TypedSpec().Value.KubernetesVersion = "1.32.7"
+		clusterAuthorized.TypedSpec().Value.KubernetesVersion = omniconsts.DefaultKubernetesVersion
 
 		err = userState.Create(ctx, clusterAuthorized)
 		require.NoError(t, err)

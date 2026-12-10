@@ -19,7 +19,7 @@ import (
 // that already took the new version, a control plane cannot cross a Talos minor downward, and the upgrade
 // cancellation test skips itself on a cross-minor pair, so letting these versions drift apart would
 // silently drop that coverage from every suite.
-const AnotherTalosVersion = "1.14.6"
+const AnotherTalosVersion = "1.14.7"
 
 // StableTalosVersion is used in the integration tests for Talos upgrade between minor versions.
 const StableTalosVersion = "1.13.13"
@@ -33,13 +33,13 @@ const MinDiscoveredTalosVersion = "1.3.0"
 // DefaultKubernetesVersion is pre-selected in the UI and used in the integration tests.
 //
 // tsgen:DefaultKubernetesVersion
-const DefaultKubernetesVersion = "1.37.3"
+const DefaultKubernetesVersion = "1.37.4"
 
 // DefaultTalosVersion to be used in the tests.
 const DefaultTalosVersion = constants.DefaultTalosVersion
 
 // AnotherKubernetesVersion is used in the integration tests for Kubernetes upgrade.
-const AnotherKubernetesVersion = "1.36.7"
+const AnotherKubernetesVersion = "1.36.8"
 
 // MinDiscoveredKubernetesVersion makes Omni pull the versions from this point.
 const MinDiscoveredKubernetesVersion = "1.23.0"
