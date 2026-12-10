@@ -246,7 +246,7 @@ func NewState(ctx context.Context, params *config.Params, logger *zap.Logger, me
 // newCachedState returns the cached state of the controller runtime, except for the infra provider namespaces,
 // which are served by the state itself.
 //
-// The infra provider state checks the access to its namespaces itself. A read which is answered from the cache
+// The infra provider state decides which resources an infra provider gets. A read which is answered from the cache
 // does not reach it, so a request for those namespaces must never be answered from the cache.
 func newCachedState(st state.CoreState, controllerRuntime *cosiruntime.Runtime) state.CoreState {
 	cached := controllerRuntime.CachedState()

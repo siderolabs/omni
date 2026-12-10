@@ -18,7 +18,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/siderolabs/omni/client/pkg/access/role"
 	"github.com/siderolabs/omni/client/pkg/omni/resources"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/infra"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
@@ -27,6 +26,8 @@ import (
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/validated"
 	"github.com/siderolabs/omni/internal/pkg/auth"
 	"github.com/siderolabs/omni/internal/pkg/auth/actor"
+	"github.com/siderolabs/omni/internal/pkg/authz"
+	"github.com/siderolabs/omni/internal/pkg/authz/grants"
 )
 
 // infraProviderResourceSuffix is the suffix of the infra provider specific resources.
@@ -56,7 +57,7 @@ func NewState(persistentState, ephemeralState state.CoreState, logger *zap.Logge
 
 // Get implements state.CoreState interface.
 func (st *State) Get(ctx context.Context, pointer resource.Pointer, option ...state.GetOption) (resource.Resource, error) {
-	access, err := st.checkAccess(ctx, pointer.Namespace(), pointer.Type(), true)
+	access, err := st.checkAccess(ctx, pointer.Namespace(), pointer.Type())
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +80,7 @@ func (st *State) Get(ctx context.Context, pointer resource.Pointer, option ...st
 
 // List implements state.CoreState interface.
 func (st *State) List(ctx context.Context, kind resource.Kind, option ...state.ListOption) (resource.List, error) {
-	access, err := st.checkAccess(ctx, kind.Namespace(), kind.Type(), true)
+	access, err := st.checkAccess(ctx, kind.Namespace(), kind.Type())
 	if err != nil {
 		return resource.List{}, err
 	}
@@ -102,7 +103,7 @@ func (st *State) List(ctx context.Context, kind resource.Kind, option ...state.L
 
 // Create implements state.CoreState interface.
 func (st *State) Create(ctx context.Context, resource resource.Resource, option ...state.CreateOption) error {
-	access, err := st.checkAccess(ctx, resource.Metadata().Namespace(), resource.Metadata().Type(), false)
+	access, err := st.checkAccess(ctx, resource.Metadata().Namespace(), resource.Metadata().Type())
 	if err != nil {
 		return err
 	}
@@ -163,7 +164,7 @@ func checkAssignedToProvider(ctx context.Context, access accessCheckResult, res 
 
 // Update implements state.CoreState interface.
 func (st *State) Update(ctx context.Context, newResource resource.Resource, opts ...state.UpdateOption) error {
-	access, err := st.checkAccess(ctx, newResource.Metadata().Namespace(), newResource.Metadata().Type(), false)
+	access, err := st.checkAccess(ctx, newResource.Metadata().Namespace(), newResource.Metadata().Type())
 	if err != nil {
 		return err
 	}
@@ -233,7 +234,7 @@ func (st *State) resourcesAreEqual(res1, res2 resource.Resource) bool {
 
 // Destroy implements state.CoreState interface.
 func (st *State) Destroy(ctx context.Context, pointer resource.Pointer, option ...state.DestroyOption) error {
-	access, err := st.checkAccess(ctx, pointer.Namespace(), pointer.Type(), false)
+	access, err := st.checkAccess(ctx, pointer.Namespace(), pointer.Type())
 	if err != nil {
 		return err
 	}
@@ -261,7 +262,7 @@ func (st *State) Destroy(ctx context.Context, pointer resource.Pointer, option .
 
 // Watch implements state.CoreState interface.
 func (st *State) Watch(ctx context.Context, pointer resource.Pointer, eventCh chan<- state.Event, option ...state.WatchOption) error {
-	access, err := st.checkAccess(ctx, pointer.Namespace(), pointer.Type(), true)
+	access, err := st.checkAccess(ctx, pointer.Namespace(), pointer.Type())
 	if err != nil {
 		return err
 	}
@@ -277,7 +278,7 @@ func (st *State) Watch(ctx context.Context, pointer resource.Pointer, eventCh ch
 
 // WatchKind implements state.CoreState interface.
 func (st *State) WatchKind(ctx context.Context, kind resource.Kind, eventCh chan<- state.Event, option ...state.WatchKindOption) error {
-	access, err := st.checkAccess(ctx, kind.Namespace(), kind.Type(), true)
+	access, err := st.checkAccess(ctx, kind.Namespace(), kind.Type())
 	if err != nil {
 		return err
 	}
@@ -293,7 +294,7 @@ func (st *State) WatchKind(ctx context.Context, kind resource.Kind, eventCh chan
 
 // WatchKindAggregated implements state.CoreState interface.
 func (st *State) WatchKindAggregated(ctx context.Context, kind resource.Kind, eventsCh chan<- []state.Event, option ...state.WatchKindOption) error {
-	access, err := st.checkAccess(ctx, kind.Namespace(), kind.Type(), true)
+	access, err := st.checkAccess(ctx, kind.Namespace(), kind.Type())
 	if err != nil {
 		return err
 	}
@@ -313,9 +314,11 @@ type accessCheckResult struct {
 	config          resourceConfig
 }
 
-// CheckWriteAccess checks whether the caller can write resources of resType in ns.
+// CheckWriteAccess checks whether resType is a type of the infra provider namespaces, and whether an infra provider can write it in ns.
+//
+// It does not check the access of a user, see CheckUserAccess.
 func CheckWriteAccess(ctx context.Context, st state.CoreStateReader, ns resource.Namespace, resType resource.Type, verb state.Verb) error {
-	access, err := checkAccess(ctx, st, ns, resType, false)
+	access, err := checkAccess(ctx, st, ns, resType)
 	if err != nil {
 		return err
 	}
@@ -327,8 +330,8 @@ func CheckWriteAccess(ctx context.Context, st state.CoreStateReader, ns resource
 	return nil
 }
 
-func (st *State) checkAccess(ctx context.Context, ns resource.Namespace, resType resource.Type, isReadAccess bool) (accessCheckResult, error) {
-	access, err := checkAccess(ctx, st, ns, resType, isReadAccess)
+func (st *State) checkAccess(ctx context.Context, ns resource.Namespace, resType resource.Type) (accessCheckResult, error) {
+	access, err := checkAccess(ctx, st, ns, resType)
 	if err != nil {
 		return accessCheckResult{}, err
 	}
@@ -341,7 +344,11 @@ func (st *State) checkAccess(ctx context.Context, ns resource.Namespace, resType
 	return access, nil
 }
 
-func checkAccess(ctx context.Context, st state.CoreStateReader, ns resource.Namespace, resType resource.Type, isReadAccess bool) (accessCheckResult, error) {
+// checkAccess checks what an infra provider can do with the resources in the infra provider namespaces.
+//
+// It decides only for a caller which is an infra provider. The access of a user is checked before the request
+// gets here, by the access checks of the resource API, see CheckUserAccess.
+func checkAccess(ctx context.Context, st state.CoreStateReader, ns resource.Namespace, resType resource.Type) (accessCheckResult, error) {
 	config, ok := getResourceConfig(ns, resType)
 	if !ok {
 		return accessCheckResult{}, status.Errorf(codes.PermissionDenied, "internal error: resource %q is not an infra provider managed resource", resType)
@@ -351,13 +358,14 @@ func checkAccess(ctx context.Context, st state.CoreStateReader, ns resource.Name
 		return accessCheckResult{config: config}, nil
 	}
 
-	checkResult, err := auth.CheckGRPC(ctx, auth.WithRole(role.InfraProvider))
+	checkResult, err := auth.CheckGRPC(ctx, auth.WithValidSignature(true))
 	if err != nil {
 		return accessCheckResult{}, err
 	}
 
-	// if the role is exactly InfraProvider, additionally, check for the label match
-	if checkResult.Role == role.InfraProvider {
+	// The access checks of the resource API pass an infra provider through to here, and decide every other caller themselves.
+	// So this must be the same question as they ask, or a caller could be decided by neither.
+	if grants.Subject(ctx).Provider {
 		_, err = safe.StateGetByID[*infra.Provider](actor.MarkContextAsInternalActor(ctx), st, checkResult.InfraProviderID)
 		if err != nil {
 			if state.IsNotFoundError(err) {
@@ -391,29 +399,52 @@ func checkAccess(ctx context.Context, st state.CoreStateReader, ns resource.Name
 		}, nil
 	}
 
-	// not an infra provider, run regular user checks
-
-	if !isReadAccess {
-		switch resType {
-		case infra.ProviderType:
-			// registering an infra provider admits a new identity, and deleting one revokes its access
-			if checkResult.Role.Check(role.Admin) != nil {
-				return accessCheckResult{}, status.Errorf(codes.PermissionDenied, "only admins are allowed to modify %q resources", resType)
-			}
-		case infra.MachineRequestType:
-			if checkResult.Role.Check(role.Operator) != nil {
-				return accessCheckResult{}, status.Errorf(codes.PermissionDenied, "only operators and admins are allowed to modify %q resources", resType)
-			}
-		default:
-			return accessCheckResult{}, status.Errorf(codes.PermissionDenied, "users are not allowed to modify %q resources", resType)
-		}
-	}
-
-	if config.onlyAdminCanRead && checkResult.Role != role.Admin {
-		return accessCheckResult{}, status.Errorf(codes.PermissionDenied, "only admins are allowed to read %q resources", resType)
-	}
-
 	return accessCheckResult{config: config}, nil
+}
+
+// CheckUserAccess checks whether the grants of the user in the context cover the request to a resource in the infra provider namespaces.
+//
+// A user reads the resources of the infra providers, registers and removes infra providers, and manages machine requests.
+// Everything else there is written only by the infra providers and by Omni itself.
+func CheckUserAccess(ctx context.Context, st state.State, ns resource.Namespace, resType resource.Type, verb state.Verb) error {
+	// a request without a signature is refused as such, also when no user could do it
+	if _, err := auth.CheckGRPC(ctx, auth.WithValidSignature(true)); err != nil {
+		return err
+	}
+
+	group, ok := userAccessGroup(ns, resType, verb)
+	if !ok {
+		return status.Errorf(codes.PermissionDenied, "users are not allowed to modify %q resources", resType)
+	}
+
+	return grants.CheckResourceGroup(ctx, st, group, authz.VerbOf(verb), authz.Target{})
+}
+
+// userAccessGroup returns the resource group a user needs the verb on for the request, and false for a request no user can do.
+func userAccessGroup(ns resource.Namespace, resType resource.Type, verb state.Verb) (authz.ResourceGroup, bool) {
+	// A provider keeps what it needs to work in its own namespace, which can include credentials. Only the provider writes there.
+	if strings.HasPrefix(ns, resources.InfraProviderSpecificNamespacePrefix) {
+		if !verb.Readonly() {
+			return "", false
+		}
+
+		return authz.Credentials, true
+	}
+
+	switch {
+	case resType == infra.BMCConfigType && verb.Readonly():
+		return authz.Credentials, true
+	case resType == infra.MachineRequestType, resType == siderolink.ProviderJoinConfigType && verb.Readonly():
+		// a machine request and the join config of a provider, which contains a join token, are about adding machines
+		return authz.MachineManagement, true
+	case verb.Readonly():
+		return authz.Providers, true
+	case resType == infra.ProviderType:
+		// registering an infra provider admits a new identity, and deleting one revokes its access
+		return authz.Providers, true
+	default:
+		return "", false
+	}
 }
 
 func (st *State) filterEvents(ctx context.Context, infraProviderID string, eventCh chan<- state.Event) chan state.Event {
@@ -520,7 +551,6 @@ type resourceConfig struct {
 	readOnlyForProviders bool
 	ephemeral            bool
 	checkID              bool
-	onlyAdminCanRead     bool
 }
 
 // IsInfraProviderNamespace returns true if the resources in the given namespace are served by the infra provider state.
@@ -530,8 +560,8 @@ func IsInfraProviderNamespace(ns resource.Namespace) bool {
 
 // IsInfraProviderResource returns true if the given resource is an infra provider specific resource in a namespace served by the infra provider state.
 //
-// The namespace matters: the access to infra provider resources is checked by the infra provider state, so the same type in any other namespace
-// must not be treated as one.
+// The namespace matters: in these namespaces the access is checked in its own way (CheckUserAccess for a user, the infra provider state
+// for an infra provider), so the same type in any other namespace must not be treated as one.
 func IsInfraProviderResource(ns resource.Namespace, resType resource.Type) bool {
 	if !IsInfraProviderNamespace(ns) {
 		return false
@@ -545,8 +575,7 @@ func IsInfraProviderResource(ns resource.Namespace, resType resource.Type) bool 
 // getResourceConfig returns the configuration for the given resource type.
 func getResourceConfig(ns resource.Namespace, resType resource.Type) (config resourceConfig, isInfraProviderResource bool) {
 	if strings.HasPrefix(ns, resources.InfraProviderSpecificNamespacePrefix) {
-		// the data a provider keeps in its own namespace is for the provider itself and for admins
-		return resourceConfig{onlyAdminCanRead: true}, true
+		return resourceConfig{}, true
 	}
 
 	switch resType {
@@ -587,7 +616,6 @@ func getResourceConfig(ns resource.Namespace, resType resource.Type) (config res
 		return resourceConfig{}, true
 	case infra.BMCConfigType:
 		return resourceConfig{
-			onlyAdminCanRead:     true,
 			readOnlyForProviders: true,
 		}, true
 	default:

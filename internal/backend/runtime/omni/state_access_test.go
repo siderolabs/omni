@@ -204,7 +204,7 @@ func TestKernelArgsIsNotClusterScoped(t *testing.T) {
 
 // TestInfraProviderTypesOutsideTheirNamespaces covers infra provider types written into a namespace that is not served by the infra provider state.
 //
-// The infra provider state checks the access to these types, so a namespace it does not serve must not skip the regular checks.
+// The access to these types is checked in its own way in the infra provider namespaces, so another namespace must not skip the regular checks.
 func TestInfraProviderTypesOutsideTheirNamespaces(t *testing.T) {
 	t.Parallel()
 
@@ -231,15 +231,17 @@ func TestInfraProviderTypesOutsideTheirNamespaces(t *testing.T) {
 	}
 }
 
-// TestInfraProviderSpecificNamespace checks that the resources in the namespace of an infra provider, which have types of its own,
-// are left to the infra provider state.
+// TestInfraProviderSpecificNamespace checks the resources in the namespace of an infra provider, which have types of its own:
+// an infra provider is left to the infra provider state, and a user can only read them, with read access to credentials.
 func TestInfraProviderSpecificNamespace(t *testing.T) {
 	t.Parallel()
 
 	innerSt := state.WrapCore(inmem.NewState())
 	st := state.WrapCore(validated.NewState(innerSt, omni.AuthorizationValidationOptions(innerSt)...))
 
+	// an infra provider is recognized by its service account
 	ctx := ctxstore.WithValue(t.Context(), auth.RoleContextKey{Role: role.InfraProvider})
+	ctx = ctxstore.WithValue(ctx, auth.IdentityContextKey{Identity: "qemu-1" + access.InfraProviderServiceAccountNameSuffix})
 
 	res := typed.NewResource[infra.ProviderSpec, infra.ProviderExtension](
 		resource.NewMetadata(resources.InfraProviderSpecificNamespacePrefix+"qemu-1", "TestRess.qemu-1.infraprovider.sidero.dev", "test", resource.VersionUndefined),
@@ -247,6 +249,45 @@ func TestInfraProviderSpecificNamespace(t *testing.T) {
 	)
 
 	require.NoError(t, st.Create(ctx, res))
+
+	as := func(r role.Role) context.Context {
+		return ctxstore.WithValue(t.Context(), auth.RoleContextKey{Role: r})
+	}
+
+	_, err := st.Get(as(role.Admin), res.Metadata())
+	assert.NoError(t, err)
+
+	_, err = st.Get(as(role.Operator), res.Metadata())
+	assert.Equal(t, codes.PermissionDenied, status.Code(err))
+
+	assert.Equal(t, codes.PermissionDenied, status.Code(st.Update(as(role.Admin), res)))
+	assert.Equal(t, codes.PermissionDenied, status.Code(st.Destroy(as(role.Admin), res.Metadata())))
+}
+
+// TestInfraProviderWithoutID checks that an infra provider service account with an empty name is not treated as a user:
+// the infra provider state refuses it, as no infra provider is registered under that name.
+func TestInfraProviderWithoutID(t *testing.T) {
+	t.Parallel()
+
+	st, unauthorized, err := omni.NewAuthorizedState("https://omni.example.org")
+	require.NoError(t, err)
+
+	internalCtx := actor.MarkContextAsInternalActor(t.Context())
+
+	bmcConfig := infra.NewBMCConfig("machine")
+
+	for _, res := range []resource.Resource{infra.NewProvider("own"), bmcConfig} {
+		require.NoError(t, unauthorized.Create(internalCtx, res))
+	}
+
+	ctx := ctxstore.WithValue(t.Context(), auth.RoleContextKey{Role: role.InfraProvider})
+	ctx = ctxstore.WithValue(ctx, auth.IdentityContextKey{Identity: access.InfraProviderServiceAccountNameSuffix})
+
+	_, err = st.Get(ctx, bmcConfig.Metadata())
+	assert.Equal(t, codes.PermissionDenied, status.Code(err))
+
+	assert.Equal(t, codes.PermissionDenied, status.Code(st.Create(ctx, infra.NewProvider("new"))))
+	assert.Equal(t, codes.PermissionDenied, status.Code(st.Destroy(ctx, bmcConfig.Metadata())))
 }
 
 // TestOwner checks that only Omni itself and the infra providers can set the owner of a resource.
@@ -310,7 +351,7 @@ func TestOwner(t *testing.T) {
 		assertDenied(t, st.TeardownAndDestroy(ctx, controllerOwned.Metadata(), state.WithTeardownAndDestroyOwner(owner)))
 		assertDenied(t, st.Destroy(ctx, controllerOwned.Metadata(), state.WithDestroyOwner(owner)))
 
-		// the infra provider state checks the access to the machine requests, but not the owner
+		// the access to the machine requests is checked on its own path, which does not look at the owner
 		machineRequest := infra.NewMachineRequest("request")
 
 		assertDenied(t, st.Create(ctx, machineRequest, state.WithCreateOwner(owner)))

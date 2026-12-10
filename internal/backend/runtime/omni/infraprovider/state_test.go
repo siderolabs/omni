@@ -8,6 +8,7 @@ package infraprovider_test
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -29,10 +30,12 @@ import (
 	"github.com/siderolabs/omni/client/pkg/omni/resources"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/infra"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
+	"github.com/siderolabs/omni/client/pkg/omni/resources/siderolink"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/infraprovider"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/validated"
 	"github.com/siderolabs/omni/internal/pkg/auth"
 	"github.com/siderolabs/omni/internal/pkg/auth/actor"
+	"github.com/siderolabs/omni/internal/pkg/authz"
 	"github.com/siderolabs/omni/internal/pkg/ctxstore"
 )
 
@@ -453,7 +456,8 @@ func TestEphemeralState(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestAdminOnlyRead(t *testing.T) {
+// TestProviderReadsCredentials checks that an infra provider reads a BMC config of its own, and cannot change it.
+func TestProviderReadsCredentials(t *testing.T) {
 	t.Parallel()
 
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
@@ -486,26 +490,6 @@ func TestAdminOnlyRead(t *testing.T) {
 	err = st.Update(ctx, adminOnlyReadResource)
 	assert.Equal(t, codes.PermissionDenied, status.Code(err))
 	assert.ErrorContains(t, err, "infra providers are not allowed to update")
-
-	// try to read it with the reader role
-
-	ctx = prepareRole(ctx, role.Reader)
-
-	_, err = st.Get(ctx, adminOnlyReadResource.Metadata())
-	assert.Equal(t, codes.PermissionDenied, status.Code(err))
-	assert.ErrorContains(t, err, "only admins are allowed to read")
-
-	// try to read it with the admin role
-
-	ctx = prepareRole(ctx, role.Admin)
-
-	_, err = st.Get(ctx, adminOnlyReadResource.Metadata())
-	assert.NoError(t, err)
-
-	// try to modify it with the admin role
-
-	err = st.Update(ctx, adminOnlyReadResource)
-	assert.ErrorContains(t, err, "users are not allowed to modify")
 }
 
 type eventInfo struct {
@@ -544,21 +528,9 @@ func TestProviderNamespaceRead(t *testing.T) {
 		}
 	}
 
-	for _, r := range []role.Role{role.Reader, role.Auditor, role.Operator} {
-		for _, err := range read(prepareRole(ctx, r)) {
-			assert.Equal(t, codes.PermissionDenied, status.Code(err), "role %s", r)
-		}
-
-		res.Metadata().Labels().Set("foo", "bar")
-
-		assert.Equal(t, codes.PermissionDenied, status.Code(st.Update(prepareRole(ctx, r), res)), "role %s", r)
-	}
-
-	// the provider reads its own namespace, and an admin can read it too
-	for _, r := range []role.Role{role.InfraProvider, role.Admin} {
-		for _, err := range read(prepareRole(ctx, r)) {
-			assert.NoError(t, err, "role %s", r)
-		}
+	// the provider reads its own namespace
+	for _, err := range read(prepareRole(ctx, role.InfraProvider)) {
+		assert.NoError(t, err)
 	}
 }
 
@@ -667,52 +639,68 @@ func (t testResSpec) DeepCopy() testResSpec {
 	return t
 }
 
-func TestProviderWritesRequireAdmin(t *testing.T) {
+// TestCheckUserAccess checks which requests to the infra provider namespaces the grants of a user cover.
+func TestCheckUserAccess(t *testing.T) {
 	t.Parallel()
 
+	const shared = resources.InfraProviderNamespace
+
+	readers := []role.Role{role.Reader, role.Auditor, role.Operator, role.Admin}
+
 	for _, tt := range []struct {
-		role         role.Role
-		writeAllowed bool
+		name string
+		ns   string
+		typ  resource.Type
+		// group is the resource group the request needs the verb on, empty for a request no user can do
+		group authz.ResourceGroup
+		// allowed are the preset roles which can do the request, every other one is refused
+		allowed []role.Role
+		verb    state.Verb
 	}{
-		{role: role.Reader},
-		{role: role.Auditor},
-		{role: role.Operator},
-		{role: role.Admin, writeAllowed: true},
+		{name: "read an infra machine", ns: shared, typ: infra.InfraMachineType, verb: state.Get, group: authz.Providers, allowed: readers},
+		{name: "read a machine request", ns: shared, typ: infra.MachineRequestType, verb: state.List, group: authz.MachineManagement, allowed: readers},
+		{name: "read a provider join config", ns: shared, typ: siderolink.ProviderJoinConfigType, verb: state.Get, group: authz.MachineManagement, allowed: readers},
+		{name: "read a BMC config", ns: shared, typ: infra.BMCConfigType, verb: state.Get, group: authz.Credentials, allowed: []role.Role{role.Admin}},
+		{name: "read in the own namespace of a provider", ns: infraProviderResNamespace, typ: testResType, verb: state.Watch, group: authz.Credentials, allowed: []role.Role{role.Admin}},
+		{
+			name: "read a provider join config in the own namespace of a provider", ns: infraProviderResNamespace, typ: siderolink.ProviderJoinConfigType, verb: state.Get,
+			group: authz.Credentials, allowed: []role.Role{role.Admin},
+		},
+		{name: "create an infra provider", ns: shared, typ: infra.ProviderType, verb: state.Create, group: authz.Providers, allowed: []role.Role{role.Admin}},
+		{name: "update an infra provider", ns: shared, typ: infra.ProviderType, verb: state.Update, group: authz.Providers, allowed: []role.Role{role.Admin}},
+		{name: "destroy an infra provider", ns: shared, typ: infra.ProviderType, verb: state.Destroy, group: authz.Providers, allowed: []role.Role{role.Admin}},
+		{name: "create a machine request", ns: shared, typ: infra.MachineRequestType, verb: state.Create, group: authz.MachineManagement, allowed: []role.Role{role.Operator, role.Admin}},
+		{name: "destroy a machine request", ns: shared, typ: infra.MachineRequestType, verb: state.Destroy, group: authz.MachineManagement, allowed: []role.Role{role.Operator, role.Admin}},
+		{name: "update an infra machine", ns: shared, typ: infra.InfraMachineType, verb: state.Update},
+		{name: "update a BMC config", ns: shared, typ: infra.BMCConfigType, verb: state.Update},
+		{name: "update a provider join config", ns: shared, typ: siderolink.ProviderJoinConfigType, verb: state.Update},
+		{name: "update in the own namespace of a provider", ns: infraProviderResNamespace, typ: testResType, verb: state.Update},
+		{name: "create an infra provider in the own namespace of a provider", ns: infraProviderResNamespace, typ: infra.ProviderType, verb: state.Create},
+		{name: "create a machine request in the own namespace of a provider", ns: infraProviderResNamespace, typ: infra.MachineRequestType, verb: state.Create},
 	} {
-		t.Run(string(tt.role), func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
-			t.Cleanup(cancel)
+			// the presets cannot tell some of the groups apart, as a Reader has read on providers and on machine-management
+			group, ok := infraprovider.UserAccessGroup(tt.ns, tt.typ, tt.verb)
+			assert.Equal(t, tt.group, group)
+			assert.Equal(t, tt.group != "", ok)
 
-			persistentState := inmem.NewState()
-			st := state.WrapCore(infraprovider.NewState(persistentState, inmem.NewState(), zaptest.NewLogger(t)))
+			st := state.WrapCore(inmem.NewState())
 
-			existing := infra.NewProvider("existing")
-
-			require.NoError(t, persistentState.Create(ctx, existing))
-
-			ctx = prepareRole(ctx, tt.role)
-
-			_, err := st.Get(ctx, existing.Metadata())
-			require.NoError(t, err)
-
-			assertWrite := func(err error) {
-				t.Helper()
-
-				if tt.writeAllowed {
-					require.NoError(t, err)
-
-					return
+			for _, r := range []role.Role{role.None, role.Reader, role.Auditor, role.Operator, role.Admin} {
+				want := codes.PermissionDenied
+				if slices.Contains(tt.allowed, r) {
+					want = codes.OK
 				}
 
-				assert.Equal(t, codes.PermissionDenied, status.Code(err))
-				assert.ErrorContains(t, err, "only admins are allowed to modify")
+				err := infraprovider.CheckUserAccess(prepareRole(t.Context(), r), st, tt.ns, tt.typ, tt.verb)
+				assert.Equal(t, want.String(), status.Code(err).String(), "role %s", r)
 			}
 
-			assertWrite(st.Create(ctx, infra.NewProvider("new")))
-			assertWrite(st.Update(ctx, existing))
-			assertWrite(st.Destroy(ctx, existing.Metadata()))
+			// a request without a signature
+			err := infraprovider.CheckUserAccess(t.Context(), st, tt.ns, tt.typ, tt.verb)
+			assert.Equal(t, codes.Unauthenticated.String(), status.Code(err).String(), "without a signature")
 		})
 	}
 }

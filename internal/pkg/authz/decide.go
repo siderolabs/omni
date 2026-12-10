@@ -99,16 +99,16 @@ func CheckResource(subject Subject, target Target) error {
 
 	// The subject needs a grant on the group of the type. A read is also allowed with an operation which the type
 	// lists in ReadOperations, e.g., a subject with talos-upgrade can read a Cluster.
-	allowed := subject.grants(group, verbOf(target.Verb), target) || subject.readsWithOperation(resourceType, target)
+	allowed := subject.grants(group, VerbOf(target.Verb), target) || subject.readsWithOperation(resourceType, target)
 	if !allowed {
-		return noGrantError{status.Errorf(codes.PermissionDenied, "no role grants %s access to %s", verbOf(target.Verb), target.Type)}
+		return noGrantError{status.Errorf(codes.PermissionDenied, "no role grants %s access to %s", VerbOf(target.Verb), target.Type)}
 	}
 
 	// A list or a watch which is not limited to a single cluster also returns the resources which belong to no cluster.
 	// On a type which has such resources, the subject needs their group as well, in a scope which is not limited to clusters.
 	if target.AllClusters && resourceType.GroupWithoutCluster != "" &&
-		!subject.grants(resourceType.GroupWithoutCluster, verbOf(target.Verb), Target{}) {
-		return noGrantError{status.Errorf(codes.PermissionDenied, "no role grants %s access to %s", verbOf(target.Verb), target.Type)}
+		!subject.grants(resourceType.GroupWithoutCluster, VerbOf(target.Verb), Target{}) {
+		return noGrantError{status.Errorf(codes.PermissionDenied, "no role grants %s access to %s", VerbOf(target.Verb), target.Type)}
 	}
 
 	return nil
@@ -213,19 +213,19 @@ func CheckInstallDiskConfig(subject Subject, verb state.Verb, cluster string) er
 	for _, grant := range subject.Grants {
 		if cluster == "" {
 			// a grant on any cluster is enough, because the subject can add the machine to that cluster
-			if (grant.Scope.Global || len(grant.Scope.Clusters) > 0) && grant.Role.allows(Clusters, Create) && grant.Role.allows(Clusters, verbOf(verb)) {
+			if (grant.Scope.Global || len(grant.Scope.Clusters) > 0) && grant.Role.allows(Clusters, Create) && grant.Role.allows(Clusters, VerbOf(verb)) {
 				return nil
 			}
 
 			continue
 		}
 
-		if grant.Scope.covers(Target{Cluster: cluster}) && grant.Role.allows(Clusters, verbOf(verb)) {
+		if grant.Scope.covers(Target{Cluster: cluster}) && grant.Role.allows(Clusters, VerbOf(verb)) {
 			return nil
 		}
 	}
 
-	return noGrantError{status.Errorf(codes.PermissionDenied, "no role grants %s access to the install disk config of the machine", verbOf(verb))}
+	return noGrantError{status.Errorf(codes.PermissionDenied, "no role grants %s access to the install disk config of the machine", VerbOf(verb))}
 }
 
 // grants reports whether a grant of the subject covers the target and allows the verb on the resource group.
@@ -256,10 +256,10 @@ func (subject Subject) readsWithOperation(resourceType ResourceType, target Targ
 	return false
 }
 
-// verbOf returns the verb of the roles for a verb of the resource API. Get, list and watch are all a read.
+// VerbOf returns the verb of the roles for a verb of the resource API. Get, list and watch are all a read.
 //
 // It returns no verb for a verb it does not know, which no rule allows.
-func verbOf(verb state.Verb) Verbs {
+func VerbOf(verb state.Verb) Verbs {
 	switch verb {
 	case state.Create:
 		return Create

@@ -327,9 +327,13 @@ func labelsCompletionValidation(st state.State) validated.GetValidation {
 // checkAccess checks the request of the caller in the context to the resource API.
 func checkAccess(ctx context.Context, st state.State, access state.Access, clusterID resource.ID, requireAll bool) error {
 	if !actor.ContextIsInternalActor(ctx) {
-		// the access to the infra provider resources is checked by the infra provider state
 		if infraprovider.IsInfraProviderResource(access.ResourceNamespace, access.ResourceType) {
-			return nil
+			// what an infra provider can do with its own resources is checked by the infra provider state
+			if grants.Subject(ctx).Provider {
+				return nil
+			}
+
+			return infraprovider.CheckUserAccess(ctx, st, access.ResourceNamespace, access.ResourceType, access.Verb)
 		}
 
 		if infraprovider.IsInfraProviderResource(resources.InfraProviderNamespace, access.ResourceType) {
@@ -458,7 +462,9 @@ func clusterIDFromMetadata(resMD *resource.Metadata) resource.ID {
 // This only checks the incoming metadata before decoding the spec and does not replace the full state validations.
 func (r *Runtime) checkWriteAccess(ctx context.Context, md resource.Metadata, verb state.Verb) error {
 	if infraprovider.IsInfraProviderNamespace(md.Namespace()) {
-		return infraprovider.CheckWriteAccess(ctx, r.state, md.Namespace(), md.Type(), verb)
+		if err := infraprovider.CheckWriteAccess(ctx, r.state, md.Namespace(), md.Type(), verb); err != nil {
+			return err
+		}
 	}
 
 	clusterID := clusterIDFromMetadata(&md)

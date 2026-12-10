@@ -221,8 +221,8 @@ resources:
         denied: [get, watch, create, update, destroy]
       - case: a resource which does not exist
         allowed: [watch]
-        denied: [create]
-        not-found: [get, update, destroy]
+        denied: [create, update, destroy]
+        not-found: [get]
       - case: all resources
         allowed: [list, watch]
       - case: all resources in cluster-a

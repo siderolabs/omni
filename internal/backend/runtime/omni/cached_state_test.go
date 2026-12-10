@@ -29,7 +29,7 @@ import (
 )
 
 // TestCachedStateInfraProviderNamespace checks that the reads through the cached state in the infra provider namespaces
-// are checked by the infra provider state, also for the types which the controller runtime keeps in its cache.
+// get the same answers as through the state itself, also for the types which the controller runtime keeps in its cache.
 func TestCachedStateInfraProviderNamespace(t *testing.T) {
 	t.Parallel()
 
