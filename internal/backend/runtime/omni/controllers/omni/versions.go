@@ -45,19 +45,26 @@ const VersionRefreshInterval = 15 * time.Minute
 
 // VersionsController creates omni.KubernetesVersions and omni.TalosVersions by scanning container registry.
 type VersionsController struct {
-	imageFactoryClients           *imagefactory.Clients
-	st                            state.State
-	kubernetesRegistry            string
-	enableTalosPreReleaseVersions bool
+	imageFactoryClients                *imagefactory.Clients
+	st                                 state.State
+	kubernetesRegistry                 string
+	enableTalosPreReleaseVersions      bool
+	enableKubernetesPreReleaseVersions bool
 }
 
 // NewVersionsController creates a new VersionsController.
-func NewVersionsController(imageFactoryClients *imagefactory.Clients, st state.State, enableTalosPreReleaseVersions bool, kubernetesRegistry string) *VersionsController {
+func NewVersionsController(
+	imageFactoryClients *imagefactory.Clients,
+	st state.State,
+	enableTalosPreReleaseVersions, enableKubernetesPreReleaseVersions bool,
+	kubernetesRegistry string,
+) *VersionsController {
 	return &VersionsController{
-		imageFactoryClients:           imageFactoryClients,
-		st:                            st,
-		enableTalosPreReleaseVersions: enableTalosPreReleaseVersions,
-		kubernetesRegistry:            kubernetesRegistry,
+		imageFactoryClients:                imageFactoryClients,
+		st:                                 st,
+		enableTalosPreReleaseVersions:      enableTalosPreReleaseVersions,
+		enableKubernetesPreReleaseVersions: enableKubernetesPreReleaseVersions,
+		kubernetesRegistry:                 kubernetesRegistry,
 	}
 }
 
@@ -492,6 +499,13 @@ func targetAllowed(target semver.Version, latestSupportedMajor, latestSupportedM
 	return len(target.Pre) > 0
 }
 
+// filterKubernetesVersions picks the Kubernetes versions to expose out of the tags found in the registry.
+//
+// Pre-release versions (alpha, beta, rc) are included only when the Kubernetes pre-release feature is enabled.
+func (ctrl *VersionsController) filterKubernetesVersions(versions []string) []string {
+	return ctrl.getVersionsAfter(versions, minDiscoveredK8sVersion, ctrl.enableKubernetesPreReleaseVersions)
+}
+
 func (ctrl *VersionsController) reconcileKubernetesVersions(ctx context.Context, r controller.Runtime, logger *zap.Logger) ([]string, error) {
 	tracker := trackResource(r, resources.DefaultNamespace, omni.KubernetesVersionType)
 
@@ -500,7 +514,7 @@ func (ctrl *VersionsController) reconcileKubernetesVersions(ctx context.Context,
 		return nil, err
 	}
 
-	versions := ctrl.getVersionsAfter(allVersions, minDiscoveredK8sVersion, false)
+	versions := ctrl.filterKubernetesVersions(allVersions)
 
 	for _, v := range versions {
 		k8sVersion := omni.NewKubernetesVersion(v)

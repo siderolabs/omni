@@ -13,10 +13,12 @@ import (
 	"time"
 
 	"github.com/siderolabs/gen/xslices"
+	"github.com/siderolabs/go-kubernetes/kubernetes/upgrade"
 	"github.com/siderolabs/image-factory/pkg/client"
 	"github.com/siderolabs/image-factory/pkg/schematic"
 	"github.com/siderolabs/talos/pkg/machinery/compatibility"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/zap/zaptest"
 
 	"github.com/siderolabs/omni/client/pkg/imagefactory"
@@ -236,4 +238,77 @@ func TestFetchTalosVersions(t *testing.T) {
 		assert.Equal(t, secondaryURL, versionToFactory["1.13.5"].FactoryURL) // no primary result to overwrite it
 		assert.Equal(t, secondaryURL, versionToFactory["1.14.0"].FactoryURL)
 	})
+}
+
+func TestFilterKubernetesVersions(t *testing.T) {
+	t.Parallel()
+
+	registryTags := []string{
+		"v1.22.9", // below the minimum discovered version
+		"v1.37.2",
+		"v1.38.0-alpha.1",
+		"v1.38.0-beta.0",
+		"v1.38.0-rc.0",
+		"v1.38.0-rc.1",
+		"v1.38.0-rc.1.5", // malformed pre-release: too many parts
+		"v1.38.0-foo.1",  // unknown pre-release kind
+		"v1.38.0-rc.x",   // non-numeric pre-release counter
+		"v1.38.0",
+		"not-a-version",
+	}
+
+	for _, tc := range []struct {
+		name     string
+		expected []string
+		enabled  bool
+	}{
+		{
+			name:     "pre-releases disabled",
+			enabled:  false,
+			expected: []string{"1.37.2", "1.38.0"},
+		},
+		{
+			name:     "pre-releases enabled",
+			enabled:  true,
+			expected: []string{"1.37.2", "1.38.0-alpha.1", "1.38.0-beta.0", "1.38.0-rc.0", "1.38.0-rc.1", "1.38.0"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctrl := omni.NewVersionsController(nil, nil, false, tc.enabled, "")
+
+			assert.Equal(t, tc.expected, ctrl.FilterKubernetesVersions(registryTags))
+		})
+	}
+}
+
+func TestKubernetesPreReleaseCompatibility(t *testing.T) {
+	t.Parallel()
+
+	k8sVersions := xslices.Map([]string{"1.37.2", "1.38.0-rc.1"}, func(v string) *compatibility.KubernetesVersion {
+		parsed, err := compatibility.ParseKubernetesVersion(v)
+		require.NoError(t, err)
+
+		return parsed
+	})
+
+	compatible := map[string][]string{}
+
+	require.NoError(t, omni.ForAllCompatibleVersions([]string{"1.14.0", "1.15.0-rc.0"}, k8sVersions, func(talosVersion string, k8sVersions []string) error {
+		compatible[talosVersion] = k8sVersions
+
+		return nil
+	}))
+
+	assert.NotContains(t, compatible["1.14.0"], "1.38.0-rc.1")
+	assert.Contains(t, compatible["1.15.0-rc.0"], "1.38.0-rc.1")
+
+	// the upgrade from a pre-release to the final release (and from the previous minor) must be allowed
+	for _, from := range []string{"1.37.2", "1.38.0-rc.1"} {
+		path, err := upgrade.NewPath(from, "1.38.0")
+		require.NoError(t, err)
+
+		assert.True(t, path.IsSupported(), "upgrade %s -> 1.38.0 should be supported", from)
+	}
 }

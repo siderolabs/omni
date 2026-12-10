@@ -360,6 +360,11 @@ type Features struct {
 	// in etcd is compressed to save space.
 	EnableConfigDataCompression *bool `json:"enableConfigDataCompression,omitempty,omitzero" yaml:"enableConfigDataCompression,omitempty"`
 
+	// EnableKubernetesPreReleaseVersions controls whether pre-release Kubernetes
+	// versions (e.g., release candidates, betas) are available for selection when
+	// creating/upgrading clusters.
+	EnableKubernetesPreReleaseVersions *bool `json:"enableKubernetesPreReleaseVersions,omitempty,omitzero" yaml:"enableKubernetesPreReleaseVersions,omitempty"`
+
 	// EnableTalosPreReleaseVersions controls whether pre-release Talos versions
 	// (e.g., release candidates, betas) are available for selection when
 	// creating/upgrading clusters.
