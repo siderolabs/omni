@@ -27,7 +27,7 @@ const (
 	// The Talos API has no roles in maintenance mode, so this operation also covers reading.
 	MachineMaintenance Operation = "machine-maintenance"
 	// KubernetesAccess is using the Kubernetes API of a cluster through Omni, e.g., with kubectl.
-	// The Kubernetes groups of the caller come from the grant which allows it, see Grant.KubernetesGroups.
+	// The Kubernetes groups of the caller come from the rules which allow it, see Rule.KubernetesGroups.
 	KubernetesAccess Operation = "kubernetes-access"
 	// TalosUpgrade is changing the Talos version of a cluster, and reading its Cluster resource and the state of its Talos upgrade.
 	// It allows an update of the Cluster resource which changes only that version, see fieldOperations.

@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"github.com/siderolabs/omni/client/pkg/constants"
 )
 
 // AllClustersPattern is the only cluster pattern which covers the requests not limited to a single cluster.
@@ -56,31 +54,21 @@ func (s Scope) covers(target Target) bool {
 }
 
 // Grant is a role given to a caller in a scope.
+//
+// A grant has only these two. Everything a caller gets comes from the rules of the role, including the Kubernetes groups.
 type Grant struct {
-	Role *Role
-	// KubernetesGroups are the Kubernetes groups which the grant gives on the clusters in its scope.
-	// They count only when the role allows the kubernetes-access operation.
-	KubernetesGroups []string
-	Scope            Scope
+	Role  *Role
+	Scope Scope
 }
 
-// PresetGrants returns the grants a preset stands for: each of its roles, everywhere.
+// PresetGrants returns the grants a preset stands for: its role, on the whole instance.
 func PresetGrants(preset Preset) []Grant {
-	roles := PresetRoles(preset)
-	grants := make([]Grant, 0, len(roles))
-
-	for _, r := range roles {
-		grant := Grant{Role: r, Scope: Scope{Global: true}}
-
-		// a preset which allows access to the Kubernetes API gives full access to it
-		if r.allowsOperation(KubernetesAccess) {
-			grant.KubernetesGroups = []string{constants.DefaultAccessGroup}
-		}
-
-		grants = append(grants, grant)
+	r := PresetRole(preset)
+	if r == nil {
+		return nil
 	}
 
-	return grants
+	return []Grant{{Role: r, Scope: Scope{Global: true}}}
 }
 
 // KubernetesGroups returns the Kubernetes groups which the grants give on the cluster, sorted and without duplicates.
@@ -88,8 +76,15 @@ func KubernetesGroups(grants []Grant, cluster string) []string {
 	var groups []string
 
 	for _, grant := range grants {
-		if grant.Scope.covers(Target{Cluster: cluster}) && grant.Role.allowsOperation(KubernetesAccess) {
-			groups = append(groups, grant.KubernetesGroups...)
+		if !grant.Scope.covers(Target{Cluster: cluster}) {
+			continue
+		}
+
+		for _, rule := range grant.Role.Rules {
+			// groups on a rule without the kubernetes-access operation give nothing
+			if slices.Contains(rule.Operations, KubernetesAccess) {
+				groups = append(groups, rule.KubernetesGroups...)
+			}
 		}
 	}
 

@@ -14,6 +14,7 @@ import (
 
 	"github.com/siderolabs/omni/client/api/omni/specs"
 	"github.com/siderolabs/omni/client/pkg/access/role"
+	"github.com/siderolabs/omni/client/pkg/constants"
 	authres "github.com/siderolabs/omni/client/pkg/omni/resources/auth"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/internal/pkg/auth/accesspolicy"
@@ -127,4 +128,52 @@ func TestFromAccessPolicyInfraProvider(t *testing.T) {
 	providerGrants, err := grants.FromAccessPolicy(policy, authres.NewIdentity("aws-1@infra-provider.serviceaccount.omni.sidero.dev").Metadata())
 	require.NoError(t, err)
 	assert.Empty(t, providerGrants)
+}
+
+// TestFromAccessPolicyRoles checks what a rule gives on its clusters: the reader or the operator role, also for a rule with Admin,
+// and the Kubernetes groups of the rule.
+func TestFromAccessPolicyRoles(t *testing.T) {
+	t.Parallel()
+
+	policy := &specs.AccessPolicySpec{
+		Rules: []*specs.AccessPolicyRule{
+			{Users: []string{"reader@example.org"}, Clusters: []string{"dev"}, Role: string(role.Reader)},
+			{Users: []string{"admin@example.org"}, Clusters: []string{"dev"}, Role: string(role.Admin)},
+			{
+				Users:    []string{"developer@example.org"},
+				Clusters: []string{"dev"},
+				Kubernetes: &specs.AccessPolicyRule_Kubernetes{
+					Impersonate: &specs.AccessPolicyRule_Kubernetes_Impersonate{Groups: []string{"developers"}},
+				},
+			},
+		},
+	}
+
+	subject := func(email string) authz.Subject {
+		policyGrants, err := grants.FromAccessPolicy(policy, authres.NewIdentity(email).Metadata())
+		require.NoError(t, err)
+
+		return authz.Subject{Authenticated: true, Grants: policyGrants}
+	}
+
+	onDev := authz.Target{Cluster: "dev"}
+
+	reader := subject("reader@example.org")
+	assert.NoError(t, authz.CheckResourceGroup(reader, authz.Clusters, authz.Read, onDev))
+	assert.Error(t, authz.CheckResourceGroup(reader, authz.Clusters, authz.Update, onDev))
+	assert.Empty(t, authz.KubernetesGroups(reader.Grants, "dev"))
+
+	admin := subject("admin@example.org")
+	assert.NoError(t, authz.CheckResourceGroup(admin, authz.Clusters, authz.Update, onDev))
+	assert.Equal(t, []string{constants.DefaultAccessGroup}, authz.KubernetesGroups(admin.Grants, "dev"))
+	assert.Error(t, authz.CheckOperation(admin, authz.BreakGlass, onDev), "a rule with Admin gives no break-glass access")
+	// the operator role has these, but a request without a cluster is outside of the clusters of the rule
+	assert.Error(t, authz.CheckResourceGroup(admin, authz.MachineManagement, authz.Read, authz.Target{}), "a rule gives no access to the settings of machines")
+	assert.Error(t, authz.CheckResourceGroup(admin, authz.Machines, authz.Destroy, authz.Target{}), "a rule gives no write access to machines")
+	assert.Error(t, authz.CheckOperation(admin, authz.MachineMaintenance, authz.Target{}), "a rule gives no access to machines in no cluster")
+
+	developer := subject("developer@example.org")
+	assert.Equal(t, []string{"developers"}, authz.KubernetesGroups(developer.Grants, "dev"))
+	assert.Empty(t, authz.KubernetesGroups(developer.Grants, "prod"))
+	assert.Error(t, authz.CheckResourceGroup(developer, authz.Clusters, authz.Read, onDev), "Kubernetes groups alone give no access to the cluster in Omni")
 }

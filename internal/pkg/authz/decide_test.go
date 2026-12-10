@@ -239,10 +239,25 @@ func TestPresetGrants(t *testing.T) {
 	assert.Empty(t, authz.PresetGrants(role.None))
 	assert.Empty(t, authz.PresetGrants(role.InfraProvider))
 
-	for _, preset := range []role.Role{role.Reader, role.Auditor, role.Operator, role.Admin} {
-		for _, grant := range authz.PresetGrants(preset) {
-			assert.True(t, grant.Scope.Global, "%s as %s", grant.Role.Name, preset)
-		}
+	// a stored role is one grant: the built-in role of the same name, on the whole instance
+	for preset, expected := range map[role.Role]*authz.Role{
+		role.Reader:   authz.Reader,
+		role.Auditor:  authz.Auditor,
+		role.Operator: authz.Operator,
+		role.Admin:    authz.Admin,
+	} {
+		assert.Equal(t, []authz.Grant{{Role: expected, Scope: authz.Scope{Global: true}}}, authz.PresetGrants(preset), "%s", preset)
+		assert.Contains(t, authz.Roles(), expected)
+	}
+}
+
+// kubernetesRole returns a role, not a built-in one, which gives access to the Kubernetes API with the given Kubernetes groups.
+func kubernetesRole(groups ...string) *authz.Role {
+	return &authz.Role{
+		Name: "kubernetes",
+		Rules: []authz.Rule{
+			{Operations: []authz.Operation{authz.KubernetesAccess}, KubernetesGroups: groups},
+		},
 	}
 }
 
@@ -251,29 +266,33 @@ func TestPresetGrants(t *testing.T) {
 func TestKubernetesGroupsOfUserWrittenRoles(t *testing.T) {
 	t.Parallel()
 
+	// the groups of a rule which does not allow the access to the Kubernetes API do not count, also in a role which allows it
 	developer := &authz.Role{
 		Name: "developer",
 		Rules: []authz.Rule{
-			{Groups: []authz.ResourceGroup{authz.Clusters}, Verbs: authz.Read},
-			{Operations: []authz.Operation{authz.KubernetesAccess}},
+			{Operations: []authz.Operation{authz.KubernetesAccess}, KubernetesGroups: []string{"developers", "deployers"}},
+			{Groups: []authz.ResourceGroup{authz.Clusters}, Verbs: authz.Read, KubernetesGroups: []string{"viewers"}},
 		},
 	}
 
 	viewer := &authz.Role{
 		Name: "viewer",
 		Rules: []authz.Rule{
-			{Groups: []authz.ResourceGroup{authz.Clusters}, Verbs: authz.Read},
+			{Groups: []authz.ResourceGroup{authz.Clusters}, Verbs: authz.Read, KubernetesGroups: []string{"viewers"}},
 		},
 	}
 
 	grants := []authz.Grant{
-		{Role: developer, Scope: authz.Scope{Clusters: []string{"cluster-a"}}, KubernetesGroups: []string{"developers", "deployers"}},
-		// the role does not allow the access to the Kubernetes API, so its groups do not count
-		{Role: viewer, Scope: authz.Scope{Clusters: []string{"cluster-a"}}, KubernetesGroups: []string{"viewers"}},
-		{Role: developer, Scope: authz.Scope{Clusters: []string{"cluster-b"}}, KubernetesGroups: []string{"developers"}},
+		on(developer, "cluster-a"),
+		on(viewer, "cluster-a"),
+		// the same group from a second grant is returned once
+		on(kubernetesRole("developers", "sre"), "cluster-a"),
+		on(kubernetesRole("developers"), "cluster-b"),
+		// access with no groups
+		on(kubernetesRole(), "cluster-b"),
 	}
 
-	assert.Equal(t, []string{"deployers", "developers"}, authz.KubernetesGroups(grants, "cluster-a"))
+	assert.Equal(t, []string{"deployers", "developers", "sre"}, authz.KubernetesGroups(grants, "cluster-a"))
 	assert.Equal(t, []string{"developers"}, authz.KubernetesGroups(grants, "cluster-b"))
 	assert.Empty(t, authz.KubernetesGroups(grants, "cluster-c"))
 }
@@ -282,11 +301,9 @@ func TestKubernetesGroupsOfUserWrittenRoles(t *testing.T) {
 func TestCheckKubernetesGroups(t *testing.T) {
 	t.Parallel()
 
-	// a role written by a user: the check reads only its rules
-	developer := &authz.Role{Name: "developer", Rules: []authz.Rule{{Operations: []authz.Operation{authz.KubernetesAccess}}}}
-
-	developerOnA := authenticated(authz.Grant{Role: developer, Scope: authz.Scope{Clusters: []string{"a"}}, KubernetesGroups: []string{"developers", "deployers"}})
-	adminOnA := authenticated(authz.Grant{Role: developer, Scope: authz.Scope{Clusters: []string{"a"}}, KubernetesGroups: []string{constants.DefaultAccessGroup}})
+	// roles written by a user: the check reads only their rules
+	developerOnA := authenticated(on(kubernetesRole("developers", "deployers"), "a"))
+	adminOnA := authenticated(on(kubernetesRole(constants.DefaultAccessGroup), "a"))
 
 	for _, tt := range []struct {
 		name    string
@@ -576,7 +593,7 @@ func TestCheckResourceGroup(t *testing.T) {
 	}
 }
 
-func TestCheckResourceGroupInAnyScope(t *testing.T) {
+func TestCheckResourceGroupOnAnyCluster(t *testing.T) {
 	t.Parallel()
 
 	// a role written by a user, which can only create clusters
@@ -606,13 +623,13 @@ func TestCheckResourceGroupInAnyScope(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := authz.CheckResourceGroupInAnyScope(tt.subject, authz.Clusters, tt.verb)
+			err := authz.CheckResourceGroupOnAnyCluster(tt.subject, authz.Clusters, tt.verb)
 
 			assert.Equal(t, tt.code, status.Code(err))
 		})
 	}
 
-	assert.ErrorIs(t, authz.CheckResourceGroupInAnyScope(authenticated(), authz.Clusters, authz.Create), authz.ErrNoGrant)
+	assert.ErrorIs(t, authz.CheckResourceGroupOnAnyCluster(authenticated(), authz.Clusters, authz.Create), authz.ErrNoGrant)
 }
 
 func TestCheckInstallDiskConfig(t *testing.T) {

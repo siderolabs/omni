@@ -300,7 +300,7 @@ func (v *State) permissions(ctx context.Context) (*virtual.Permissions, error) {
 
 	spec.CanReadClusters = authz.CheckResourceGroup(subject, authz.Clusters, authz.Read, authz.Target{AllClusters: true}) == nil
 	// the name of a new cluster is not known here, so access to create a cluster with some name is enough
-	spec.CanCreateClusters = authz.CheckResourceGroupInAnyScope(subject, authz.Clusters, authz.Create) == nil
+	spec.CanCreateClusters = authz.CheckResourceGroupOnAnyCluster(subject, authz.Clusters, authz.Create) == nil
 
 	spec.CanReadMachines = can(authz.Machines, authz.Read)
 	spec.CanReadMachineLogs = can(authz.Machines, authz.Read)

@@ -8,7 +8,6 @@ package grants
 import (
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/cosi-project/runtime/pkg/resource"
@@ -23,15 +22,40 @@ import (
 // groupPrefix marks a reference to a user group or a cluster group in a rule of an access policy.
 const groupPrefix = "group/"
 
-// policyRoles are the roles which a rule of an access policy can give. They are the roles about clusters:
-// a rule gives no access to machines or to the instance.
-var policyRoles = []*authz.Role{authz.ClusterViewer, authz.ClusterManager, authz.WorkloadProxyUser, authz.KubernetesUser}
+// policyRole returns the role which a rule of an access policy with the given preset gives on its clusters.
+//
+// A rule gives the role on its clusters only. A request about the instance or about a machine in no cluster has no cluster,
+// so the parts of the role about them give nothing through a rule. The parts about machines do apply to a request
+// with one of these clusters. Only reads of a machine are checked with its cluster, and a rule always allowed them.
+//
+// A rule with Admin gives the operator role. The admin role would add break-glass access to the clusters of the rule,
+// which a rule never gave.
+func policyRole(preset authz.Preset) *authz.Role {
+	if preset == role.Admin {
+		return authz.Operator
+	}
+
+	return authz.PresetRole(preset)
+}
+
+// kubernetesGroupsRole returns a role which gives access to the Kubernetes API with the given Kubernetes groups, and nothing else.
+//
+// A grant has no Kubernetes groups of its own, so the groups of a rule of the access policy are given through this role.
+// It is not a built-in role.
+func kubernetesGroupsRole(groups []string) *authz.Role {
+	return &authz.Role{
+		Name: "kubernetes-groups",
+		Rules: []authz.Rule{
+			{Operations: []authz.Operation{authz.KubernetesAccess}, KubernetesGroups: groups},
+		},
+	}
+}
 
 // FromAccessPolicy returns what the access policy grants to the identity.
 //
 // Every rule which matches the identity becomes grants on the clusters of the rule:
-//   - The preset in the rule (Reader, Operator or Admin) gives those of its roles which are in policyRoles.
-//   - The Kubernetes groups in the rule become a kubernetes-user grant with these groups.
+//   - The preset in the rule (Reader, Operator or Admin) gives the role of policyRole.
+//   - The Kubernetes groups in the rule become a role which gives access to the Kubernetes API with these groups.
 //
 // An infra provider gets no grants, also from a rule which matches every identity.
 func FromAccessPolicy(policy *specs.AccessPolicySpec, identity *resource.Metadata) ([]authz.Grant, error) {
@@ -61,17 +85,13 @@ func FromAccessPolicy(policy *specs.AccessPolicySpec, identity *resource.Metadat
 				return nil, err
 			}
 
-			for _, grant := range authz.PresetGrants(preset) {
-				if slices.Contains(policyRoles, grant.Role) {
-					grant.Scope = scope
-
-					grants = append(grants, grant)
-				}
+			if policyRole := policyRole(preset); policyRole != nil {
+				grants = append(grants, authz.Grant{Role: policyRole, Scope: scope})
 			}
 		}
 
 		if kubernetesGroups := rule.GetKubernetes().GetImpersonate().GetGroups(); len(kubernetesGroups) > 0 {
-			grants = append(grants, authz.Grant{Role: authz.KubernetesUser, Scope: scope, KubernetesGroups: kubernetesGroups})
+			grants = append(grants, authz.Grant{Role: kubernetesGroupsRole(kubernetesGroups), Scope: scope})
 		}
 	}
 

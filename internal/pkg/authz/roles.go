@@ -9,13 +9,16 @@ import (
 	"slices"
 
 	"github.com/siderolabs/omni/client/pkg/access/role"
+	"github.com/siderolabs/omni/client/pkg/constants"
 )
 
-// Rule grants either verbs on resource groups, or operations.
+// Rule grants either verbs on resource groups, or operations. A rule with the kubernetes-access operation can also have Kubernetes groups.
 type Rule struct {
 	Groups     []ResourceGroup
 	Operations []Operation
-	Verbs      Verbs
+	// KubernetesGroups are the Kubernetes groups which a rule with the kubernetes-access operation gives. The list can be empty.
+	KubernetesGroups []string
+	Verbs            Verbs
 }
 
 // Role is a named list of rules.
@@ -25,10 +28,9 @@ type Role struct {
 	Rules       []Rule
 }
 
-// The built-in roles.
+// The built-in roles which cover a single area.
 //
-// Each one covers a single area, and they are combined: a caller can have several of them, each in its own scope.
-// A preset, which is the role stored for a user (Reader, Auditor, Operator, Admin), stands for a fixed set of them, see PresetRoles.
+// They are combined: a caller can have several of them, each in its own scope.
 var (
 	ClusterViewer = &Role{
 		Name:        "cluster-viewer",
@@ -49,6 +51,7 @@ var (
 		},
 	}
 
+	// KubernetesUser has no Kubernetes groups. The operator and admin roles do not include it, they have fullKubernetesAccess.
 	KubernetesUser = &Role{
 		Name:        "kubernetes-user",
 		Description: "Access the Kubernetes API of clusters.",
@@ -117,9 +120,49 @@ var (
 	}
 )
 
+// The built-in roles which span several areas.
+//
+// Each one has the rules of several of the roles above. They are what Omni stores as the role of a user, see PresetRole.
+var (
+	Reader = combineRoles("reader", "Read clusters, machines, their settings, join tokens and the infra providers, and use the services exposed through the workload proxy.",
+		ClusterViewer, WorkloadProxyUser, MachineViewer)
+
+	Auditor = combineRoles("auditor", "Read everything a reader can read, and the audit log.",
+		Reader, AuditLogViewer)
+
+	Operator = combineRoles("operator", "Manage clusters and machines, with full access to the Kubernetes API of the clusters.",
+		Reader, ClusterManager, MachineManager, fullKubernetesAccess)
+
+	Admin = combineRoles("admin",
+		"Do everything an operator can do, read the audit log, manage users, service accounts and their access, "+
+			"the infra providers and the credentials Omni stores, and get break-glass configs.",
+		Operator, AuditLogViewer, AccessManager)
+
+	// fullKubernetesAccess is a part of the operator and admin roles, it is not a built-in role itself.
+	fullKubernetesAccess = &Role{
+		Rules: []Rule{
+			{Operations: []Operation{KubernetesAccess}, KubernetesGroups: []string{constants.DefaultAccessGroup}},
+		},
+	}
+)
+
+// combineRoles returns a role which has the rules of all of the given roles.
+//
+// The rules are copied into it. A role is always a flat list of rules and never refers to another role.
+func combineRoles(name, description string, roles ...*Role) *Role {
+	combined := &Role{Name: name, Description: description}
+
+	for _, r := range roles {
+		combined.Rules = append(combined.Rules, r.Rules...)
+	}
+
+	return combined
+}
+
 // Roles returns the built-in roles.
 func Roles() []*Role {
 	return []*Role{
+		Reader, Auditor, Operator, Admin,
 		ClusterViewer, ClusterManager, KubernetesUser, WorkloadProxyUser, MachineViewer, MachineManager,
 		TalosUpgrader, KubernetesUpgrader, AuditLogViewer, AccessManager,
 	}
@@ -150,17 +193,17 @@ func (r *Role) allowsOperation(operation Operation) bool {
 // The users and the API still call it a role.
 type Preset = role.Role
 
-// PresetRoles returns the built-in roles a preset stands for.
-func PresetRoles(preset Preset) []*Role {
+// PresetRole returns the built-in role a preset stands for, nil for a preset which gives nothing.
+func PresetRole(preset Preset) *Role {
 	switch preset {
 	case role.Reader:
-		return []*Role{ClusterViewer, WorkloadProxyUser, MachineViewer}
+		return Reader
 	case role.Auditor:
-		return []*Role{ClusterViewer, WorkloadProxyUser, MachineViewer, AuditLogViewer}
+		return Auditor
 	case role.Operator:
-		return []*Role{ClusterViewer, ClusterManager, WorkloadProxyUser, KubernetesUser, MachineViewer, MachineManager}
+		return Operator
 	case role.Admin:
-		return []*Role{ClusterViewer, ClusterManager, WorkloadProxyUser, KubernetesUser, MachineViewer, MachineManager, AuditLogViewer, AccessManager}
+		return Admin
 	case role.None, role.InfraProvider:
 		return nil
 	default:

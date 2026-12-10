@@ -122,13 +122,17 @@ func CheckResourceGroup(subject Subject, group ResourceGroup, verb Verbs, target
 	return checkResourceGroup(subject, group, verb, func(scope Scope) bool { return scope.covers(target) })
 }
 
-// CheckResourceGroupInAnyScope checks whether the subject has the verb on the resource group in at least one scope,
+// CheckResourceGroupOnAnyCluster checks whether the subject has the verb on the resource group on at least one cluster,
 // and returns an error when it has not.
+//
+// It is only for the resource groups whose resources belong to clusters. A caller with a role on a single cluster
+// has all rules of that role there, also the ones about machines or the instance. So for any other group,
+// this check passes for a caller who can do nothing with that group.
 //
 // It is for a question which has no cluster yet, e.g., whether the UI lets the caller create a cluster:
 // the name of the new cluster is not known, and the grants of the caller can be limited to some cluster names.
 // It never decides a request. The request itself is checked with its real target.
-func CheckResourceGroupInAnyScope(subject Subject, group ResourceGroup, verb Verbs) error {
+func CheckResourceGroupOnAnyCluster(subject Subject, group ResourceGroup, verb Verbs) error {
 	return checkResourceGroup(subject, group, verb, func(scope Scope) bool { return scope.Global || len(scope.Clusters) > 0 })
 }
 
