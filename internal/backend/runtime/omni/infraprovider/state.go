@@ -412,7 +412,7 @@ func CheckUserAccess(ctx context.Context, st state.State, ns resource.Namespace,
 		return err
 	}
 
-	group, ok := userAccessGroup(ns, resType, verb)
+	group, ok := UserAccessGroup(ns, resType, verb)
 	if !ok {
 		return status.Errorf(codes.PermissionDenied, "users are not allowed to modify %q resources", resType)
 	}
@@ -420,8 +420,8 @@ func CheckUserAccess(ctx context.Context, st state.State, ns resource.Namespace,
 	return grants.CheckResourceGroup(ctx, st, group, authz.VerbOf(verb), authz.Target{})
 }
 
-// userAccessGroup returns the resource group a user needs the verb on for the request, and false for a request no user can do.
-func userAccessGroup(ns resource.Namespace, resType resource.Type, verb state.Verb) (authz.ResourceGroup, bool) {
+// UserAccessGroup returns the resource group a user needs the verb on for the request, and false for a request no user can do.
+func UserAccessGroup(ns resource.Namespace, resType resource.Type, verb state.Verb) (authz.ResourceGroup, bool) {
 	// A provider keeps what it needs to work in its own namespace, which can include credentials. Only the provider writes there.
 	if strings.HasPrefix(ns, resources.InfraProviderSpecificNamespacePrefix) {
 		if !verb.Readonly() {
