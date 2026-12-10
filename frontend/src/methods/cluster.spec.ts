@@ -22,6 +22,9 @@ import {
   MachineSetNodeType,
 } from '@/api/resources'
 import {
+  clusterKind,
+  clusterRunsEtcd,
+  clusterRunsKubernetes,
   nextAvailableClusterName,
   reconcileInstallDiskConfigs,
   restoreNode,
@@ -277,5 +280,47 @@ describe('restoreNode', () => {
       }),
       { runtime: Runtime.Omni },
     )
+  })
+})
+
+const clusterStatus = (spec: { kubernetes_enabled?: boolean; etcd_enabled?: boolean }) => ({
+  metadata: { id: 'cluster', namespace: DefaultNamespace },
+  spec,
+})
+
+describe('clusterRunsKubernetes', () => {
+  it('treats a missing status as running Kubernetes', () => {
+    expect(clusterRunsKubernetes(undefined)).toBe(true)
+  })
+
+  it('reads the flag from the status', () => {
+    expect(clusterRunsKubernetes(clusterStatus({ kubernetes_enabled: true }))).toBe(true)
+    expect(clusterRunsKubernetes(clusterStatus({ kubernetes_enabled: false }))).toBe(false)
+  })
+
+  it('treats an unset flag as Kubernetes disabled', () => {
+    expect(clusterRunsKubernetes(clusterStatus({}))).toBe(false)
+  })
+})
+
+describe('clusterRunsEtcd', () => {
+  it('treats a missing status as running etcd', () => {
+    expect(clusterRunsEtcd(undefined)).toBe(true)
+  })
+
+  it('reads the etcd flag independently of the Kubernetes one', () => {
+    expect(clusterRunsEtcd(clusterStatus({ etcd_enabled: true }))).toBe(true)
+    expect(clusterRunsEtcd(clusterStatus({ kubernetes_enabled: true }))).toBe(false)
+    expect(clusterRunsEtcd(clusterStatus({ kubernetes_enabled: false, etcd_enabled: true }))).toBe(
+      true,
+    )
+  })
+})
+
+describe('clusterKind', () => {
+  it('calls a cluster without Kubernetes a host pool', () => {
+    expect(clusterKind(undefined)).toBe('Cluster')
+    expect(clusterKind(clusterStatus({ kubernetes_enabled: true }))).toBe('Cluster')
+    expect(clusterKind(clusterStatus({}))).toBe('Host Pool')
   })
 })

@@ -55,6 +55,31 @@ func TestResolveKubernetes(t *testing.T) {
 	}
 }
 
+func TestResolveEtcd(t *testing.T) {
+	t.Parallel()
+
+	cluster := omni.NewCluster("test")
+
+	controlPlanes := omni.NewMachineSet("test-control-planes")
+	controlPlanes.Metadata().Labels().Set(omni.LabelControlPlaneRole, "")
+
+	workers := omni.NewMachineSet("test-workers")
+	workers.Metadata().Labels().Set(omni.LabelWorkerRole, "")
+
+	assert.True(t, omni.ResolveEtcd(cluster, controlPlanes, nil))
+	assert.False(t, omni.ResolveEtcd(cluster, workers, nil), "workers never run etcd")
+	assert.False(t, omni.ResolveEtcd(cluster, nil, nil), "a machine without a machine set doesn't run etcd")
+
+	node := omni.NewMachineSetNode("machine", controlPlanes)
+	node.TypedSpec().Value.Kubernetes = specs.FeatureState_FEATURE_STATE_DISABLED
+
+	assert.False(t, omni.ResolveEtcd(cluster, controlPlanes, node), "etcd is disabled together with Kubernetes")
+
+	cluster.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: specs.FeatureState_FEATURE_STATE_DISABLED}
+
+	assert.False(t, omni.ResolveEtcd(cluster, controlPlanes, nil), "etcd is disabled together with Kubernetes")
+}
+
 func TestIsKubernetesEnabled(t *testing.T) {
 	t.Parallel()
 

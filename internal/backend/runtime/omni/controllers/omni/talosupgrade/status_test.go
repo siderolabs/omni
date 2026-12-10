@@ -804,7 +804,7 @@ func TestStatusController(t *testing.T) {
 				st := testContext.State
 				clusterName := "talos-upgrade-health-checks-no-kubernetes"
 
-				cluster, _ := createCluster(ctx, t, st, clusterName, 1, 1,
+				cluster, machines := createCluster(ctx, t, st, clusterName, 1, 1,
 					testoptions.WithTalosVersion(constants.DefaultTalosVersion),
 					testoptions.Modify(func(res *omni.Cluster) error {
 						res.TypedSpec().Value.KubernetesVersion = ""
@@ -813,9 +813,20 @@ func TestStatusController(t *testing.T) {
 						return nil
 					}))
 
+				// wait for the controller to see all machines: otherwise it can reconcile the version change below without them,
+				// consider the upgrade done, and then see the machines as outdated, which means reverting
+				for _, machine := range machines {
+					rtestutils.AssertResource(ctx, t, st, machine.Metadata().ID(),
+						func(res *omni.ClusterMachineTalosVersion, assertions *assert.Assertions) {
+							assertions.Equal(constants.DefaultTalosVersion, res.TypedSpec().Value.TalosVersion)
+							assertions.Equal(defaultSchematic, res.TypedSpec().Value.SchematicId)
+						})
+				}
+
 				rtestutils.AssertResource(ctx, t, st, clusterName,
 					func(res *omni.TalosUpgradeStatus, assertions *assert.Assertions) {
 						assertions.Equal(specs.TalosUpgradeStatusSpec_Done, res.TypedSpec().Value.Phase)
+						assertions.Equal(constants.DefaultTalosVersion, res.TypedSpec().Value.LastUpgradeVersion)
 					})
 
 				// e.g. created before the cluster, which is not rejected

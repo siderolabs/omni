@@ -15,11 +15,13 @@ import type { InfraProviderStatusSpec } from '@/api/omni/specs/infra.pb'
 import type {
   ClusterMachineIdentitySpec,
   ClusterSpec,
+  ClusterStatusSpec,
   KubernetesUpgradeManifestStatusSpec,
   MachineStatusMetricsSpec,
 } from '@/api/omni/specs/omni.pb'
 import {
   ClusterMachineIdentityType,
+  ClusterStatusType,
   ClusterType,
   DefaultNamespace,
   EphemeralNamespace,
@@ -37,6 +39,7 @@ import TSidebarList from '@/components/SideBar/TSideBarList.vue'
 import UserInfo from '@/components/UserInfo/UserInfo.vue'
 import { setupBackupStatus } from '@/methods'
 import { useClusterPermissions, usePermissions } from '@/methods/auth'
+import { clusterRunsEtcd, clusterRunsKubernetes } from '@/methods/cluster'
 import { useFeatures, useIsEnterprise } from '@/methods/features'
 import { useIdentity } from '@/methods/identity'
 import { useResourceGet } from '@/methods/useResourceGet'
@@ -80,9 +83,25 @@ const { data: infraProviderStatuses } = useResourceWatch<InfraProviderStatusSpec
   runtime: Runtime.Omni,
 }))
 
+const { data: clusterStatus } = useResourceWatch<ClusterStatusSpec>(() => ({
+  skip: !currentCluster.value,
+  runtime: Runtime.Omni,
+  resource: {
+    namespace: DefaultNamespace,
+    type: ClusterStatusType,
+    id: currentCluster.value!,
+  },
+}))
+
+// wait for the status: a host pool doesn't have the Kubernetes and etcd items, so don't show them while it loads
+const kubernetesEnabled = computed(
+  () => !!clusterStatus.value && clusterRunsKubernetes(clusterStatus.value),
+)
+const etcdEnabled = computed(() => !!clusterStatus.value && clusterRunsEtcd(clusterStatus.value))
+
 const { data: kubernetesUpgradeManifestStatus } =
   useResourceWatch<KubernetesUpgradeManifestStatusSpec>(() => ({
-    skip: !currentCluster.value,
+    skip: !currentCluster.value || !kubernetesEnabled.value,
     runtime: Runtime.Omni,
     resource: {
       namespace: DefaultNamespace,
@@ -363,22 +382,28 @@ const clusterItems = computed(() => {
       route: getRoute(''),
       icon: 'overview',
     },
-    {
-      name: 'Nodes',
-      route: getRoute('/nodes'),
-      icon: 'nodes',
-    },
-    {
-      name: 'Pods',
-      route: getRoute('/pods'),
-      icon: 'pods',
-    },
-    {
-      name: 'Config Patches',
-      route: getRoute('/patches'),
-      icon: 'settings',
-    },
   ]
+
+  if (kubernetesEnabled.value) {
+    result.push(
+      {
+        name: 'Nodes',
+        route: getRoute('/nodes'),
+        icon: 'nodes',
+      },
+      {
+        name: 'Pods',
+        route: getRoute('/pods'),
+        icon: 'pods',
+      },
+    )
+  }
+
+  result.push({
+    name: 'Config Patches',
+    route: getRoute('/patches'),
+    icon: 'settings',
+  })
 
   if (
     isEnterpriseFactory.value &&
@@ -392,7 +417,7 @@ const clusterItems = computed(() => {
     })
   }
 
-  if (canSyncKubernetesManifests.value) {
+  if (kubernetesEnabled.value && canSyncKubernetesManifests.value) {
     result.push({
       name: 'Bootstrap Manifests',
       route: getRoute('/manifests'),
@@ -402,7 +427,7 @@ const clusterItems = computed(() => {
     })
   }
 
-  if (canReadKubernetesManifests.value) {
+  if (kubernetesEnabled.value && canReadKubernetesManifests.value) {
     result.push({
       name: 'Manifests Status',
       route: getRoute('/manifests-status'),
@@ -410,7 +435,7 @@ const clusterItems = computed(() => {
     })
   }
 
-  if (canManageClusterFeatures.value) {
+  if (etcdEnabled.value && canManageClusterFeatures.value) {
     result.push({
       name: 'Backups',
       route: getRoute('/backups'),
@@ -454,6 +479,7 @@ function getNodeItems(cluster: string, machine: string) {
 
         <ExposedServiceSideBar
           v-if="
+            kubernetesEnabled &&
             featuresConfig?.spec.enable_workload_proxying &&
             cluster?.spec.features?.enable_workload_proxy
           "

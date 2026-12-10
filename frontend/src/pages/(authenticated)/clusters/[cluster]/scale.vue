@@ -47,6 +47,7 @@ import { addLabel, type Label, selectors } from '@/methods/labels'
 import { useResourcePagination } from '@/methods/resource/useResourcePagination'
 import { useResourceSearch } from '@/methods/resource/useResourceSearch'
 import { useTitle } from '@/methods/title'
+import { useClusterKind } from '@/methods/useClusterKind'
 import { useLabelCompletions } from '@/methods/useLabelCompletions'
 import { useResourceGet } from '@/methods/useResourceGet'
 import { useResourceWatch } from '@/methods/useResourceWatch'
@@ -64,6 +65,9 @@ const { currentCluster } = defineProps<{
 }>()
 
 const router = useRouter()
+
+// a cluster without Kubernetes is a host pool
+const kind = useClusterKind(() => currentCluster.metadata.id)
 
 const loadingResources = ref(true)
 const existingResources = computedAsync(() => populateExisting(currentCluster.metadata.id!), [], {
@@ -99,7 +103,7 @@ const scaleCluster = async () => {
       return
     }
 
-    showError('Failed to Scale the Cluster', e.message)
+    showError(`Failed to Scale the ${kind.value}`, e.message)
 
     return
   }
@@ -110,8 +114,8 @@ const scaleCluster = async () => {
   })
 
   showSuccess(
-    'Updated Cluster Configuration',
-    `Cluster name: ${currentCluster.metadata.id}, control planes: ${state.value.controlPlanesCount}, workers: ${state.value.workersCount}`,
+    `Updated ${kind.value} Configuration`,
+    `${kind.value} name: ${currentCluster.metadata.id}, control planes: ${state.value.controlPlanesCount}, workers: ${state.value.workersCount}`,
   )
 }
 
@@ -249,7 +253,7 @@ useTitle('Scale')
 
 <template>
   <PageContainer disable-padding class="flex h-full flex-col pt-base">
-    <PageHeader :title="`Add Machines to Cluster ${$route.params.cluster}`" class="px-base" />
+    <PageHeader :title="`Add Machines to ${kind} ${$route.params.cluster}`" class="px-base" />
 
     <div
       v-if="existingResources.length > 0"

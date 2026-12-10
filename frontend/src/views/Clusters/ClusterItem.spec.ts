@@ -84,3 +84,24 @@ test('collapsing stops ClusterMachines resource watches', async () => {
   // Asserting watches was flaky, we instead assert component is unmounted to verify that watches are removed
   await waitFor(() => expect(collapsible).toBeEmptyDOMElement())
 })
+
+test.each([
+  { kubernetes_enabled: true, shown: true },
+  { kubernetes_enabled: false, shown: false },
+])('Kubernetes version shown: $shown', ({ kubernetes_enabled, shown }) => {
+  render(ClusterItem, {
+    global: {
+      stubs: ['TActionsBox'],
+      plugins: [router],
+    },
+    props: {
+      item: {
+        spec: { talos_version: '1.15.0', kubernetes_version: '1.37.2', kubernetes_enabled },
+        metadata: { id: 'kubernetes-version-test' },
+      },
+    },
+  })
+
+  expect(screen.getByText('1.15.0')).toBeInTheDocument()
+  expect(!!screen.queryByText('1.37.2')).toBe(shown)
+})

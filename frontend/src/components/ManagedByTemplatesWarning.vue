@@ -18,6 +18,7 @@ import {
   ResourceManagedByGitopsTools,
 } from '@/api/resources'
 import TAlert from '@/components/TAlert.vue'
+import { useClusterKind } from '@/methods/useClusterKind'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 
 export type WarningStyle = 'alert' | 'popup' | 'short'
@@ -90,8 +91,15 @@ const managedByString = computed(() => {
   return ''
 })
 
+const isCluster = computed(() => activeResource.value?.metadata?.type === ClusterType)
+
+// a cluster without Kubernetes is a host pool
+const clusterKind = useClusterKind(() =>
+  isCluster.value ? activeResource.value?.metadata?.id : undefined,
+)
+
 const resourceWord = computed(() => {
-  return activeResource.value?.metadata?.type === ClusterType ? 'cluster' : 'resource'
+  return isCluster.value ? clusterKind.value.toLowerCase() : 'resource'
 })
 </script>
 

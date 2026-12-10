@@ -45,6 +45,7 @@ import {
   machineSetTitle,
   workersTitlePrefix,
 } from '@/methods/machineset'
+import { useClusterKind } from '@/methods/useClusterKind'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 import { showError } from '@/notification'
 import ConfigPatchDestroyModal from '@/views/Config/components/ConfigPatchDestroyModal.vue'
@@ -121,7 +122,8 @@ interface RouteItem {
   disabled: boolean
 }
 
-const patchTypeCluster = 'Cluster'
+const kind = useClusterKind(() => clusterId)
+const patchTypeCluster = computed(() => kind.value)
 
 function getRouteForPatch(patch = `500-${uuidv4()}`): RouteLocationRaw {
   if (clusterId && machineId) {
@@ -204,7 +206,7 @@ const routes = computed(() => {
 
       addToGroup(`${title}`, r)
     } else if (labels[LabelCluster]) {
-      addToGroup(`${patchTypeCluster}: ${labels[LabelCluster]}`, r)
+      addToGroup(`${patchTypeCluster.value}: ${labels[LabelCluster]}`, r)
     }
   })
 
@@ -213,7 +215,7 @@ const routes = computed(() => {
     result.push({ name: key, items: groups[key] })
   }
 
-  const clusterPrefix = `${patchTypeCluster}: `
+  const clusterPrefix = `${patchTypeCluster.value}: `
 
   const categoryIndex = (name: string) => {
     if (name.startsWith(clusterPrefix)) {
@@ -299,7 +301,7 @@ const toggleDisabled = async (item: RouteItem) => {
           machineId
             ? `associated with machine ${machineId}`
             : clusterId
-              ? `associated with cluster ${clusterId}`
+              ? `associated with ${kind.toLowerCase()} ${clusterId}`
               : `on the account`
         }}
       </TAlert>

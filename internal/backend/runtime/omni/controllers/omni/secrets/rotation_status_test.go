@@ -105,6 +105,8 @@ func Test_TalosCARotation(t *testing.T) {
 				})
 
 				rtestutils.AssertResources(ctx, t, testContext.State, ids, func(res *omni.ClusterMachineSecrets, assertion *assert.Assertions) {
+					assertion.False(res.TypedSpec().Value.GetKubernetesDisabled())
+					assertion.False(res.TypedSpec().Value.GetEtcdDisabled())
 					assertion.Nil(res.TypedSpec().Value.GetRotation())
 					assertion.Equal(string(clusterSecrets.TypedSpec().Value.Data), string(res.TypedSpec().Value.Data))
 				})
@@ -1547,6 +1549,12 @@ func Test_KubernetesCARotationWithoutKubernetes(t *testing.T) {
 
 			rtestutils.AssertResource(ctx, t, st, cluster.Metadata().ID(), func(res *omni.ClusterSecretsRotationStatus, assertion *assert.Assertions) {
 				assertion.Equal(specs.SecretRotationSpec_OK, res.TypedSpec().Value.Phase)
+			})
+
+			// the machine secrets are copies of the cluster ones, so they have neither the Kubernetes nor the etcd PKI
+			rtestutils.AssertResources(ctx, t, st, []resource.ID{"node-cp-0", "node-w-0"}, func(res *omni.ClusterMachineSecrets, assertion *assert.Assertions) {
+				assertion.True(res.TypedSpec().Value.GetKubernetesDisabled())
+				assertion.True(res.TypedSpec().Value.GetEtcdDisabled())
 			})
 
 			require.NoError(t, st.Create(ctx, omni.NewRotateKubernetesCA(cluster.Metadata().ID())))

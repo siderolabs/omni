@@ -363,6 +363,7 @@ func TestClusterStatusEnterpriseLabel(t *testing.T) {
 							// wait for the machine sets to be aggregated, so that a missing label is not just an early read
 							a.Equal(specs.ClusterStatusSpec_RUNNING, status.TypedSpec().Value.Phase)
 							a.True(status.TypedSpec().Value.KubernetesEnabled)
+							a.True(status.TypedSpec().Value.EtcdEnabled)
 
 							_, ok := status.Metadata().Labels().Get(omni.LabelEnterprise)
 							a.Equal(expectLabel, ok)
@@ -425,6 +426,7 @@ func TestClusterStatusKubernetesDisabled(t *testing.T) {
 					a.True(status.TypedSpec().Value.Ready)
 					a.False(status.TypedSpec().Value.KubernetesAPIReady)
 					a.False(status.TypedSpec().Value.KubernetesEnabled)
+					a.False(status.TypedSpec().Value.EtcdEnabled)
 				})
 		},
 	)

@@ -27,8 +27,10 @@ import { useClusterPermissions } from '@/methods/auth'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 import { showError } from '@/notification'
 
-const { clusterId } = defineProps<{
+const { clusterId, kind = 'Cluster' } = defineProps<{
   clusterId: string
+  // a cluster without Kubernetes is a host pool
+  kind?: string
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
@@ -214,7 +216,7 @@ const { canDownloadSupportBundle } = useClusterPermissions(computed(() => cluste
     :loading="downloading"
     @confirm="confirm"
   >
-    <template #description>Cluster: {{ clusterId }}</template>
+    <template #description>{{ kind }}: {{ clusterId }}</template>
 
     <div class="mb-compact">
       <Tooltip

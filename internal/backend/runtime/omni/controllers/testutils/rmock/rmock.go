@@ -89,6 +89,7 @@ func init() {
 		res.TypedSpec().Value.ControlplaneReady = true
 		res.TypedSpec().Value.HasConnectedControlPlanes = true
 		res.TypedSpec().Value.KubernetesEnabled = true
+		res.TypedSpec().Value.EtcdEnabled = true
 		res.TypedSpec().Value.KubernetesAPIReady = true
 		res.TypedSpec().Value.Phase = specs.ClusterStatusSpec_RUNNING
 		res.TypedSpec().Value.Ready = true
@@ -252,6 +253,8 @@ func init() {
 
 		if cluster != nil && !omni.IsEtcdEnabled(cluster) {
 			vc = vc.DisableEtcd()
+
+			res.TypedSpec().Value.EtcdDisabled = true
 		}
 
 		res.TypedSpec().Value.Data, err = testsecrets.BundleData(vc)
@@ -294,6 +297,8 @@ func init() {
 
 		// without a rotation in progress the machine secrets are a verbatim copy of the cluster ones
 		res.TypedSpec().Value.Data = clusterSecrets.TypedSpec().Value.Data
+		res.TypedSpec().Value.KubernetesDisabled = clusterSecrets.TypedSpec().Value.KubernetesDisabled
+		res.TypedSpec().Value.EtcdDisabled = clusterSecrets.TypedSpec().Value.EtcdDisabled
 
 		return nil
 	})

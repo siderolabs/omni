@@ -11,14 +11,16 @@ import { useRoute } from 'vue-router'
 
 import { Runtime } from '@/api/common/omni.pb'
 import type { Resource } from '@/api/grpc'
-import type { ClusterMachineStatusSpec } from '@/api/omni/specs/omni.pb'
+import type { ClusterMachineStatusSpec, ClusterStatusSpec } from '@/api/omni/specs/omni.pb'
 import type { RuntimeContext } from '@/api/options'
 import {
   ClusterMachineStatusLabelNodeName,
   ClusterMachineStatusType,
+  ClusterStatusType,
   DefaultNamespace,
   kubernetes,
   LabelCluster,
+  LabelNoKubernetes,
   TalosClusterNamespace,
   TalosMemberType,
 } from '@/api/resources'
@@ -27,6 +29,7 @@ import TGroupAnimation from '@/components/Animation/TGroupAnimation.vue'
 import TList from '@/components/List/TList.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { clusterRunsKubernetes } from '@/methods/cluster'
 import { useTitle } from '@/methods/title'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 import NodesItem from '@/views/Nodes/components/NodesItem.vue'
@@ -38,7 +41,22 @@ const context = computed<RuntimeContext>(() => ({
   cluster: route.params.cluster,
 }))
 
+const { data: clusterStatus } = useResourceWatch<ClusterStatusSpec>(() => ({
+  runtime: Runtime.Omni,
+  resource: {
+    type: ClusterStatusType,
+    namespace: DefaultNamespace,
+    id: route.params.cluster,
+  },
+}))
+
+// a host pool has no Kubernetes API to watch the nodes in: wait for the status to tell
+const kubernetesEnabled = computed(
+  () => !!clusterStatus.value && clusterRunsKubernetes(clusterStatus.value),
+)
+
 const { data: v1Nodes } = useResourceWatch<V1NodeSpec, V1NodeStatus>(() => ({
+  skip: !kubernetesEnabled.value,
   runtime: Runtime.Kubernetes,
   resource: {
     type: kubernetes.node,
@@ -104,7 +122,8 @@ useTitle('Nodes')
           type: ClusterMachineStatusType,
           namespace: DefaultNamespace,
         },
-        selectors: [`${LabelCluster}=${route.params.cluster}`],
+        // the machines without Kubernetes are not Kubernetes nodes
+        selectors: [`${LabelCluster}=${route.params.cluster}`, `!${LabelNoKubernetes}`],
       }"
       search
       pagination

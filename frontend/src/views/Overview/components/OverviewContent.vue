@@ -57,6 +57,9 @@ import { setupBackupStatus } from '@/methods'
 import { useClusterPermissions } from '@/methods/auth'
 import {
   addClusterLabels,
+  clusterKind,
+  clusterRunsEtcd,
+  clusterRunsKubernetes,
   removeClusterLabels,
   revertKubernetesUpgrade,
   revertTalosUpgrade,
@@ -96,15 +99,6 @@ const { status: backupStatus } = setupBackupStatus()
 
 const clusterId = computed(() => currentCluster.metadata.id!)
 
-const { data: kubernetesUpgradeStatus } = useResourceWatch<KubernetesUpgradeStatusSpec>(() => ({
-  runtime: Runtime.Omni,
-  resource: {
-    namespace: DefaultNamespace,
-    type: KubernetesUpgradeStatusType,
-    id: clusterId.value,
-  },
-}))
-
 const { data: clusterStatus } = useResourceWatch<ClusterStatusSpec>(() => ({
   runtime: Runtime.Omni,
   resource: {
@@ -114,12 +108,30 @@ const { data: clusterStatus } = useResourceWatch<ClusterStatusSpec>(() => ({
   },
 }))
 
+// wait for the status, so that the Kubernetes and etcd parts don't flash on a cluster without them
+const kubernetesEnabled = computed(
+  () => !!clusterStatus.value && clusterRunsKubernetes(clusterStatus.value),
+)
+const etcdEnabled = computed(() => !!clusterStatus.value && clusterRunsEtcd(clusterStatus.value))
+// a cluster without Kubernetes is a host pool
+const kind = computed(() => clusterKind(clusterStatus.value))
+
+const { data: kubernetesUpgradeStatus } = useResourceWatch<KubernetesUpgradeStatusSpec>(() => ({
+  skip: !kubernetesEnabled.value,
+  runtime: Runtime.Omni,
+  resource: {
+    namespace: DefaultNamespace,
+    type: KubernetesUpgradeStatusType,
+    id: clusterId.value,
+  },
+}))
+
 const showStats = computed(() => {
   return (clusterStatus.value?.spec.machines?.total ?? 0) < clusterSizeStatsThreshold
 })
 
 const { data: usage } = useResourceWatch<KubernetesUsageSpec>(() => ({
-  skip: !clusterStatus.value || !showStats.value,
+  skip: !clusterStatus.value || !showStats.value || !kubernetesEnabled.value,
   runtime: Runtime.Omni,
   resource: {
     namespace: VirtualNamespace,
@@ -332,10 +344,17 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
 <template>
   <div class="flex flex-col justify-start gap-base lg:flex-row lg:items-start">
     <div class="flex grow flex-col gap-base">
-      <TAlert v-if="clusterLocked" title="Cluster is Locked" type="warn" class="mb-compact">
+      <!-- wait for the status, the alert names the cluster or the host pool -->
+      <TAlert
+        v-if="clusterLocked && clusterStatus"
+        :title="`${kind} is Locked`"
+        type="warn"
+        class="mb-compact"
+      >
         <span class="block">
-          All operations on this cluster are currently disabled. Config patches can be created,
-          updated or deleted but these changes will not be applied while the cluster is locked.
+          All operations on this {{ kind.toLowerCase() }} are currently disabled. Config patches can
+          be created, updated or deleted but these changes will not be applied while the
+          {{ kind.toLowerCase() }} is locked.
         </span>
         <span v-if="failedDryRuns.length" class="mt-tight block">
           Pending config would fail on {{ failedDryRuns.length }}
@@ -363,7 +382,10 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
       >
         Open the cluster machine detail page for each affected node to view the error and recover.
       </TAlert>
-      <div class="relative min-h-25 rounded border border-border-default bg-surface-card p-base">
+      <div
+        v-if="kubernetesEnabled"
+        class="relative min-h-25 rounded border border-border-default bg-surface-card p-base"
+      >
         <div
           class="flex w-full flex-wrap gap-tight transition-opacity duration-500 *:flex-1"
           :class="{ 'opacity-25': !showStats }"
@@ -413,7 +435,7 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
         </div>
       </div>
       <div
-        v-if="kubernetesUpgradeStatus && kubernetesUpgradeStatus.spec.step"
+        v-if="kubernetesEnabled && kubernetesUpgradeStatus && kubernetesUpgradeStatus.spec.step"
         class="rounded border border-border-default bg-surface-card pt-base"
       >
         <div class="flex items-center gap-micro px-base pb-compact">
@@ -454,7 +476,9 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
             <template v-if="kubernetesUpgradeStatus.spec.status && !clusterLocked">
               - {{ kubernetesUpgradeStatus.spec.status }}
             </template>
-            <template v-if="clusterLocked">- waiting for cluster to be unlocked</template>
+            <template v-if="clusterLocked">
+              - waiting for {{ kind.toLowerCase() }} to be unlocked
+            </template>
           </div>
           <TButton
             v-if="
@@ -517,7 +541,9 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
             <template v-if="talosUpgradeStatus.spec.status && !clusterLocked">
               - {{ talosUpgradeStatus.spec.step }}
             </template>
-            <template v-if="clusterLocked">- waiting for cluster to be unlocked</template>
+            <template v-if="clusterLocked">
+              - waiting for {{ kind.toLowerCase() }} to be unlocked
+            </template>
           </div>
           <TButton
             v-if="
@@ -555,7 +581,9 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
           />
           <div class="flex-1">
             {{ secretRotationStatus.spec.status }}
-            <template v-if="clusterLocked">- waiting for cluster to be unlocked</template>
+            <template v-if="clusterLocked">
+              - waiting for {{ kind.toLowerCase() }} to be unlocked
+            </template>
             <template v-else-if="secretRotationStatus.spec.status">
               - {{ secretRotationStatus.spec.step }}
             </template>
@@ -569,16 +597,19 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
           </div>
           <div class="flex flex-col gap-tight">
             <ClusterWorkloadProxyingCheckbox
+              v-if="kubernetesEnabled"
               :model-value="enableWorkloadProxy"
               :disabled="!canManageClusterFeatures || !features?.spec.enable_workload_proxying"
               @update:model-value="(value) => setClusterWorkloadProxy(value)"
             />
             <NodeAuditSkipCheckbox
+              v-if="kubernetesEnabled"
               :model-value="enableNodeAuditSkip"
               :disabled="!canManageClusterFeatures"
               @update:model-value="(value) => setNodeAuditSkip(value)"
             />
             <ClusterEtcdBackupCheckbox
+              v-if="etcdEnabled"
               :backup-status="backupStatus"
               :cluster="currentCluster.spec"
               @update:cluster="(spec) => setClusterEtcdBackupsConfig(spec)"
@@ -619,7 +650,7 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
     </div>
 
     <OverviewRightPanel
-      :kubernetes-upgrade-status="kubernetesUpgradeStatus"
+      :kubernetes-upgrade-status="kubernetesEnabled ? kubernetesUpgradeStatus : undefined"
       :talos-upgrade-status="talosUpgradeStatus"
       :etcd-backups="backupStatus"
       :cluster-id="currentCluster.metadata.id!"
