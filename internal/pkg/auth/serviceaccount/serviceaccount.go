@@ -30,6 +30,10 @@ import (
 // Create a service account.
 func Create(ctx context.Context, st state.State, name, userRole string, useUserRole bool, armoredPGPPublicKey []byte) (string, error) {
 	sa := access.ParseServiceAccountFromName(name)
+	if sa.BaseName == "" {
+		return "", fmt.Errorf("%w: the name of a service account must not be empty", ErrInvalid)
+	}
+
 	saRole := role.Admin
 
 	if useUserRole && sa.IsInfraProvider {
