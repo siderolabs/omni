@@ -581,7 +581,7 @@ func createBootstrapServiceAccount(ctx context.Context, name string, st cosistat
 		}
 	}
 
-	_, err = omnisa.Create(ctx, st, name, string(role.Admin), false, []byte(armoredPublicKey))
+	_, err = omnisa.Create(ctx, st, name, string(role.Admin), []byte(armoredPublicKey))
 	if err != nil {
 		return "", err
 	}

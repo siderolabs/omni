@@ -46,10 +46,8 @@ message TalosconfigRequest {
 
 message CreateServiceAccountRequest {
   string armored_pgp_public_key = 1;
-  reserved 2;
-  // UseUserRole indicates whether to use the role of the creating user.
-  // When true, role will be ignored and the service account will be created with the role of the creating user.
-  bool use_user_role = 3;
+  reserved 2, 3;
+  // Role is the role of the service account. It is required.
   string role = 4;
   string name = 5;
 }

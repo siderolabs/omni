@@ -46,7 +46,7 @@ func (s *managementServer) CreateServiceAccount(ctx context.Context, req *manage
 		return nil, err
 	}
 
-	id, err := serviceaccount.Create(ctx, s.omniState, req.Name, req.Role, req.UseUserRole, []byte(req.ArmoredPgpPublicKey))
+	id, err := serviceaccount.Create(ctx, s.omniState, req.Name, req.Role, []byte(req.ArmoredPgpPublicKey))
 	if err != nil {
 		if errors.Is(err, serviceaccount.ErrInvalid) {
 			return nil, status.Error(codes.InvalidArgument, err.Error())

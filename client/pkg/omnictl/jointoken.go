@@ -31,10 +31,7 @@ import (
 
 var (
 	joinTokenCreateFlags struct {
-		role string
-
-		useUserRole bool
-		ttl         time.Duration
+		ttl time.Duration
 	}
 
 	joinTokenRenewFlags struct {

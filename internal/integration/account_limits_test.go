@@ -61,7 +61,7 @@ func AssertServiceAccountLimits(testCtx context.Context, cli *client.Client) Tes
 			armoredPublicKey, err := key.ArmorPublic()
 			require.NoError(t, err)
 
-			_, err = cli.Management().CreateServiceAccount(testCtx, name, armoredPublicKey, string(role.Reader), false)
+			_, err = cli.Management().CreateServiceAccount(testCtx, name, armoredPublicKey, string(role.Reader))
 			if err != nil {
 				assert.ErrorContains(t, err, "maximum number of service accounts")
 
@@ -82,7 +82,7 @@ func AssertServiceAccountLimits(testCtx context.Context, cli *client.Client) Tes
 		armoredPublicKey, err := key.ArmorPublic()
 		require.NoError(t, err)
 
-		_, err = cli.Management().CreateServiceAccount(testCtx, overflowName, armoredPublicKey, string(role.Reader), false)
+		_, err = cli.Management().CreateServiceAccount(testCtx, overflowName, armoredPublicKey, string(role.Reader))
 		require.Error(t, err, "expected service account creation to fail at the limit")
 		assert.ErrorContains(t, err, "maximum number of service accounts")
 	}

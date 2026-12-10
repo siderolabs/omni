@@ -46,7 +46,7 @@ func TestServiceAccountKeyTTL(t *testing.T) {
 	}
 
 	for _, command := range [][]string{
-		{"serviceaccount", "create"},
+		{"serviceaccount", "create", "--role", "Reader"},
 		{"serviceaccount", "renew"},
 		{"infraprovider", "create"},
 		{"infraprovider", "renewkey"},

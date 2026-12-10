@@ -1032,7 +1032,6 @@ func (s *Server) createInitialServiceAccount(ctx context.Context) error {
 		s.state.Default(),
 		initialServiceAccountName,
 		s.cfg.Auth.InitialServiceAccount.GetRole(),
-		false,
 		[]byte(k),
 	)
 	if err != nil {

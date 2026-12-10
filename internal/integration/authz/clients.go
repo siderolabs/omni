@@ -100,7 +100,7 @@ func (f *ClientFactory) createClientForRole(ctx context.Context, r role.Role) (*
 		}
 	}
 
-	_, err = f.rootCli.Management().CreateServiceAccount(ctx, name, armoredPublicKey, string(r), false)
+	_, err = f.rootCli.Management().CreateServiceAccount(ctx, name, armoredPublicKey, string(r))
 	if err != nil {
 		return nil, err
 	}

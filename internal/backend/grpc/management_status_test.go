@@ -128,6 +128,16 @@ func TestManagementStatusCodes(t *testing.T) {
 			},
 		},
 		{
+			name:     "service account without a role",
+			expected: codes.InvalidArgument,
+			call: func(ctx context.Context, server *grpcomni.ManagementServer) error {
+				// the name of an existing service account, so that the request fails in another way when the role is not checked
+				_, err := server.CreateServiceAccount(ctx, &management.CreateServiceAccountRequest{Name: "existing", ArmoredPgpPublicKey: "invalid"})
+
+				return err
+			},
+		},
+		{
 			name:     "service account with a role which does not fit its name",
 			expected: codes.InvalidArgument,
 			call: func(ctx context.Context, server *grpcomni.ManagementServer) error {

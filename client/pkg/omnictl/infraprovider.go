@@ -66,7 +66,7 @@ var (
 					return err
 				}
 
-				publicKeyID, err := client.Management().CreateServiceAccount(ctx, serviceAccountName, armoredPublicKey, "InfraProvider", false)
+				publicKeyID, err := client.Management().CreateServiceAccount(ctx, serviceAccountName, armoredPublicKey, "InfraProvider")
 				if err != nil {
 					return err
 				}

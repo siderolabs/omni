@@ -29,7 +29,7 @@ func TestCreateEmptyName(t *testing.T) {
 		{name: "", role: role.Reader},
 		{name: access.InfraProviderServiceAccountPrefix, role: role.InfraProvider},
 	} {
-		_, err := serviceaccount.Create(t.Context(), state.WrapCore(inmem.NewState()), tt.name, string(tt.role), false, nil)
+		_, err := serviceaccount.Create(t.Context(), state.WrapCore(inmem.NewState()), tt.name, string(tt.role), nil)
 
 		assert.ErrorIs(t, err, serviceaccount.ErrInvalid, "name %q", tt.name)
 		assert.ErrorContains(t, err, "must not be empty", "name %q", tt.name)

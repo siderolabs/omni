@@ -20,6 +20,9 @@ carry the etcd CA with its private key.
 - Resource API requests can no longer set the owner of a resource, unless they come from an infrastructure provider.
 - Omni now limits the size of unauthenticated requests (auth, OIDC and SAML endpoints, SideroLink provisioning), HTTP \
 request bodies, decompressed resource specs and exposed service icons, and rate limits the OIDC authorize and consume endpoints.
+- `omnictl serviceaccount create` now requires `--role`. Before, it created a service account with the role Admin unless \
+`--use-user-role=false` was passed together with `--role`. The flag `--use-user-role` and the `use_user_role` field of the \
+`CreateServiceAccount` API are removed, and a request without a role is refused.
 """
 
 [notes.access-changes]

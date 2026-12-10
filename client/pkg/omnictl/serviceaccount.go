@@ -24,9 +24,7 @@ import (
 var (
 	serviceAccountCreateFlags struct {
 		role string
-
-		useUserRole bool
-		ttl         time.Duration
+		ttl  time.Duration
 	}
 
 	serviceAccountRenewFlags struct {
@@ -59,7 +57,7 @@ var (
 					return err
 				}
 
-				publicKeyID, err := client.Management().CreateServiceAccount(ctx, name, armoredPublicKey, serviceAccountCreateFlags.role, serviceAccountCreateFlags.useUserRole)
+				publicKeyID, err := client.Management().CreateServiceAccount(ctx, name, armoredPublicKey, serviceAccountCreateFlags.role)
 				if err != nil {
 					return err
 				}
@@ -237,12 +235,9 @@ func init() {
 	serviceAccountCmd.AddCommand(serviceAccountRenewCmd)
 	serviceAccountCmd.AddCommand(serviceAccountRevokeKeyCmd)
 
-	roleFlag := "role"
-	useUserRoleFlag := "use-user-role"
-
 	serviceAccountCreateCmd.Flags().DurationVarP(&serviceAccountCreateFlags.ttl, "ttl", "t", 365*24*time.Hour, "TTL for the service account key")
-	serviceAccountCreateCmd.Flags().StringVarP(&serviceAccountCreateFlags.role, roleFlag, "r", "", "role of the service account. only used when --"+useUserRoleFlag+"=false")
-	serviceAccountCreateCmd.Flags().BoolVarP(&serviceAccountCreateFlags.useUserRole, useUserRoleFlag, "u", true, "use the role of the creating user. if true, --"+roleFlag+" is ignored")
+	serviceAccountCreateCmd.Flags().StringVarP(&serviceAccountCreateFlags.role, "role", "r", "", "role of the service account")
+	serviceAccountCreateCmd.MarkFlagRequired("role") //nolint:errcheck
 
 	serviceAccountRenewCmd.Flags().DurationVarP(&serviceAccountRenewFlags.ttl, "ttl", "t", 365*24*time.Hour, "TTL for the service account key")
 }

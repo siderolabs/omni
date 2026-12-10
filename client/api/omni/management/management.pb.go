@@ -822,9 +822,7 @@ func (x *TalosconfigRequest) GetBreakGlass() bool {
 type CreateServiceAccountRequest struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
 	ArmoredPgpPublicKey string                 `protobuf:"bytes,1,opt,name=armored_pgp_public_key,json=armoredPgpPublicKey,proto3" json:"armored_pgp_public_key,omitempty"`
-	// UseUserRole indicates whether to use the role of the creating user.
-	// When true, role will be ignored and the service account will be created with the role of the creating user.
-	UseUserRole   bool   `protobuf:"varint,3,opt,name=use_user_role,json=useUserRole,proto3" json:"use_user_role,omitempty"`
+	// Role is the role of the service account. It is required.
 	Role          string `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
 	Name          string `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -866,13 +864,6 @@ func (x *CreateServiceAccountRequest) GetArmoredPgpPublicKey() string {
 		return x.ArmoredPgpPublicKey
 	}
 	return ""
-}
-
-func (x *CreateServiceAccountRequest) GetUseUserRole() bool {
-	if x != nil {
-		return x.UseUserRole
-	}
-	return false
 }
 
 func (x *CreateServiceAccountRequest) GetRole() string {
@@ -3871,12 +3862,11 @@ const file_omni_management_management_proto_rawDesc = "" +
 	"\x12TalosconfigRequest\x12\x10\n" +
 	"\x03raw\x18\x01 \x01(\bR\x03raw\x12\x1f\n" +
 	"\vbreak_glass\x18\x02 \x01(\bR\n" +
-	"breakGlass\"\xa4\x01\n" +
+	"breakGlass\"\x86\x01\n" +
 	"\x1bCreateServiceAccountRequest\x123\n" +
-	"\x16armored_pgp_public_key\x18\x01 \x01(\tR\x13armoredPgpPublicKey\x12\"\n" +
-	"\ruse_user_role\x18\x03 \x01(\bR\vuseUserRole\x12\x12\n" +
+	"\x16armored_pgp_public_key\x18\x01 \x01(\tR\x13armoredPgpPublicKey\x12\x12\n" +
 	"\x04role\x18\x04 \x01(\tR\x04role\x12\x12\n" +
-	"\x04name\x18\x05 \x01(\tR\x04nameJ\x04\b\x02\x10\x03\"B\n" +
+	"\x04name\x18\x05 \x01(\tR\x04nameJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04\"B\n" +
 	"\x1cCreateServiceAccountResponse\x12\"\n" +
 	"\rpublic_key_id\x18\x01 \x01(\tR\vpublicKeyId\"e\n" +
 	"\x1aRenewServiceAccountRequest\x12\x12\n" +

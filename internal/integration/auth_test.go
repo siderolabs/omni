@@ -175,7 +175,7 @@ func AssertServiceAccountAPIFlow(testCtx context.Context, cli *client.Client) Te
 		defer saCli.Close() //nolint:errcheck
 
 		// create service account with the generated key
-		originalKeyID, err := cli.Management().CreateServiceAccount(testCtx, name, armoredPublicKey, string(role.None), true)
+		originalKeyID, err := cli.Management().CreateServiceAccount(testCtx, name, armoredPublicKey, string(role.Admin))
 		assert.NoError(t, err)
 
 		// make an API call using the registered service account
@@ -264,7 +264,7 @@ func AssertServiceAccountAPIFlow(testCtx context.Context, cli *client.Client) Te
 		assert.Equal(t, codes.FailedPrecondition, status.Code(err))
 
 		// try to create a service account with the same name again
-		_, err = cli.Management().CreateServiceAccount(testCtx, name, armoredPublicKey, string(role.None), true)
+		_, err = cli.Management().CreateServiceAccount(testCtx, name, armoredPublicKey, string(role.Admin))
 		assert.Equal(t, codes.AlreadyExists, status.Code(err), "error code should be codes.AlreadyExists")
 		assert.ErrorContains(t, err, "service account")
 		assert.ErrorContains(t, err, "already exists")
@@ -394,7 +394,7 @@ func AssertAPIAuthz(rootCtx context.Context, rootCli *client.Client, clientFacto
 				assertSuccess: assertSuccess,
 				assertFailure: assertMissingRoleFailure,
 				fn: func(ctx context.Context, cli *client.Client) error {
-					_, err := cli.Management().CreateServiceAccount(ctx, "doesntmatter", "doesntmatter", string(role.None), true)
+					_, err := cli.Management().CreateServiceAccount(ctx, "doesntmatter", "doesntmatter", string(role.None))
 
 					// the call passes an intentionally invalid armored PGP key, which fails parsing after the
 					// authz check with codes.InvalidArgument. Authz failures surface as codes.PermissionDenied, so treat

@@ -174,12 +174,11 @@ func (client *Client) GetInstallationMediaURL(ctx context.Context, request *mana
 	return client.conn.GetInstallationMediaURL(ctx, request)
 }
 
-// CreateServiceAccount creates a service account and returns the public key ID.
-func (client *Client) CreateServiceAccount(ctx context.Context, name, armoredPGPPublicKey, role string, useUserRole bool) (string, error) {
+// CreateServiceAccount creates a service account with the given role and returns the public key ID.
+func (client *Client) CreateServiceAccount(ctx context.Context, name, armoredPGPPublicKey, role string) (string, error) {
 	resp, err := client.conn.CreateServiceAccount(ctx, &management.CreateServiceAccountRequest{
 		ArmoredPgpPublicKey: armoredPGPPublicKey,
 		Role:                role,
-		UseUserRole:         useUserRole,
 		Name:                name,
 	})
 	if err != nil {

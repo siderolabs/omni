@@ -27,32 +27,28 @@ import (
 	"github.com/siderolabs/omni/internal/pkg/auth/actor"
 )
 
-// Create a service account.
-func Create(ctx context.Context, st state.State, name, userRole string, useUserRole bool, armoredPGPPublicKey []byte) (string, error) {
+// Create a service account with the given role.
+func Create(ctx context.Context, st state.State, name, roleName string, armoredPGPPublicKey []byte) (string, error) {
 	sa := access.ParseServiceAccountFromName(name)
 	if sa.BaseName == "" {
 		return "", fmt.Errorf("%w: the name of a service account must not be empty", ErrInvalid)
 	}
 
-	saRole := role.Admin
-
-	if useUserRole && sa.IsInfraProvider {
-		return "", fmt.Errorf("%w: infra provider service accounts must have the role %q, but use-user-role was requested", ErrInvalid, role.InfraProvider)
+	if roleName == "" {
+		return "", fmt.Errorf("%w: the role of the service account is required", ErrInvalid)
 	}
 
-	if !useUserRole {
-		var err error
-		if saRole, err = role.Parse(userRole); err != nil {
-			return "", fmt.Errorf("%w: %w", ErrInvalid, err)
-		}
+	saRole, err := role.Parse(roleName)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
 
-		if sa.IsInfraProvider && saRole != role.InfraProvider {
-			return "", fmt.Errorf("%w: infra-provider service accounts must have the role %q", ErrInvalid, role.InfraProvider)
-		}
+	if sa.IsInfraProvider && saRole != role.InfraProvider {
+		return "", fmt.Errorf("%w: infra-provider service accounts must have the role %q", ErrInvalid, role.InfraProvider)
+	}
 
-		if saRole == role.InfraProvider && !sa.IsInfraProvider {
-			return "", fmt.Errorf("%w: service accounts with role %q must be prefixed with %q", ErrInvalid, role.InfraProvider, access.InfraProviderServiceAccountPrefix)
-		}
+	if saRole == role.InfraProvider && !sa.IsInfraProvider {
+		return "", fmt.Errorf("%w: service accounts with role %q must be prefixed with %q", ErrInvalid, role.InfraProvider, access.InfraProviderServiceAccountPrefix)
 	}
 
 	id := sa.FullID()
@@ -61,7 +57,7 @@ func Create(ctx context.Context, st state.State, name, userRole string, useUserR
 
 	ptr := authres.NewIdentity(id).Metadata()
 
-	_, err := st.Get(ctx, ptr)
+	_, err = st.Get(ctx, ptr)
 	if err == nil {
 		return "", &eConflict{
 			error: fmt.Errorf("service account %q already exists", id),
