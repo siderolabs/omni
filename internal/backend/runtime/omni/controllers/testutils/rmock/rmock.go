@@ -75,7 +75,16 @@ func init() {
 		return nil
 	})
 
-	addDefaults(func(_ context.Context, _ state.State, res *omni.ClusterStatus) error {
+	addDefaults(func(ctx context.Context, st state.State, res *omni.ClusterStatus) error {
+		cluster, err := safe.ReaderGetByID[*omni.Cluster](ctx, st, res.Metadata().ID())
+		if err != nil && !state.IsNotFoundError(err) {
+			return err
+		}
+
+		if cluster != nil {
+			res.TypedSpec().Value.TalosVersion = cluster.TypedSpec().Value.TalosVersion
+		}
+
 		res.TypedSpec().Value.Available = true
 		res.TypedSpec().Value.ControlplaneReady = true
 		res.TypedSpec().Value.HasConnectedControlPlanes = true

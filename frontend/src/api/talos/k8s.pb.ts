@@ -289,6 +289,8 @@ export type SchedulerConfigSpec = {
 export type SecretsStatusSpec = {
   ready?: boolean
   version?: string
+  etcdCAFingerprint?: string
+  etcdIssuingCAFingerprint?: string
 }
 
 export type StaticPodServerStatusSpec = {

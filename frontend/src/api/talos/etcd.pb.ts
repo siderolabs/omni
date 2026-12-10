@@ -57,12 +57,15 @@ export type MembershipStatusSpec = {
 export type PKIStatusSpec = {
   ready?: boolean
   version?: string
+  caFingerprint?: string
+  issuingCAFingerprint?: string
 }
 
 export type ServiceSpecSpec = {
   image?: string
   args?: string[]
   advertiseOverrides?: string[]
+  caFingerprint?: string
 }
 
 export type SpecSpec = {

@@ -31,9 +31,21 @@ export type CPUPartitionSliceSpec = {
 }
 
 export type CPUPartitionSpecSpec = {
-  enabled?: boolean
   roots?: {[key: string]: string}
   slices?: CPUPartitionSliceSpec[]
+}
+
+export type CPUPartitionPoolSpec = {
+  name?: string
+  cpus?: string
+  partition?: string
+}
+
+export type CPUPartitionStatusSpec = {
+  ready?: boolean
+  kubeletReservedCPUs?: string
+  virtualMachinePools?: CPUPartitionPoolSpec[]
+  error?: string
 }
 
 export type DevicesStatusSpec = {

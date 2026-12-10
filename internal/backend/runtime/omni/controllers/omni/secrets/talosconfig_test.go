@@ -187,7 +187,7 @@ func Test_Talosconfig(t *testing.T) {
 					},
 				)
 
-				newTalosCA, err := talossecrets.NewTalosCA(time.Now())
+				newTalosCA, err := talossecrets.NewTalosCA(time.Now(), config.TalosVersion1_11)
 				require.NoError(t, err)
 
 				oldTalosCA := &talosx509.PEMEncodedCertificateAndKey{
