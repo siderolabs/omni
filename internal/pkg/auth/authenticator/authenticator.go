@@ -55,21 +55,15 @@ func New(st state.State, suspended bool) auth.AuthenticatorFunc {
 			return nil, err
 		}
 
-		finalRole, err := role.Parse(user.TypedSpec().Value.GetRole())
+		userRole, err := role.Parse(user.TypedSpec().Value.GetRole())
 		if err != nil {
 			return nil, err
-		}
-
-		// a suspended instance is read only, which only lowers a role. The roles below Reader are
-		// outside that ordering and are left alone.
-		if suspended && finalRole.Check(role.Reader) == nil {
-			finalRole = role.Reader
 		}
 
 		return &auth.Authenticator{
 			UserID:    userID,
 			Identity:  pubKey.TypedSpec().Value.GetIdentity().GetEmail(),
-			Role:      finalRole,
+			Role:      userRole,
 			Verifier:  verifier,
 			Suspended: suspended, // the access checks need it: on a suspended instance they allow only reads, whatever grants access
 		}, nil

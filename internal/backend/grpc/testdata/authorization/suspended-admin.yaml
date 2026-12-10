@@ -26,8 +26,8 @@ DownloadToken: allowed
 GetInstallationMediaURL: allowed
 GetMachineJoinConfig: allowed
 GetSupportBundle:
-  cluster-a: denied
-  cluster-b: denied
+  cluster-a: allowed
+  cluster-b: allowed
 Kubeconfig:
   cluster-a: allowed
   cluster-b: allowed
@@ -42,8 +42,8 @@ KubernetesSyncManifests:
 KubernetesUpgradePreChecks:
   cluster-a: denied
   cluster-b: denied
-ListServiceAccounts: denied
-ListUsers: denied
+ListServiceAccounts: allowed
+ListUsers: allowed
 MachineLogs:
   a machine in cluster-a: allowed
   a machine in cluster-b: allowed
@@ -65,7 +65,7 @@ MaintenanceUpgrade:
   a machine in cluster-b: denied
   a machine in no cluster: denied
 Omniconfig: allowed
-ReadAuditLog: denied
+ReadAuditLog: allowed
 RenewServiceAccount: denied
 ResetNodeUniqueToken:
   a machine in cluster-a: denied
