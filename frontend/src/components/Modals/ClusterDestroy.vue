@@ -26,7 +26,11 @@ import { ClusterCommandError, clusterDestroy } from '@/methods/cluster'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 import { showError, showSuccess } from '@/notification'
 
-const { clusterId } = defineProps<{ clusterId: string }>()
+const { clusterId, kind = 'Cluster' } = defineProps<{
+  clusterId: string
+  // a cluster without Kubernetes is a host pool
+  kind?: string
+}>()
 const open = defineModel<boolean>('open', { default: false })
 
 const phase = ref('')
@@ -67,7 +71,7 @@ const destroyCluster = async () => {
       close()
 
       if (e.code !== Code.NOT_FOUND) {
-        showError('Failed to Destroy the Cluster', e.message)
+        showError(`Failed to Destroy the ${kind}`, e.message)
       }
 
       return
@@ -85,7 +89,7 @@ const destroyCluster = async () => {
       return
     }
 
-    showError('Failed to Destroy the Cluster', e.message)
+    showError(`Failed to Destroy the ${kind}`, e.message)
 
     return
   }
@@ -106,7 +110,7 @@ const destroyCluster = async () => {
       close()
 
       if (e.code !== Code.NOT_FOUND) {
-        showError('Failed to Destroy the Cluster', e.message)
+        showError(`Failed to Destroy the ${kind}`, e.message)
       }
 
       return
@@ -117,7 +121,7 @@ const destroyCluster = async () => {
 
   close()
 
-  showSuccess(`The Cluster ${clusterId} is Tearing Down`)
+  showSuccess(`The ${kind} ${clusterId} is Tearing Down`)
 }
 
 const destroying = ref(false)
@@ -126,26 +130,26 @@ const destroying = ref(false)
 <template>
   <ConfirmModal
     v-model:open="open"
-    :title="`Destroy the Cluster ${clusterId} ?`"
+    :title="`Destroy the ${kind} ${clusterId} ?`"
     action-label="Destroy"
     :loading="destroying || loading"
     @confirm="destroyCluster"
   >
     <ManagedByTemplatesWarning warning-style="popup" />
     <p v-if="destroying" class="text-xs">{{ phase }}...</p>
-    <p v-else-if="loading" class="text-xs">Checking the cluster status...</p>
+    <p v-else-if="loading" class="text-xs">Checking the {{ kind.toLowerCase() }} status...</p>
     <div v-else-if="disconnectedMachines.length > 0" class="text-xs">
       <p class="py-tight text-status-warning-text">
-        Cluster
+        {{ kind }}
         <code>{{ clusterId }}</code>
         has {{ disconnectedMachines.length }} disconnected
-        {{ pluralize('machine', disconnectedMachines.length, false) }}. Destroying the cluster now
-        will also destroy disconnected machines.
+        {{ pluralize('machine', disconnectedMachines.length, false) }}. Destroying the
+        {{ kind.toLowerCase() }} now will also destroy disconnected machines.
       </p>
       <p class="py-tight font-bold text-status-warning-text">
         These machines will need to be wiped and reinstalled to be used with Omni again. If the
-        machines can be recovered, you may wish to recover them before destroying the cluster, to
-        allow a graceful reset of the machines.
+        machines can be recovered, you may wish to recover them before destroying the
+        {{ kind.toLowerCase() }}, to allow a graceful reset of the machines.
       </p>
     </div>
     <p v-else class="text-xs">Please confirm the action.</p>

@@ -911,3 +911,97 @@ func (suite *MigrationSuite) TestSetKubernetesEnabledOnStatuses() {
 	suite.Assert().True(clusterMachineStatus.TypedSpec().Value.KubernetesEnabled)
 	suite.Assert().True(omni.RunsKubernetes(clusterMachineStatus), "the existing machines run Kubernetes without a label")
 }
+
+func (suite *MigrationSuite) TestSetEtcdEnabledOnStatuses() {
+	ctx, cancel := context.WithTimeout(suite.T().Context(), 10*time.Second)
+	suite.T().Cleanup(cancel)
+
+	create := func(res resource.Resource, owner string, kubernetesEnabled bool, role string) {
+		switch r := res.(type) {
+		case *omni.ClusterStatus:
+			r.TypedSpec().Value.KubernetesEnabled = kubernetesEnabled
+		case *omni.MachineSetStatus:
+			r.TypedSpec().Value.KubernetesEnabled = kubernetesEnabled
+		case *omni.ClusterMachineStatus:
+			r.TypedSpec().Value.KubernetesEnabled = kubernetesEnabled
+		}
+
+		if role != "" {
+			res.Metadata().Labels().Set(role, "")
+		}
+
+		suite.Require().NoError(suite.state.Create(ctx, res, state.WithCreateOwner(owner)))
+	}
+
+	create(omni.NewClusterStatus("kubernetes"), "ClusterStatusController", true, "")
+	create(omni.NewClusterStatus("host-pool"), "ClusterStatusController", false, "")
+	create(omni.NewMachineSetStatus("kubernetes-control-planes"), "MachineSetStatusController", true, omni.LabelControlPlaneRole)
+	create(omni.NewMachineSetStatus("kubernetes-workers"), "MachineSetStatusController", true, omni.LabelWorkerRole)
+	create(omni.NewMachineSetStatus("host-pool-control-planes"), "MachineSetStatusController", false, omni.LabelControlPlaneRole)
+	create(omni.NewClusterMachineStatus("control-plane"), "ClusterMachineStatusController", true, omni.LabelControlPlaneRole)
+	create(omni.NewClusterMachineStatus("worker"), "ClusterMachineStatusController", true, omni.LabelWorkerRole)
+	create(omni.NewClusterMachineStatus("host-pool-machine"), "ClusterMachineStatusController", false, omni.LabelControlPlaneRole)
+
+	suite.manager.SetFilter(filterWith("setEtcdEnabledOnStatuses"))
+
+	_, err := suite.manager.Run(ctx)
+	suite.Require().NoError(err)
+
+	for id, expected := range map[string]bool{"kubernetes": true, "host-pool": false} {
+		res, getErr := safe.ReaderGetByID[*omni.ClusterStatus](ctx, suite.state, id)
+		suite.Require().NoError(getErr)
+		suite.Assert().Equal(expected, res.TypedSpec().Value.EtcdEnabled, id)
+		suite.Assert().Equal("ClusterStatusController", res.Metadata().Owner())
+	}
+
+	for id, expected := range map[string]bool{"kubernetes-control-planes": true, "kubernetes-workers": false, "host-pool-control-planes": false} {
+		res, getErr := safe.ReaderGetByID[*omni.MachineSetStatus](ctx, suite.state, id)
+		suite.Require().NoError(getErr)
+		suite.Assert().Equal(expected, res.TypedSpec().Value.EtcdEnabled, id)
+	}
+
+	for id, expected := range map[string]bool{"control-plane": true, "worker": false, "host-pool-machine": false} {
+		res, getErr := safe.ReaderGetByID[*omni.ClusterMachineStatus](ctx, suite.state, id)
+		suite.Require().NoError(getErr)
+		suite.Assert().Equal(expected, res.TypedSpec().Value.EtcdEnabled, id)
+	}
+}
+
+func (suite *MigrationSuite) TestSetFeatureFlagsOnSecrets() {
+	ctx, cancel := context.WithTimeout(suite.T().Context(), 10*time.Second)
+	suite.T().Cleanup(cancel)
+
+	withKubernetes := omni.NewClusterSecrets("kubernetes")
+	suite.Require().NoError(suite.state.Create(ctx, withKubernetes, state.WithCreateOwner("SecretsController")))
+
+	hostPool := omni.NewClusterSecrets("host-pool")
+	hostPool.TypedSpec().Value.KubernetesDisabled = true
+	suite.Require().NoError(suite.state.Create(ctx, hostPool, state.WithCreateOwner("SecretsController")))
+
+	for id, cluster := range map[string]string{"kubernetes-machine": "kubernetes", "host-pool-machine": "host-pool", "orphan-machine": "missing"} {
+		machineSecrets := omni.NewClusterMachineSecrets(id)
+		machineSecrets.Metadata().Labels().Set(omni.LabelCluster, cluster)
+		suite.Require().NoError(suite.state.Create(ctx, machineSecrets, state.WithCreateOwner("SecretRotationStatusController")))
+	}
+
+	suite.manager.SetFilter(filterWith("setFeatureFlagsOnSecrets"))
+
+	_, err := suite.manager.Run(ctx)
+	suite.Require().NoError(err)
+
+	for id, disabled := range map[string]bool{"kubernetes": false, "host-pool": true} {
+		res, getErr := safe.ReaderGetByID[*omni.ClusterSecrets](ctx, suite.state, id)
+		suite.Require().NoError(getErr)
+		suite.Assert().Equal(disabled, res.TypedSpec().Value.KubernetesDisabled, id)
+		suite.Assert().Equal(disabled, res.TypedSpec().Value.EtcdDisabled, id)
+		suite.Assert().Equal("SecretsController", res.Metadata().Owner())
+	}
+
+	for id, disabled := range map[string]bool{"kubernetes-machine": false, "host-pool-machine": true, "orphan-machine": false} {
+		res, getErr := safe.ReaderGetByID[*omni.ClusterMachineSecrets](ctx, suite.state, id)
+		suite.Require().NoError(getErr)
+		suite.Assert().Equal(disabled, res.TypedSpec().Value.KubernetesDisabled, id)
+		suite.Assert().Equal(disabled, res.TypedSpec().Value.EtcdDisabled, id)
+		suite.Assert().Equal("SecretRotationStatusController", res.Metadata().Owner())
+	}
+}

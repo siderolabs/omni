@@ -897,6 +897,7 @@ func (m *ClusterMachineStatusSpec) CloneVT() *ClusterMachineStatusSpec {
 	r.ProvisionStatus = m.ProvisionStatus.CloneVT()
 	r.KubernetesEnabled = m.KubernetesEnabled
 	r.VersionContract = m.VersionContract
+	r.EtcdEnabled = m.EtcdEnabled
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = make([]byte, len(m.unknownFields))
 		copy(r.unknownFields, m.unknownFields)
@@ -947,6 +948,7 @@ func (m *ClusterStatusSpec) CloneVT() *ClusterStatusSpec {
 	r.InitialTalosVersion = m.InitialTalosVersion
 	r.ConfigVersionContract = m.ConfigVersionContract
 	r.KubernetesEnabled = m.KubernetesEnabled
+	r.EtcdEnabled = m.EtcdEnabled
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = make([]byte, len(m.unknownFields))
 		copy(r.unknownFields, m.unknownFields)
@@ -1219,6 +1221,7 @@ func (m *ClusterSecretsSpec) CloneVT() *ClusterSecretsSpec {
 	r.Imported = m.Imported
 	r.ExtraCerts = m.ExtraCerts.CloneVT()
 	r.KubernetesDisabled = m.KubernetesDisabled
+	r.EtcdDisabled = m.EtcdDisabled
 	if rhs := m.Data; rhs != nil {
 		tmpBytes := make([]byte, len(rhs))
 		copy(tmpBytes, rhs)
@@ -1546,6 +1549,7 @@ func (m *MachineSetStatusSpec) CloneVT() *MachineSetStatusSpec {
 	r.MachineAllocation = m.MachineAllocation.CloneVT()
 	r.LockedUpdates = m.LockedUpdates
 	r.KubernetesEnabled = m.KubernetesEnabled
+	r.EtcdEnabled = m.EtcdEnabled
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = make([]byte, len(m.unknownFields))
 		copy(r.unknownFields, m.unknownFields)
@@ -3328,6 +3332,8 @@ func (m *ClusterMachineSecretsSpec) CloneVT() *ClusterMachineSecretsSpec {
 	}
 	r := new(ClusterMachineSecretsSpec)
 	r.Rotation = m.Rotation.CloneVT()
+	r.KubernetesDisabled = m.KubernetesDisabled
+	r.EtcdDisabled = m.EtcdDisabled
 	if rhs := m.Data; rhs != nil {
 		tmpBytes := make([]byte, len(rhs))
 		copy(tmpBytes, rhs)
@@ -4914,6 +4920,9 @@ func (this *ClusterMachineStatusSpec) EqualVT(that *ClusterMachineStatusSpec) bo
 	if this.VersionContract != that.VersionContract {
 		return false
 	}
+	if this.EtcdEnabled != that.EtcdEnabled {
+		return false
+	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
@@ -4998,6 +5007,9 @@ func (this *ClusterStatusSpec) EqualVT(that *ClusterStatusSpec) bool {
 		return false
 	}
 	if this.KubernetesEnabled != that.KubernetesEnabled {
+		return false
+	}
+	if this.EtcdEnabled != that.EtcdEnabled {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -5353,6 +5365,9 @@ func (this *ClusterSecretsSpec) EqualVT(that *ClusterSecretsSpec) bool {
 		return false
 	}
 	if this.KubernetesDisabled != that.KubernetesDisabled {
+		return false
+	}
+	if this.EtcdDisabled != that.EtcdDisabled {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -5803,6 +5818,9 @@ func (this *MachineSetStatusSpec) EqualVT(that *MachineSetStatusSpec) bool {
 		return false
 	}
 	if this.KubernetesEnabled != that.KubernetesEnabled {
+		return false
+	}
+	if this.EtcdEnabled != that.EtcdEnabled {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -8331,6 +8349,12 @@ func (this *ClusterMachineSecretsSpec) EqualVT(that *ClusterMachineSecretsSpec) 
 		return false
 	}
 	if !this.Rotation.EqualVT(that.Rotation) {
+		return false
+	}
+	if this.KubernetesDisabled != that.KubernetesDisabled {
+		return false
+	}
+	if this.EtcdDisabled != that.EtcdDisabled {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -11289,6 +11313,16 @@ func (m *ClusterMachineStatusSpec) MarshalToSizedBufferVT(dAtA []byte) (int, err
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
+	if m.EtcdEnabled {
+		i--
+		if m.EtcdEnabled {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x60
+	}
 	if len(m.VersionContract) > 0 {
 		i -= len(m.VersionContract)
 		copy(dAtA[i:], m.VersionContract)
@@ -11455,6 +11489,16 @@ func (m *ClusterStatusSpec) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
+	}
+	if m.EtcdEnabled {
+		i--
+		if m.EtcdEnabled {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x78
 	}
 	if m.KubernetesEnabled {
 		i--
@@ -12346,6 +12390,16 @@ func (m *ClusterSecretsSpec) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
+	}
+	if m.EtcdDisabled {
+		i--
+		if m.EtcdDisabled {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x28
 	}
 	if m.KubernetesDisabled {
 		i--
@@ -13281,6 +13335,16 @@ func (m *MachineSetStatusSpec) MarshalToSizedBufferVT(dAtA []byte) (int, error) 
 	if m.unknownFields != nil {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
+	}
+	if m.EtcdEnabled {
+		i--
+		if m.EtcdEnabled {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x60
 	}
 	if m.KubernetesEnabled {
 		i--
@@ -18084,6 +18148,26 @@ func (m *ClusterMachineSecretsSpec) MarshalToSizedBufferVT(dAtA []byte) (int, er
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
+	if m.EtcdDisabled {
+		i--
+		if m.EtcdDisabled {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x20
+	}
+	if m.KubernetesDisabled {
+		i--
+		if m.KubernetesDisabled {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x18
+	}
 	if m.Rotation != nil {
 		size, err := m.Rotation.MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
@@ -19983,6 +20067,9 @@ func (m *ClusterMachineStatusSpec) SizeVT() (n int) {
 	if l > 0 {
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
+	if m.EtcdEnabled {
+		n += 2
+	}
 	n += len(m.unknownFields)
 	return n
 }
@@ -20060,6 +20147,9 @@ func (m *ClusterStatusSpec) SizeVT() (n int) {
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	if m.KubernetesEnabled {
+		n += 2
+	}
+	if m.EtcdEnabled {
 		n += 2
 	}
 	n += len(m.unknownFields)
@@ -20378,6 +20468,9 @@ func (m *ClusterSecretsSpec) SizeVT() (n int) {
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	if m.KubernetesDisabled {
+		n += 2
+	}
+	if m.EtcdDisabled {
 		n += 2
 	}
 	n += len(m.unknownFields)
@@ -20763,6 +20856,9 @@ func (m *MachineSetStatusSpec) SizeVT() (n int) {
 		n += 1 + protohelpers.SizeOfVarint(uint64(m.LockedUpdates))
 	}
 	if m.KubernetesEnabled {
+		n += 2
+	}
+	if m.EtcdEnabled {
 		n += 2
 	}
 	n += len(m.unknownFields)
@@ -22657,6 +22753,12 @@ func (m *ClusterMachineSecretsSpec) SizeVT() (n int) {
 	if m.Rotation != nil {
 		l = m.Rotation.SizeVT()
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
+	if m.KubernetesDisabled {
+		n += 2
+	}
+	if m.EtcdDisabled {
+		n += 2
 	}
 	n += len(m.unknownFields)
 	return n
@@ -29978,6 +30080,26 @@ func (m *ClusterMachineStatusSpec) UnmarshalVT(dAtA []byte) error {
 			}
 			m.VersionContract = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
+		case 12:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field EtcdEnabled", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.EtcdEnabled = bool(v != 0)
 		default:
 			iNdEx = preIndex
 			skippy, err := protohelpers.Skip(dAtA[iNdEx:])
@@ -30499,6 +30621,26 @@ func (m *ClusterStatusSpec) UnmarshalVT(dAtA []byte) error {
 				}
 			}
 			m.KubernetesEnabled = bool(v != 0)
+		case 15:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field EtcdEnabled", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.EtcdEnabled = bool(v != 0)
 		default:
 			iNdEx = preIndex
 			skippy, err := protohelpers.Skip(dAtA[iNdEx:])
@@ -32676,6 +32818,26 @@ func (m *ClusterSecretsSpec) UnmarshalVT(dAtA []byte) error {
 				}
 			}
 			m.KubernetesDisabled = bool(v != 0)
+		case 5:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field EtcdDisabled", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.EtcdDisabled = bool(v != 0)
 		default:
 			iNdEx = preIndex
 			skippy, err := protohelpers.Skip(dAtA[iNdEx:])
@@ -35198,6 +35360,26 @@ func (m *MachineSetStatusSpec) UnmarshalVT(dAtA []byte) error {
 				}
 			}
 			m.KubernetesEnabled = bool(v != 0)
+		case 12:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field EtcdEnabled", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.EtcdEnabled = bool(v != 0)
 		default:
 			iNdEx = preIndex
 			skippy, err := protohelpers.Skip(dAtA[iNdEx:])
@@ -47302,6 +47484,46 @@ func (m *ClusterMachineSecretsSpec) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field KubernetesDisabled", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.KubernetesDisabled = bool(v != 0)
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field EtcdDisabled", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.EtcdDisabled = bool(v != 0)
 		default:
 			iNdEx = preIndex
 			skippy, err := protohelpers.Skip(dAtA[iNdEx:])

@@ -13,6 +13,7 @@ import { ResourceService } from '@/api/grpc'
 import type { DeleteRequest } from '@/api/omni/resources/resources.pb'
 import type {
   ClusterSpec,
+  ClusterStatusSpec,
   EtcdManualBackupSpec,
   KubernetesUpgradeStatusSpec,
   MachineInstallDiskConfigSpec,
@@ -553,3 +554,28 @@ export const updateClusterLock = async (id: string, locked: boolean) => {
 
   await ResourceService.Update(cluster, undefined, withRuntime(Runtime.Omni))
 }
+
+/**
+ * Whether the cluster runs Kubernetes, judged by its status.
+ *
+ * A missing status (still loading) counts as not running Kubernetes, so that nothing Kubernetes specific is shown
+ * or watched before it is known. The flag is false when unset, as the JSON omits the zero value.
+ */
+export const clusterRunsKubernetes = (clusterStatus?: Resource<ClusterStatusSpec>) =>
+  !!clusterStatus?.spec.kubernetes_enabled
+
+/**
+ * Whether the cluster runs etcd, judged by its status, the same way as {@link clusterRunsKubernetes}.
+ *
+ * etcd is disabled together with Kubernetes for now, but a cluster can run etcd without Kubernetes in the future.
+ */
+export const clusterRunsEtcd = (clusterStatus?: Resource<ClusterStatusSpec>) =>
+  !!clusterStatus?.spec.etcd_enabled
+
+/**
+ * What to call the cluster in the UI: a cluster without Kubernetes is a host pool.
+ *
+ * A missing status (still loading) is called a cluster, the common case.
+ */
+export const clusterKind = (clusterStatus?: Resource<ClusterStatusSpec>) =>
+  !clusterStatus || clusterRunsKubernetes(clusterStatus) ? 'Cluster' : 'Host Pool'

@@ -14,8 +14,10 @@ import Modal from '@/components/Modals/Modal.vue'
 import { getDocsLink } from '@/methods'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 
-const { clusterId } = defineProps<{
+const { clusterId, kind = 'Cluster' } = defineProps<{
   clusterId: string
+  // a cluster without Kubernetes is a host pool
+  kind?: string
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
@@ -34,17 +36,17 @@ const { data: cluster } = useResourceWatch<ClusterSpec>(() => ({
 <template>
   <Modal
     v-model:open="open"
-    title="Export Cluster Template"
+    :title="`Export ${kind} Template`"
     cancel-label="Close"
     content-class="max-w-xl"
   >
-    <template #description>Cluster {{ clusterId }}</template>
+    <template #description>{{ kind }} {{ clusterId }}</template>
 
     <div class="flex flex-col gap-tight text-sm">
       <ManagedByTemplatesWarning
         :resource="cluster"
-        warning-text-templates="This cluster is already managed using cluster templates. Make sure any external changes to templates have already been applied before exporting this template again, or your changes will be lost."
-        warning-text-others="Make sure that any external changes to this cluster have already been applied before exporting the template, or your changes will be lost."
+        :warning-text-templates="`This ${kind.toLowerCase()} is already managed using cluster templates. Make sure any external changes to templates have already been applied before exporting this template again, or your changes will be lost.`"
+        :warning-text-others="`Make sure that any external changes to this ${kind.toLowerCase()} have already been applied before exporting the template, or your changes will be lost.`"
       />
 
       <p>
@@ -57,7 +59,7 @@ const { data: cluster } = useResourceWatch<ClusterSpec>(() => ({
         >
           cluster template
         </a>
-        for this cluster using the following
+        for this {{ kind.toLowerCase() }} using the following
         <code>omnictl</code>
         command
       </p>

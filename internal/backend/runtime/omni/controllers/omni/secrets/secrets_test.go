@@ -104,6 +104,7 @@ func TestNewSecrets(t *testing.T) {
 					assertions.NotEmpty(bundle)
 					assertions.Equal(clusterSecretsSpec.Imported, false)
 					assertions.False(clusterSecretsSpec.GetKubernetesDisabled())
+					assertions.False(clusterSecretsSpec.GetEtcdDisabled())
 				},
 			)
 
@@ -151,6 +152,7 @@ func TestNewSecretsKubernetesDisabled(t *testing.T) {
 				}
 
 				assertions.True(res.TypedSpec().Value.GetKubernetesDisabled())
+				assertions.True(res.TypedSpec().Value.GetEtcdDisabled())
 				assertions.NotNil(bundle.Certs.OS)
 				assertions.Nil(bundle.Certs.K8s)
 				assertions.Nil(bundle.Certs.Etcd)

@@ -52,6 +52,7 @@ import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { useClusterPermissions, usePermissions } from '@/methods/auth'
 import { isConfigPatchDisabled } from '@/methods/config-patch'
 import { machineSetTitle, sortMachineSetIds } from '@/methods/machineset'
+import { useClusterKind } from '@/methods/useClusterKind'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 import { showError } from '@/notification'
 
@@ -212,6 +213,8 @@ const { data: cluster } = useResourceWatch<ClusterSpec>(() => ({
 
 const router = useRouter()
 
+const kind = useClusterKind(() => clusterId)
+
 const patchTypes = computed(() => {
   if (clusterId && machineId) {
     return [PatchType.ClusterMachine, PatchType.Machine]
@@ -221,7 +224,12 @@ const patchTypes = computed(() => {
     return [PatchType.Machine]
   }
 
-  return [PatchType.Cluster, ...machineSetTitles.value, ...machines.value]
+  // a cluster without Kubernetes is a host pool
+  return [
+    { label: kind.value, value: PatchType.Cluster },
+    ...machineSetTitles.value,
+    ...machines.value,
+  ]
 })
 
 const state = computed(() => {
@@ -360,7 +368,8 @@ watch(
       patchName.value = 'User defined patch'
       patchDescription.value = ''
       patchEnabled.value = true
-      patchType.value = patchTypes.value[0]
+      const [first] = patchTypes.value
+      patchType.value = typeof first === 'object' ? first.value : first
 
       return
     }

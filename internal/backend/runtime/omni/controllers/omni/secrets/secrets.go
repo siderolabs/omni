@@ -140,6 +140,7 @@ func NewSecretsController(etcdBackupStoreFactory store.Factory, useECDSAServiceA
 					secrets.TypedSpec().Value.Imported = true
 					secrets.TypedSpec().Value.Data = data
 					secrets.TypedSpec().Value.KubernetesDisabled = !omni.IsKubernetesEnabled(cluster)
+					secrets.TypedSpec().Value.EtcdDisabled = !omni.IsEtcdEnabled(cluster)
 
 					return nil
 				}
@@ -175,6 +176,7 @@ func NewSecretsController(etcdBackupStoreFactory store.Factory, useECDSAServiceA
 				secrets.TypedSpec().Value.Imported = false
 				secrets.TypedSpec().Value.Data = data
 				secrets.TypedSpec().Value.KubernetesDisabled = !omni.IsKubernetesEnabled(cluster)
+				secrets.TypedSpec().Value.EtcdDisabled = !omni.IsEtcdEnabled(cluster)
 
 				return nil
 			},

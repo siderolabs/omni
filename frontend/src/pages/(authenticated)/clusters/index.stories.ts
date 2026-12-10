@@ -128,6 +128,8 @@ export const Data: Story = {
                 ready: faker.datatype.boolean(),
                 talos_version: faker.system.semver(),
                 kubernetes_version: faker.system.semver(),
+                kubernetes_enabled: true,
+                etcd_enabled: true,
               },
               metadata: {
                 annotations: faker.helpers.maybe(() => ({ [ClusterLocked]: '' })),

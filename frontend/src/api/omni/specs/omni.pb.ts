@@ -566,6 +566,7 @@ export type ClusterMachineStatusSpec = {
   provision_status?: ClusterMachineStatusSpecProvisionStatus
   kubernetes_enabled?: boolean
   version_contract?: string
+  etcd_enabled?: boolean
 }
 
 export type Machines = {
@@ -590,6 +591,7 @@ export type ClusterStatusSpec = {
   initial_talos_version?: string
   config_version_contract?: string
   kubernetes_enabled?: boolean
+  etcd_enabled?: boolean
 }
 
 export type ClusterUUID = {
@@ -678,6 +680,7 @@ export type ClusterSecretsSpec = {
   imported?: boolean
   extra_certs?: ClusterSecretsSpecCerts
   kubernetes_disabled?: boolean
+  etcd_disabled?: boolean
 }
 
 export type ImportedClusterSecretsSpec = {
@@ -785,6 +788,7 @@ export type MachineSetStatusSpec = {
   machine_allocation?: MachineSetSpecMachineAllocation
   locked_updates?: number
   kubernetes_enabled?: boolean
+  etcd_enabled?: boolean
 }
 
 export type MachineSetConfigStatusSpec = {
@@ -1281,6 +1285,8 @@ export type ClusterMachineSecretsSpecRotation = {
 export type ClusterMachineSecretsSpec = {
   data?: Uint8Array
   rotation?: ClusterMachineSecretsSpecRotation
+  kubernetes_disabled?: boolean
+  etcd_disabled?: boolean
 }
 
 export type RotateKubernetesCASpec = {

@@ -333,6 +333,14 @@ func NewManager(state state.State, logger *zap.Logger) *Manager {
 				callback: clusterConfigVersionsToContracts,
 				name:     "clusterConfigVersionsToContracts",
 			},
+			{
+				callback: setEtcdEnabledOnStatuses,
+				name:     "setEtcdEnabledOnStatuses",
+			},
+			{
+				callback: setFeatureFlagsOnSecrets,
+				name:     "setFeatureFlagsOnSecrets",
+			},
 		},
 	}
 }

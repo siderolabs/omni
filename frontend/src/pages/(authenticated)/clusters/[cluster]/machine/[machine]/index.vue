@@ -112,7 +112,12 @@ const configApplyStatusToConfigApplyStatusName = (status?: ConfigApplyStatus): s
   }
 }
 
+// the JSON omits the zero value, so an unset flag means the machine doesn't run Kubernetes
+const runsKubernetes = computed(() => !!clusterMachine.spec.kubernetes_enabled)
+
+// the Kubernetes card and the node info in the Talos card come from the Kubernetes node
 const { data: nodename } = useResourceWatch<NodenameSpec>(() => ({
+  skip: !runsKubernetes.value,
   runtime: Runtime.Talos,
   resource: {
     id: TalosNodenameID,
@@ -126,7 +131,7 @@ const { data: node } = useResourceWatch<V1NodeSpec, V1NodeStatus>(() => {
   const id = nodename.value?.spec.nodename
 
   return {
-    skip: !id,
+    skip: !id || !runsKubernetes.value,
     runtime: Runtime.Kubernetes,
     resource: {
       id: id!,
@@ -232,6 +237,13 @@ const roles = computed(() =>
 
 const status = computed(() => getStatus(node.value!))
 
+// the same as the OS image the kubelet reports
+const talosOS = computed(() => {
+  const version = machineStatus.value?.spec.message_status?.talos_version
+
+  return version ? `Talos (${version})` : undefined
+})
+
 const getCPUInfo = () =>
   formatProcessors(machineStatus.value?.spec.message_status?.hardware).join('; ') || 'Not Detected'
 
@@ -260,7 +272,7 @@ useTitle('Overview')
   <PageContainer class="flex w-full flex-col gap-base">
     <!-- The machine on the first row, its workloads on the second at half width each -->
     <ul class="grid grid-cols-1 gap-base lg:grid-cols-2 xl:grid-cols-6">
-      <li class="overview-data-item">
+      <li v-if="runsKubernetes" class="overview-data-item">
         <h4 class="overview-data-heading">Kubernetes</h4>
         <div class="overview-data-row">
           <p class="overview-data-name">Hostname</p>
@@ -293,34 +305,38 @@ useTitle('Overview')
           </div>
         </div>
       </li>
-      <li class="overview-data-item">
+      <li class="overview-data-item" :class="{ 'overview-half': !runsKubernetes }">
         <h4 class="overview-data-heading">Talos</h4>
         <div class="overview-data-row">
           <p class="overview-data-name">Addresses</p>
           <p class="overview-data">{{ nodeaddress?.spec.addresses?.join(', ') }}</p>
         </div>
+        <!-- Omni reports these for every machine -->
         <div class="overview-data-row">
           <p class="overview-data-name">OS</p>
-          <p class="overview-data">{{ node?.status?.nodeInfo?.osImage }}</p>
+          <p class="overview-data">{{ talosOS }}</p>
         </div>
         <div class="overview-data-row">
           <p class="overview-data-name">Architecture</p>
           <p class="overview-data">
-            {{ node?.status?.nodeInfo?.architecture }}
+            {{ machineStatus?.spec.message_status?.hardware?.arch }}
           </p>
         </div>
-        <div class="overview-data-row">
-          <p class="overview-data-name">Kernel Version</p>
-          <p class="overview-data">
-            {{ node?.status?.nodeInfo?.kernelVersion }}
-          </p>
-        </div>
-        <div class="overview-data-row">
-          <p class="overview-data-name">Container Runtime Version</p>
-          <p class="overview-data">
-            {{ node?.status?.nodeInfo?.containerRuntimeVersion }}
-          </p>
-        </div>
+        <!-- only the Kubernetes node reports these -->
+        <template v-if="runsKubernetes">
+          <div class="overview-data-row">
+            <p class="overview-data-name">Kernel Version</p>
+            <p class="overview-data">
+              {{ node?.status?.nodeInfo?.kernelVersion }}
+            </p>
+          </div>
+          <div class="overview-data-row">
+            <p class="overview-data-name">Container Runtime Version</p>
+            <p class="overview-data">
+              {{ node?.status?.nodeInfo?.containerRuntimeVersion }}
+            </p>
+          </div>
+        </template>
         <div class="overview-data-row">
           <p class="overview-data-name">Config Status</p>
           <TStatus
@@ -330,7 +346,7 @@ useTitle('Overview')
           />
         </div>
       </li>
-      <li class="overview-data-item">
+      <li class="overview-data-item" :class="{ 'overview-half': !runsKubernetes }">
         <h4 class="overview-data-heading">Machine Status</h4>
         <div class="overview-data-row">
           <p class="overview-data-name">Stage</p>
@@ -399,7 +415,7 @@ useTitle('Overview')
           </div>
         </template>
       </li>
-      <li v-if="containers.length" class="overview-data-item overview-workload">
+      <li v-if="containers.length" class="overview-data-item overview-half">
         <div class="overview-data-heading flex items-center justify-between gap-tight">
           <h4>Containers</h4>
           <RouterLink
@@ -462,7 +478,7 @@ useTitle('Overview')
           </p>
         </div>
       </li>
-      <li v-if="virtualMachines.length" class="overview-data-item overview-workload">
+      <li v-if="virtualMachines.length" class="overview-data-item overview-half">
         <div class="overview-data-heading flex items-center justify-between gap-tight">
           <h4>Virtual Machines</h4>
           <RouterLink
@@ -607,11 +623,11 @@ useTitle('Overview')
 }
 
 .overview-data-item {
-  @apply w-full max-w-full self-stretch rounded border border-border-default bg-surface-card not-[.overview-workload]:lg:col-span-2;
+  @apply w-full max-w-full self-stretch rounded border border-border-default bg-surface-card not-[.overview-half]:lg:col-span-2;
 }
 
-/* Workload cards: halves from lg, stacked below */
-.overview-workload {
+/* The workload cards, and the machine cards without the Kubernetes card: halves from lg, stacked below */
+.overview-half {
   @apply xl:col-span-3;
 }
 

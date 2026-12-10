@@ -50,6 +50,22 @@ func ResolveKubernetes(cluster *Cluster, machineSet *MachineSet, machineSetNode 
 	return state != specs.FeatureState_FEATURE_STATE_DISABLED
 }
 
+// ResolveEtcd returns true if a machine in the given machine set (and with the given machine set node) runs etcd.
+//
+// Talos runs etcd only on the control plane machines, and etcd is disabled together with Kubernetes.
+// The machine set node can be nil.
+func ResolveEtcd(cluster *Cluster, machineSet *MachineSet, machineSetNode *MachineSetNode) bool {
+	if machineSet == nil {
+		return false
+	}
+
+	_, isControlPlane := machineSet.Metadata().Labels().Get(LabelControlPlaneRole)
+
+	// TODO: etcd follows Kubernetes for now. Replace ResolveKubernetes with a check of the etcd feature flags
+	// on the machine set and the machine set node once etcd can be enabled without Kubernetes.
+	return isControlPlane && IsEtcdEnabled(cluster) && ResolveKubernetes(cluster, machineSet, machineSetNode)
+}
+
 func resolveFeatureState(parent, child specs.FeatureState) specs.FeatureState {
 	if child == specs.FeatureState_FEATURE_STATE_UNSPECIFIED {
 		return parent

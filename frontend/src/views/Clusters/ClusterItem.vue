@@ -21,7 +21,12 @@ import ClusterDestroy from '@/components/Modals/ClusterDestroy.vue'
 import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { downloadKubeconfig, downloadTalosconfig } from '@/methods'
 import { useClusterPermissions } from '@/methods/auth'
-import { addClusterLabels, removeClusterLabels } from '@/methods/cluster'
+import {
+  addClusterLabels,
+  clusterKind,
+  clusterRunsKubernetes,
+  removeClusterLabels,
+} from '@/methods/cluster'
 import { useFeatures } from '@/methods/features'
 import type { Label } from '@/methods/labels'
 import ClusterMachines from '@/views/ClusterMachines/ClusterMachines.vue'
@@ -53,6 +58,8 @@ const {
   canAddClusterMachines,
   canRemoveClusterMachines,
 } = useClusterPermissions(computed(() => item.metadata.id))
+
+const kubernetesEnabled = computed(() => clusterRunsKubernetes(item))
 
 const locked = computed(() => item.metadata.annotations?.[ClusterLocked] !== undefined)
 
@@ -95,6 +102,13 @@ const { data: features } = useFeatures()
           />
         </RouterLink>
 
+        <span
+          v-if="!kubernetesEnabled"
+          class="shrink-0 rounded bg-surface-hover px-tight py-micro text-content-default"
+        >
+          host pool
+        </span>
+
         <TIcon v-if="locked" class="size-3.5 shrink-0" icon="locked" aria-label="locked" />
       </div>
 
@@ -112,7 +126,10 @@ const { data: features } = useFeatures()
           </span>
         </Tooltip>
 
-        <Tooltip :description="`Kubernetes version v${item.spec.kubernetes_version}`">
+        <Tooltip
+          v-if="kubernetesEnabled"
+          :description="`Kubernetes version v${item.spec.kubernetes_version}`"
+        >
           <span class="flex items-center gap-micro text-content-default">
             <TIcon class="size-3.5 shrink-0" icon="kubernetes" />
             {{ item.spec.kubernetes_version }}
@@ -157,7 +174,7 @@ const { data: features } = useFeatures()
             Open Dashboard
           </TActionsBoxItem>
           <TActionsBoxItem
-            v-if="canDownloadKubeconfig"
+            v-if="kubernetesEnabled && canDownloadKubeconfig"
             icon="kube-config"
             @select="downloadKubeconfig(item.metadata.id!)"
           >
@@ -205,7 +222,11 @@ const { data: features } = useFeatures()
       <ClusterMachines :cluster-i-d="item.metadata.id!" :cluster-locked="locked" is-subgrid />
     </CollapsibleContent>
 
-    <ClusterDestroy v-model:open="clusterDestroyDialogOpen" :cluster-id="item.metadata.id!" />
+    <ClusterDestroy
+      v-model:open="clusterDestroyDialogOpen"
+      :cluster-id="item.metadata.id!"
+      :kind="clusterKind(item)"
+    />
   </CollapsibleRoot>
 </template>
 

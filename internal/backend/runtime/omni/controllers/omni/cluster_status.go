@@ -268,6 +268,7 @@ func (ctrl *ClusterStatusController) reconcile(ctx context.Context, r controller
 		InitialTalosVersion:           initialTalosVersion,
 		ConfigVersionContract:         configVersionContract,
 		KubernetesEnabled:             omni.IsKubernetesEnabled(cluster),
+		EtcdEnabled:                   omni.IsEtcdEnabled(cluster),
 	}
 
 	helpers.CopyUserLabels(clusterStatus, cluster.Metadata().Labels().Raw())

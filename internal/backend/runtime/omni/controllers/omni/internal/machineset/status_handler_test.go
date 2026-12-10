@@ -644,31 +644,37 @@ func IgnoreUnexported(vals ...any) cmp.Option {
 
 func TestStatusHandlerKubernetesFeature(t *testing.T) {
 	for _, tt := range []struct {
-		name       string
-		cluster    specs.FeatureState
-		machineSet specs.FeatureState
-		expected   bool
+		name         string
+		role         string
+		cluster      specs.FeatureState
+		machineSet   specs.FeatureState
+		expected     bool
+		expectedEtcd bool
 	}{
-		{name: "default", expected: true},
-		{name: "machine set disabled", machineSet: specs.FeatureState_FEATURE_STATE_DISABLED},
-		{name: "cluster disabled", cluster: specs.FeatureState_FEATURE_STATE_DISABLED},
+		{name: "default", role: omni.LabelWorkerRole, expected: true},
+		{name: "machine set disabled", role: omni.LabelWorkerRole, machineSet: specs.FeatureState_FEATURE_STATE_DISABLED},
+		{name: "cluster disabled", role: omni.LabelWorkerRole, cluster: specs.FeatureState_FEATURE_STATE_DISABLED},
+		{name: "control planes", role: omni.LabelControlPlaneRole, expected: true, expectedEtcd: true},
+		{name: "control planes in a cluster without Kubernetes", role: omni.LabelControlPlaneRole, cluster: specs.FeatureState_FEATURE_STATE_DISABLED},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cluster := omni.NewCluster("test")
 			cluster.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: tt.cluster}
 
-			machineSet := omni.NewMachineSet("test-workers")
+			machineSet := omni.NewMachineSet("test-machines")
 			machineSet.Metadata().Labels().Set(omni.LabelCluster, "test")
+			machineSet.Metadata().Labels().Set(tt.role, "")
 			machineSet.TypedSpec().Value.Kubernetes = tt.machineSet
 
 			rc, err := machineset.NewReconciliationContext(cluster, machineSet, newHealthyLB("test"), nil, nil, nil, nil, nil, nil)
 			require.NoError(t, err)
 
-			machineSetStatus := omni.NewMachineSetStatus("test-workers")
+			machineSetStatus := omni.NewMachineSetStatus("test-machines")
 
-			machineset.ReconcileStatus(rc, machineSetStatus, omni.NewMachineSetConfigStatus("test-workers"))
+			machineset.ReconcileStatus(rc, machineSetStatus, omni.NewMachineSetConfigStatus("test-machines"))
 
 			require.Equal(t, tt.expected, machineSetStatus.TypedSpec().Value.KubernetesEnabled)
+			require.Equal(t, tt.expectedEtcd, machineSetStatus.TypedSpec().Value.EtcdEnabled)
 		})
 	}
 }

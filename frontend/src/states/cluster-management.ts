@@ -22,6 +22,7 @@ import type {
   MachineSetSpecUpdateStrategyConfig,
 } from '@/api/omni/specs/omni.pb'
 import {
+  type FeatureState,
   MachineSetSpecMachineAllocationType,
   MachineSetSpecUpdateStrategy,
 } from '@/api/omni/specs/omni.pb'
@@ -118,6 +119,8 @@ export interface MachineSet {
     type?: MachineSetSpecUpdateStrategy
     config?: MachineSetSpecUpdateStrategyConfig
   }
+  // kubernetes is the Kubernetes feature of the machine set. It can't be changed after creation, so it is carried as is.
+  kubernetes?: FeatureState
   idFunc: (cluster: string) => string
 }
 
@@ -131,6 +134,8 @@ export interface MachineSetNode {
   // persistent, so it must never enter the create/diff/delete cluster sync (see
   // reconcileInstallDiskConfigs).
   installDiskConfig?: string | null
+  // kubernetes is the Kubernetes feature of the machine. It can't be changed after creation, so it is carried as is.
+  kubernetes?: FeatureState
 }
 
 export type Cluster = {
@@ -145,6 +150,8 @@ export type Cluster = {
     useEmbeddedDiscoveryService?: boolean
     disablePublicDiscoveryService?: boolean
     enableNodeAuditSkip?: boolean
+    // kubernetes is the Kubernetes feature of the cluster. It can't be changed after creation, so it is carried as is.
+    kubernetes?: FeatureState
   }
   systemExtensions?: string[]
   etcdBackupConfig?: EtcdBackupConf
@@ -383,6 +390,13 @@ export class State {
       }
     }
 
+    if (this.cluster.features.kubernetes) {
+      cluster.spec.features = {
+        ...cluster.spec.features,
+        kubernetes: this.cluster.features.kubernetes,
+      }
+    }
+
     if (
       this.cluster.etcdBackupConfig &&
       this.cluster.etcdBackupConfig.enabled &&
@@ -486,6 +500,10 @@ export class State {
         ms.spec.upgrade_strategy_config = machineSet.upgradeStrategy?.config
       }
 
+      if (machineSet.kubernetes) {
+        ms.spec.kubernetes = machineSet.kubernetes
+      }
+
       ms.spec.machine_class = undefined
       ms.spec.machine_allocation = undefined
 
@@ -520,6 +538,10 @@ export class State {
             },
           },
           spec: {},
+        }
+
+        if (machineSet.machines[id].kubernetes) {
+          msn.spec.kubernetes = machineSet.machines[id].kubernetes
         }
 
         const systemExtensions = machineSet.machines[id].systemExtensions
@@ -768,6 +790,7 @@ export const populateExisting = async (clusterName: string) => {
       useEmbeddedDiscoveryService: cluster.spec.features?.use_embedded_discovery_service,
       disablePublicDiscoveryService: cluster.spec.features?.disable_public_discovery_service,
       enableNodeAuditSkip: cluster.spec.features?.enable_node_audit_skip,
+      kubernetes: cluster.spec.features?.kubernetes,
     },
     etcdBackupConfig: {
       enabled: cluster.spec.backup_configuration?.enabled,
@@ -835,6 +858,7 @@ export const populateExisting = async (clusterName: string) => {
       idFunc: () => ms.metadata.id!,
       role: isCP ? LabelControlPlaneRole : LabelWorkerRole,
       bootstrapSpec: ms.spec.bootstrap_spec,
+      kubernetes: ms.spec.kubernetes,
       machines: {},
       patches: {},
     }
@@ -894,7 +918,7 @@ export const populateExisting = async (clusterName: string) => {
   }
 
   // get machine set nodes
-  const machineSetNodes = await ResourceService.List<Resource<MachineSetNode>>(
+  const machineSetNodes = await ResourceService.List<Resource<MachineSetNodeSpec>>(
     {
       type: MachineSetNodeType,
       namespace: DefaultNamespace,
@@ -911,11 +935,9 @@ export const populateExisting = async (clusterName: string) => {
       continue
     }
 
-    const machineSetNode: {
-      patches: Record<string, ConfigPatch>
-      systemExtensions?: string[]
-    } = {
+    const machineSetNode: MachineSetNode = {
       patches: {},
+      kubernetes: msn.spec.kubernetes,
     }
 
     if (!machineSetsByID[msName]) {

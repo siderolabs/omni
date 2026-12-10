@@ -111,6 +111,8 @@ func Test_TalosCARotation(t *testing.T) {
 				})
 
 				rtestutils.AssertResources(ctx, t, testContext.State, ids, func(res *omni.ClusterMachineSecrets, assertion *assert.Assertions) {
+					assertion.False(res.TypedSpec().Value.GetKubernetesDisabled())
+					assertion.False(res.TypedSpec().Value.GetEtcdDisabled())
 					assertion.Nil(res.TypedSpec().Value.GetRotation())
 					assertion.Equal(string(clusterSecrets.TypedSpec().Value.Data), string(res.TypedSpec().Value.Data))
 				})
@@ -1555,7 +1557,57 @@ func Test_KubernetesCARotationWithoutKubernetes(t *testing.T) {
 				assertion.Equal(specs.SecretRotationSpec_OK, res.TypedSpec().Value.Phase)
 			})
 
+			// the machine secrets are copies of the cluster ones, so they have neither the Kubernetes nor the etcd PKI
+			rtestutils.AssertResources(ctx, t, st, []resource.ID{"node-cp-0", "node-w-0"}, func(res *omni.ClusterMachineSecrets, assertion *assert.Assertions) {
+				assertion.True(res.TypedSpec().Value.GetKubernetesDisabled())
+				assertion.True(res.TypedSpec().Value.GetEtcdDisabled())
+			})
+
 			require.NoError(t, st.Create(ctx, omni.NewRotateKubernetesCA(cluster.Metadata().ID())))
+
+			assert.Never(t, func() bool {
+				rotationStatus, err := safe.ReaderGetByID[*omni.ClusterSecretsRotationStatus](ctx, st, cluster.Metadata().ID())
+
+				return err != nil || rotationStatus.TypedSpec().Value.Phase != specs.SecretRotationSpec_OK
+			}, 2*time.Second, 100*time.Millisecond)
+		},
+	)
+}
+
+// a cluster without Kubernetes runs no etcd: a request to rotate the etcd CA is ignored.
+func Test_EtcdCARotationWithoutEtcd(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), testTimeout)
+	t.Cleanup(cancel)
+
+	testutils.WithRuntime(
+		ctx, t, testutils.TestOptions{},
+		func(_ context.Context, testContext testutils.TestContext) {
+			require.NoError(t, testContext.Runtime.RegisterQController(
+				secretsctrl.NewSecretRotationStatusController(
+					&fakeKubernetesClientFactory{},
+				),
+			))
+		},
+		func(ctx context.Context, testContext testutils.TestContext) {
+			st := testContext.State
+			machineServices := testutils.NewMachineServices(t, st)
+
+			cluster, _ := createCluster(ctx, t, st, machineServices, "rotate-etcd-ca-no-etcd", 1, 1,
+				options.Modify(func(res *omni.Cluster) error {
+					res.TypedSpec().Value.KubernetesVersion = ""
+					res.TypedSpec().Value.Features = &specs.ClusterSpec_Features{Kubernetes: specs.FeatureState_FEATURE_STATE_DISABLED}
+
+					return nil
+				}),
+			)
+
+			rtestutils.AssertResource(ctx, t, st, cluster.Metadata().ID(), func(res *omni.ClusterSecretsRotationStatus, assertion *assert.Assertions) {
+				assertion.Equal(specs.SecretRotationSpec_OK, res.TypedSpec().Value.Phase)
+			})
+
+			require.NoError(t, st.Create(ctx, omni.NewRotateEtcdCA(cluster.Metadata().ID())))
 
 			assert.Never(t, func() bool {
 				rotationStatus, err := safe.ReaderGetByID[*omni.ClusterSecretsRotationStatus](ctx, st, cluster.Metadata().ID())

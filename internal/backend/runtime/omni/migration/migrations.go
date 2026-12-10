@@ -725,15 +725,15 @@ func fillLinkTalosVersions(ctx context.Context, st state.State, logger *zap.Logg
 func setKubernetesEnabledOnStatuses(ctx context.Context, st state.State, logger *zap.Logger, _ migrationContext) error {
 	// the controllers (e.g. the load balancer one) read the feature from the statuses:
 	// set it right away, so that nothing considers the existing clusters as running without Kubernetes until the statuses are reconciled
-	if err := enableKubernetesOnStatuses(ctx, st, func(res *omni.ClusterStatus) { res.TypedSpec().Value.KubernetesEnabled = true }); err != nil {
+	if err := updateResources(ctx, st, func(res *omni.ClusterStatus) { res.TypedSpec().Value.KubernetesEnabled = true }); err != nil {
 		return err
 	}
 
-	if err := enableKubernetesOnStatuses(ctx, st, func(res *omni.MachineSetStatus) { res.TypedSpec().Value.KubernetesEnabled = true }); err != nil {
+	if err := updateResources(ctx, st, func(res *omni.MachineSetStatus) { res.TypedSpec().Value.KubernetesEnabled = true }); err != nil {
 		return err
 	}
 
-	if err := enableKubernetesOnStatuses(ctx, st, func(res *omni.ClusterMachineStatus) { res.TypedSpec().Value.KubernetesEnabled = true }); err != nil {
+	if err := updateResources(ctx, st, func(res *omni.ClusterMachineStatus) { res.TypedSpec().Value.KubernetesEnabled = true }); err != nil {
 		return err
 	}
 
@@ -742,7 +742,7 @@ func setKubernetesEnabledOnStatuses(ctx context.Context, st state.State, logger 
 	return nil
 }
 
-func enableKubernetesOnStatuses[T generic.ResourceWithRD](ctx context.Context, st state.State, enable func(T)) error {
+func updateResources[T generic.ResourceWithRD](ctx context.Context, st state.State, enable func(T)) error {
 	items, err := safe.ReaderListAll[T](ctx, st)
 	if err != nil {
 		return err
@@ -754,7 +754,7 @@ func enableKubernetesOnStatuses[T generic.ResourceWithRD](ctx context.Context, s
 
 			return nil
 		}, state.WithUpdateOwner(item.Metadata().Owner()), state.WithExpectedPhaseAny()); err != nil && !state.IsNotFoundError(err) {
-			return fmt.Errorf("failed to enable the Kubernetes feature on %s: %w", item.Metadata(), err)
+			return fmt.Errorf("failed to update the feature flags on %s: %w", item.Metadata(), err)
 		}
 	}
 
@@ -796,6 +796,84 @@ func clusterConfigVersionsToContracts(ctx context.Context, st state.State, logge
 	}
 
 	logger.Info("set the Talos config contracts on the cluster config versions", zap.Int("count", updated))
+
+	return nil
+}
+
+// setEtcdEnabledOnStatuses sets the etcd feature flag on the existing statuses.
+//
+// The flag didn't exist before: etcd runs on the control planes of every cluster which runs Kubernetes,
+// and the Kubernetes flag is already set on the statuses by setKubernetesEnabledOnStatuses or by the controllers.
+func setEtcdEnabledOnStatuses(ctx context.Context, st state.State, logger *zap.Logger, _ migrationContext) error {
+	// the controllers read the feature from the statuses: set it right away, so that nothing considers
+	// the existing control planes as running without etcd until the statuses are reconciled
+	if err := updateResources(ctx, st, func(res *omni.ClusterStatus) {
+		res.TypedSpec().Value.EtcdEnabled = res.TypedSpec().Value.KubernetesEnabled
+	}); err != nil {
+		return err
+	}
+
+	if err := updateResources(ctx, st, func(res *omni.MachineSetStatus) {
+		res.TypedSpec().Value.EtcdEnabled = res.TypedSpec().Value.KubernetesEnabled && isControlPlane(res)
+	}); err != nil {
+		return err
+	}
+
+	if err := updateResources(ctx, st, func(res *omni.ClusterMachineStatus) {
+		res.TypedSpec().Value.EtcdEnabled = res.TypedSpec().Value.KubernetesEnabled && isControlPlane(res)
+	}); err != nil {
+		return err
+	}
+
+	logger.Info("set the etcd feature flag on the statuses")
+
+	return nil
+}
+
+// isControlPlane returns true if the resource belongs to a control plane machine or machine set: only they run etcd.
+func isControlPlane(res resource.Resource) bool {
+	_, ok := res.Metadata().Labels().Get(omni.LabelControlPlaneRole)
+
+	return ok
+}
+
+// setFeatureFlagsOnSecrets sets the Kubernetes and etcd feature flags on the existing cluster and cluster machine secrets.
+//
+// The cluster secrets only had the Kubernetes flag: etcd is disabled together with Kubernetes, so the bundles without Kubernetes have no etcd PKI either.
+// The cluster machine secrets are copies of the cluster ones, so they get the flags of their cluster.
+func setFeatureFlagsOnSecrets(ctx context.Context, st state.State, logger *zap.Logger, _ migrationContext) error {
+	if err := updateResources(ctx, st, func(res *omni.ClusterSecrets) {
+		res.TypedSpec().Value.EtcdDisabled = res.TypedSpec().Value.KubernetesDisabled
+	}); err != nil {
+		return err
+	}
+
+	clusterSecrets, err := safe.ReaderListAll[*omni.ClusterSecrets](ctx, st)
+	if err != nil {
+		return err
+	}
+
+	secretsByCluster := make(map[resource.ID]*omni.ClusterSecrets, clusterSecrets.Len())
+
+	for secrets := range clusterSecrets.All() {
+		secretsByCluster[secrets.Metadata().ID()] = secrets
+	}
+
+	if err = updateResources(ctx, st, func(res *omni.ClusterMachineSecrets) {
+		clusterName, _ := res.Metadata().Labels().Get(omni.LabelCluster)
+
+		secrets, ok := secretsByCluster[clusterName]
+		if !ok {
+			return
+		}
+
+		res.TypedSpec().Value.KubernetesDisabled = secrets.TypedSpec().Value.KubernetesDisabled
+		res.TypedSpec().Value.EtcdDisabled = secrets.TypedSpec().Value.EtcdDisabled
+	}); err != nil {
+		return err
+	}
+
+	logger.Info("set the Kubernetes and etcd feature flags on the secrets")
 
 	return nil
 }
