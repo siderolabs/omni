@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/go-multierror"
 
 	"github.com/siderolabs/omni/client/api/omni/specs"
+	"github.com/siderolabs/omni/client/pkg/access"
 	"github.com/siderolabs/omni/client/pkg/access/role"
 	"github.com/siderolabs/omni/client/pkg/cosi/labels"
 	"github.com/siderolabs/omni/client/pkg/omni/resources"
@@ -248,6 +249,12 @@ func Check(accessPolicy *auth.AccessPolicy, clusterMD, identityMD *resource.Meta
 
 	if clusterMD == nil {
 		return CheckResult{}, errors.New("no cluster metadata")
+	}
+
+	// The access of an infra provider is decided separately from the roles, by the infra provider state.
+	// So a provider gets nothing from the access policy, also from a rule which matches every identity.
+	if sa, isServiceAccount := access.ParseServiceAccountFromFullID(identityMD.ID()); isServiceAccount && sa.IsInfraProvider {
+		return CheckResult{Role: role.None}, nil
 	}
 
 	accessPolicySpec := accessPolicy.TypedSpec().Value
