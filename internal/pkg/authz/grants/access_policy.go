@@ -13,6 +13,7 @@ import (
 	"github.com/cosi-project/runtime/pkg/resource"
 
 	"github.com/siderolabs/omni/client/api/omni/specs"
+	"github.com/siderolabs/omni/client/pkg/access"
 	"github.com/siderolabs/omni/client/pkg/access/role"
 	"github.com/siderolabs/omni/client/pkg/cosi/labels"
 	"github.com/siderolabs/omni/internal/pkg/authz"
@@ -25,7 +26,15 @@ const groupPrefix = "group/"
 //
 // Every rule which matches the identity becomes grants on the clusters of the rule: a rule with the preset Reader
 // gives cluster-viewer and workload-proxy-user, a rule with Operator or Admin adds cluster-manager.
+//
+// An infra provider gets no grants, also from a rule which matches every identity.
 func FromAccessPolicy(policy *specs.AccessPolicySpec, identity *resource.Metadata) ([]authz.Grant, error) {
+	// The access of an infra provider is decided separately from the roles and grants: by the infra provider state
+	// (the infraprovider package) and by the resource type table. So a provider gets nothing from the access policy.
+	if sa, isServiceAccount := access.ParseServiceAccountFromFullID(identity.ID()); isServiceAccount && sa.IsInfraProvider {
+		return nil, nil
+	}
+
 	var grants []authz.Grant
 
 	for _, rule := range policy.GetRules() {

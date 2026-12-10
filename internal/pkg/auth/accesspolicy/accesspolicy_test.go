@@ -101,6 +101,40 @@ func TestCheck(t *testing.T) {
 	assert.Empty(t, checkResult.KubernetesImpersonateGroups)
 }
 
+// TestCheckInfraProvider checks that a rule which matches every identity gives nothing to an infra provider.
+func TestCheckInfraProvider(t *testing.T) {
+	accessPolicy := auth.NewAccessPolicy()
+
+	accessPolicy.TypedSpec().Value.UserGroups = map[string]*specs.AccessPolicyUserGroup{
+		"everyone": {Users: []*specs.AccessPolicyUserGroup_User{{Match: "*"}}},
+	}
+
+	accessPolicy.TypedSpec().Value.Rules = []*specs.AccessPolicyRule{
+		{
+			Users:    []string{"group/everyone"},
+			Clusters: []string{"dev"},
+			Role:     string(role.Operator),
+			Kubernetes: &specs.AccessPolicyRule_Kubernetes{
+				Impersonate: &specs.AccessPolicyRule_Kubernetes_Impersonate{Groups: []string{"developers"}},
+			},
+		},
+	}
+
+	cluster := omni.NewCluster("dev").Metadata()
+
+	for _, identity := range []string{"user@example.org", "ci@serviceaccount.omni.sidero.dev"} {
+		checkResult, err := accesspolicy.Check(accessPolicy, cluster, auth.NewIdentity(identity).Metadata())
+		require.NoError(t, err)
+		assert.Equal(t, role.Operator, checkResult.Role, identity)
+		assert.Equal(t, []string{"developers"}, checkResult.KubernetesImpersonateGroups, identity)
+	}
+
+	checkResult, err := accesspolicy.Check(accessPolicy, cluster, auth.NewIdentity("aws-1@infra-provider.serviceaccount.omni.sidero.dev").Metadata())
+	require.NoError(t, err)
+	assert.Equal(t, role.None, checkResult.Role)
+	assert.Empty(t, checkResult.KubernetesImpersonateGroups)
+}
+
 func TestValidateFailingTests(t *testing.T) {
 	accessPolicy := getAccessPolicy(t, aclValidRaw)
 
