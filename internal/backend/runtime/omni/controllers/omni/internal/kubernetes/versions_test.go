@@ -49,6 +49,13 @@ func TestCalculateUpgradeVersions(t *testing.T) {
 			currentVersion: "1.22.1", // upgrade path only to 1.23, but Talos 1.3 doesn't support it
 			expected:       nil,
 		},
+		{
+			name:           "pre-release to release",
+			talosVersion:   "1.15.0",
+			compatibleK8s:  []string{"1.37.4", "1.38.0-rc.0", "1.38.0-rc.1", "1.38.0"},
+			currentVersion: "1.38.0-rc.1",
+			expected:       []string{"1.38.0-rc.0", "1.38.0"},
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()

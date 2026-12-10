@@ -644,6 +644,17 @@ func (s *Features) SetEnableConfigDataCompression(v bool) {
 	s.EnableConfigDataCompression = &v
 }
 
+func (s *Features) GetEnableKubernetesPreReleaseVersions() bool {
+	if s == nil || s.EnableKubernetesPreReleaseVersions == nil {
+		return *new(bool)
+	}
+	return *s.EnableKubernetesPreReleaseVersions
+}
+
+func (s *Features) SetEnableKubernetesPreReleaseVersions(v bool) {
+	s.EnableKubernetesPreReleaseVersions = &v
+}
+
 func (s *Features) GetEnableTalosPreReleaseVersions() bool {
 	if s == nil || s.EnableTalosPreReleaseVersions == nil {
 		return *new(bool)

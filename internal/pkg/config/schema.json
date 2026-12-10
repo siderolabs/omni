@@ -1986,6 +1986,11 @@
           "x-cli-flag": "enable-talos-pre-release-versions",
           "type": "boolean"
         },
+        "enableKubernetesPreReleaseVersions": {
+          "description": "EnableKubernetesPreReleaseVersions controls whether pre-release Kubernetes versions (e.g., release candidates, betas) are available for selection when creating/upgrading clusters.",
+          "x-cli-flag": "enable-kubernetes-pre-release-versions",
+          "type": "boolean"
+        },
         "enableBreakGlassConfigs": {
           "description": "EnableBreakGlassConfigs controls whether break-glass machine configurations are enabled. Break-glass configs allow direct access to the machines without going through Omni. Recommended to be disabled.",
           "x-cli-flag": "enable-break-glass-configs",

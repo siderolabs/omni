@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -236,4 +237,57 @@ func TestFetchTalosVersions(t *testing.T) {
 		assert.Equal(t, secondaryURL, versionToFactory["1.13.5"].FactoryURL) // no primary result to overwrite it
 		assert.Equal(t, secondaryURL, versionToFactory["1.14.0"].FactoryURL)
 	})
+}
+
+func TestFilterKubernetesVersions(t *testing.T) {
+	t.Parallel()
+
+	registryTags := []string{
+		"v1.22.9",      // below the minimum discovered version
+		"v1.37.0-rc.1", // pre-release of an older minor
+		"v1.37.2",
+		"v1.38.0-alpha.1",
+		"v1.38.0-beta.0",
+		"v1.38.0-rc.0",
+		"v1.38.0-rc.1",
+		"v1.38.0-rc.1.5", // malformed pre-release: too many parts
+		"v1.38.0-foo.1",  // unknown pre-release kind
+		"v1.38.0-rc.x",   // non-numeric pre-release counter
+		"v1.38.0",
+		"not-a-version",
+	}
+
+	for _, tc := range []struct {
+		name     string
+		tags     []string
+		expected []string
+		enabled  bool
+	}{
+		{
+			name:     "pre-releases disabled",
+			tags:     registryTags,
+			enabled:  false,
+			expected: []string{"1.37.2", "1.38.0"},
+		},
+		{
+			name:     "pre-releases enabled",
+			tags:     registryTags,
+			enabled:  true,
+			expected: []string{"1.37.2", "1.38.0-alpha.1", "1.38.0-beta.0", "1.38.0-rc.0", "1.38.0-rc.1", "1.38.0"},
+		},
+		{
+			name:     "pre-releases enabled, next minor started",
+			tags:     append(slices.Clone(registryTags), "v1.39.0-alpha.0"),
+			enabled:  true,
+			expected: []string{"1.37.2", "1.38.0", "1.39.0-alpha.0"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctrl := omni.NewVersionsController(nil, nil, false, tc.enabled, "")
+
+			assert.Equal(t, tc.expected, ctrl.FilterKubernetesVersions(tc.tags))
+		})
+	}
 }

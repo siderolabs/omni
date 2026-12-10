@@ -86,6 +86,12 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 			return nil
 		}
 
+		// the running version might be gone from the list, e.g., an outdated pre-release
+		if currentKubernetesVersion == res.TypedSpec().Value.KubernetesVersion &&
+			kubernetesSupportedWithTalos(res.TypedSpec().Value.KubernetesVersion, res.TypedSpec().Value.TalosVersion) {
+			return nil
+		}
+
 		return fmt.Errorf("invalid kubernetes version %q: is not compatible with talos version %q", res.TypedSpec().Value.KubernetesVersion, res.TypedSpec().Value.TalosVersion)
 	}
 

@@ -14,6 +14,8 @@ import (
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/siderolabs/go-kubernetes/kubernetes/upgrade"
+	"github.com/siderolabs/talos/pkg/machinery/api/machine"
+	"github.com/siderolabs/talos/pkg/machinery/compatibility"
 
 	"github.com/siderolabs/omni/client/api/omni/specs"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
@@ -262,4 +264,18 @@ func kubernetesUpgradeInProgress(ctx context.Context, st state.State, cluster *o
 
 	// the status controller might not have picked up the version update yet
 	return cluster.TypedSpec().Value.KubernetesVersion != lastUpgradeVersion, nil
+}
+
+func kubernetesSupportedWithTalos(kubernetesVersion, talosVersion string) bool {
+	k8sVersion, err := compatibility.ParseKubernetesVersion(kubernetesVersion)
+	if err != nil {
+		return false
+	}
+
+	talos, err := compatibility.ParseTalosVersion(&machine.VersionInfo{Tag: talosVersion})
+	if err != nil {
+		return false
+	}
+
+	return k8sVersion.SupportedWith(talos) == nil
 }

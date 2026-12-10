@@ -27,6 +27,10 @@ func ForAllCompatibleVersions(
 	return forAllCompatibleVersions(talosVersions, k8sVersions, fn)
 }
 
+func (ctrl *VersionsController) FilterKubernetesVersions(versions []string) []string {
+	return ctrl.filterKubernetesVersions(versions)
+}
+
 func GetMachineSetNodeSortFunction(machineStatuses map[resource.ID]*system.ResourceLabels[*omni.MachineStatus]) func(a, b *omni.MachineSetNode) int {
 	return getSortFunction(machineStatuses)
 }

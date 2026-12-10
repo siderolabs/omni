@@ -94,6 +94,8 @@ func TestClusterValidation(t *testing.T) { //nolint:gocognit,maintidx
 		{"1.4.0", []string{"1.27.0", "1.27.1"}, false, false},
 		{"1.5.0", []string{"1.28.0", "1.28.1", "1.29.0", "1.30.0", "1.30.1", "1.30.2"}, false, false},
 		{"1.5.1", []string{"1.28.0", "1.28.1", "1.29.0", "1.30.0", "1.30.1", "1.30.2"}, false, false},
+		{"1.10.0", []string{"1.33.0"}, false, false},
+		{"1.10.1", []string{"1.33.0"}, false, false},
 		{"1.14.0", []string{"1.30.0", "1.30.1", "1.30.2"}, false, true},
 	} {
 		talosVersion := omnires.NewTalosVersion(prep.version)
@@ -267,12 +269,23 @@ func TestClusterValidation(t *testing.T) { //nolint:gocognit,maintidx
 				name: "incompatible update no k8s update",
 				from: defaultVersions,
 				to: clusterVersions{
-					talosVersion:      "1.5.0",
+					talosVersion:      "1.10.0",
 					kubernetesVersion: defaultVersions.kubernetesVersion,
 				},
 				shouldFail:    true,
 				errorIs:       validated.IsValidationError,
 				errorContains: "invalid kubernetes version",
+			},
+			{
+				name: "talos update with an outdated kubernetes pre-release",
+				from: clusterVersions{
+					talosVersion:      "1.10.0",
+					kubernetesVersion: "1.33.0-rc.1",
+				},
+				to: clusterVersions{
+					talosVersion:      "1.10.1",
+					kubernetesVersion: "1.33.0-rc.1",
+				},
 			},
 			{
 				name: "invalid talos kubernetes upgrade",
