@@ -213,7 +213,7 @@ func (s *Rotator) createInitialStage(currentPhase specs.SecretRotationSpec_Phase
 
 		secretsToCreate := s.toCreate(cmStatusesMap, cmSecretsMap)
 		for _, clusterMachineStatus := range secretsToCreate {
-			if err = s.modifyClusterMachineSecret(ctx, r, logger, secretsBundle, clusterMachineStatus, nil); err != nil {
+			if err = s.modifyClusterMachineSecret(ctx, r, logger, secretsBundle, clusterSecretsFeatures(clusterSecrets), clusterMachineStatus, nil); err != nil {
 				return err
 			}
 		}
@@ -474,7 +474,7 @@ func (s *Rotator) handleClusterMachineScaling(
 			s.prepareCMSecretsForSecretRotation(secretRotation, secretsBundle, rotation, currentPhase)
 		}
 
-		if err = s.modifyClusterMachineSecret(ctx, r, logger, secretsBundle, cmStatus, rotation); err != nil {
+		if err = s.modifyClusterMachineSecret(ctx, r, logger, secretsBundle, clusterSecretsFeatures(clusterSecrets), cmStatus, rotation); err != nil {
 			return err
 		}
 	}
@@ -643,7 +643,20 @@ func (s *Rotator) destroyClusterMachineSecret(ctx context.Context, r controller.
 	return r.RemoveFinalizer(ctx, omni.NewClusterMachineStatus(machineID).Metadata(), RotationStatusControllerName)
 }
 
-func (s *Rotator) modifyClusterMachineSecret(ctx context.Context, r controller.ReaderWriter, _ *zap.Logger, secretsBundle *talossecrets.Bundle,
+// secretsFeatures tells which PKI the secrets bundle has.
+type secretsFeatures struct {
+	kubernetesDisabled bool
+	etcdDisabled       bool
+}
+
+func clusterSecretsFeatures(clusterSecrets *omni.ClusterSecrets) secretsFeatures {
+	return secretsFeatures{
+		kubernetesDisabled: clusterSecrets.TypedSpec().Value.KubernetesDisabled,
+		etcdDisabled:       clusterSecrets.TypedSpec().Value.EtcdDisabled,
+	}
+}
+
+func (s *Rotator) modifyClusterMachineSecret(ctx context.Context, r controller.ReaderWriter, _ *zap.Logger, secretsBundle *talossecrets.Bundle, features secretsFeatures,
 	clusterMachineStatus *omni.ClusterMachineStatus, rotation *specs.ClusterMachineSecretsSpec_Rotation,
 ) error {
 	data, err := json.Marshal(secretsBundle)
@@ -656,6 +669,8 @@ func (s *Rotator) modifyClusterMachineSecret(ctx context.Context, r controller.R
 			helpers.CopyLabels(clusterMachineStatus, res, omni.LabelCluster, omni.LabelMachineSet, omni.LabelWorkerRole, omni.LabelControlPlaneRole)
 			res.TypedSpec().Value.Data = data
 			res.TypedSpec().Value.Rotation = rotation
+			res.TypedSpec().Value.KubernetesDisabled = features.kubernetesDisabled
+			res.TypedSpec().Value.EtcdDisabled = features.etcdDisabled
 
 			return nil
 		}); err != nil {
@@ -695,7 +710,13 @@ func (s *Rotator) rotateClusterMachineSecrets(
 	logger.Info("rotating machine secret", zap.String("machine", cmStatus.Metadata().ID()),
 		zap.String("phase", rotation.Phase.String()), zap.String("component", rotation.Component.String()))
 
-	if err = s.modifyClusterMachineSecret(ctx, r, logger, secretsBundle, cmStatus, rotation); err != nil {
+	// the rotation doesn't change which PKI the secrets have
+	features := secretsFeatures{
+		kubernetesDisabled: cmSecrets.TypedSpec().Value.KubernetesDisabled,
+		etcdDisabled:       cmSecrets.TypedSpec().Value.EtcdDisabled,
+	}
+
+	if err = s.modifyClusterMachineSecret(ctx, r, logger, secretsBundle, features, cmStatus, rotation); err != nil {
 		return err
 	}
 

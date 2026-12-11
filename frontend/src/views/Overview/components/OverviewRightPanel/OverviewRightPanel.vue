@@ -48,7 +48,13 @@ import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import type { BackupsStatus } from '@/methods'
 import { downloadKubeconfig, downloadTalosconfig, majorMinorVersion } from '@/methods'
 import { useClusterPermissions } from '@/methods/auth'
-import { triggerEtcdBackup, updateClusterLock } from '@/methods/cluster'
+import {
+  clusterKind,
+  clusterRunsEtcd,
+  clusterRunsKubernetes,
+  triggerEtcdBackup,
+  updateClusterLock,
+} from '@/methods/cluster'
 import { useFeatures } from '@/methods/features'
 import { controlPlaneMachineSetId } from '@/methods/machineset'
 import { formatISO } from '@/methods/time'
@@ -100,7 +106,16 @@ const { data: clusterStatus } = useResourceWatch<ClusterStatusSpec>(() => ({
   },
 }))
 
+// wait for the status: a host pool has no Kubernetes and etcd, so don't show or watch them while it loads
+const kubernetesEnabled = computed(
+  () => !!clusterStatus.value && clusterRunsKubernetes(clusterStatus.value),
+)
+const etcdEnabled = computed(() => !!clusterStatus.value && clusterRunsEtcd(clusterStatus.value))
+// a cluster without Kubernetes is a host pool
+const kind = computed(() => clusterKind(clusterStatus.value))
+
 const { data: backupStatus } = useResourceWatch<EtcdBackupStatusSpec>(() => ({
+  skip: !etcdEnabled.value,
   runtime: Runtime.Omni,
   resource: {
     namespace: MetricsNamespace,
@@ -110,6 +125,7 @@ const { data: backupStatus } = useResourceWatch<EtcdBackupStatusSpec>(() => ({
 }))
 
 const { data: controlPlaneStatus } = useResourceWatch<ControlPlaneStatusSpec>(() => ({
+  skip: !etcdEnabled.value,
   runtime: Runtime.Omni,
   resource: {
     namespace: DefaultNamespace,
@@ -119,6 +135,7 @@ const { data: controlPlaneStatus } = useResourceWatch<ControlPlaneStatusSpec>(()
 }))
 
 const { data: kubernetesStatus } = useResourceWatch<KubernetesStatusSpec>(() => ({
+  skip: !kubernetesEnabled.value,
   runtime: Runtime.Omni,
   resource: {
     namespace: DefaultNamespace,
@@ -302,7 +319,7 @@ const updateLock = async (lock: boolean) => {
 
     unlockModalOpen.value = false
   } catch (e) {
-    showError('Failed To Update Cluster Lock', e.message)
+    showError(`Failed To Update ${kind.value} Lock`, e.message)
   } finally {
     updatingLock.value = false
   }
@@ -476,7 +493,7 @@ const exportClusterTemplateModalOpen = ref(false)
 <template>
   <div class="min-w-67 rounded border border-border-default bg-surface-card py-base">
     <div class="flex flex-col gap-compact px-compact lg:px-base">
-      <h3 class="text-sm text-content-default">Cluster Details</h3>
+      <h3 class="text-sm text-content-default">{{ kind }} Details</h3>
       <ManagedByTemplatesWarning warning-style="short" />
       <OverviewRightPanelItem
         v-if="clusterStatus?.metadata.created"
@@ -593,7 +610,10 @@ const exportClusterTemplateModalOpen = ref(false)
           :applied="appliedVersionContract?.version"
         />
       </OverviewRightPanelItem>
-      <OverviewRightPanelItem v-if="kubernetesUpgradeStatus" name="Kubernetes Version">
+      <OverviewRightPanelItem
+        v-if="kubernetesEnabled && kubernetesUpgradeStatus"
+        name="Kubernetes Version"
+      >
         <div>{{ kubernetesVersion }}</div>
         <Tooltip
           v-if="newKubernetesVersionsAvailable?.length"
@@ -622,58 +642,64 @@ const exportClusterTemplateModalOpen = ref(false)
       </OverviewRightPanelItem>
     </div>
     <template v-if="clusterStatus?.spec">
-      <div class="my-snug h-px bg-surface-hover" />
-      <div class="flex flex-col gap-compact px-compact lg:px-base">
-        <h3 class="text-sm text-content-default">Control Plane</h3>
-        <OverviewRightPanelItem name="Ready">
-          <span :class="clusterStatus.spec.controlplaneReady ? '' : 'text-status-danger-text'">
-            {{ clusterStatus.spec.controlplaneReady ? 'Yes' : 'No' }}
-          </span>
-        </OverviewRightPanelItem>
-        <OverviewRightPanelItem v-if="clusterStatus.metadata.created" name="Last Backup">
-          <div v-if="startingEtcdBackup" class="flex gap-micro">
-            Starting...
-            <TSpinner class="h-4 w-4" />
-          </div>
-          <template v-else>
-            <Tooltip v-if="lastBackupError">
-              <template #description>
-                <div class="max-w-lg wrap-break-word">{{ lastBackupError }}</div>
-              </template>
-              <TIcon class="h-4 w-4 text-status-warning-default" icon="exclamation-triangle" />
-            </Tooltip>
-            {{ backupTime }}
-            <Tooltip v-if="etcdBackups?.enabled" description="Trigger Etcd Backup">
-              <TIcon
-                class="h-4 w-4 cursor-pointer text-status-success-text"
-                icon="play-circle"
-                @click="runEtcdBackup"
-              />
-            </Tooltip>
-          </template>
-        </OverviewRightPanelItem>
-        <OverviewRightPanelCondition
-          v-for="condition in controlPlaneStatus?.spec.conditions"
-          :key="condition.type?.toString()"
-          :condition="condition"
-        />
-      </div>
-      <div class="my-snug h-px bg-surface-hover" />
-      <div class="flex flex-col gap-compact px-compact lg:px-base">
-        <h3 class="text-sm text-content-default">Kubernetes</h3>
-        <OverviewRightPanelItem
-          name="API Available"
-          :value="clusterStatus.spec.kubernetesAPIReady ? 'Yes' : 'No'"
-        />
-        <OverviewRightPanelItem
-          v-if="kubernetesStatus && kubernetesStatus.spec.nodes"
-          name="Nodes"
-          :value="kubernetesStatus.spec.nodes.length ?? 0"
-        />
-      </div>
+      <!-- the control plane runs etcd, it's what the conditions and backups below are about -->
+      <template v-if="etcdEnabled">
+        <div class="my-snug h-px bg-surface-hover" />
+        <div class="flex flex-col gap-compact px-compact lg:px-base">
+          <h3 class="text-sm text-content-default">Control Plane</h3>
+          <OverviewRightPanelItem name="Ready">
+            <span :class="clusterStatus.spec.controlplaneReady ? '' : 'text-status-danger-text'">
+              {{ clusterStatus.spec.controlplaneReady ? 'Yes' : 'No' }}
+            </span>
+          </OverviewRightPanelItem>
+          <OverviewRightPanelItem v-if="clusterStatus.metadata.created" name="Last Backup">
+            <div v-if="startingEtcdBackup" class="flex gap-micro">
+              Starting...
+              <TSpinner class="h-4 w-4" />
+            </div>
+            <template v-else>
+              <Tooltip v-if="lastBackupError">
+                <template #description>
+                  <div class="max-w-lg wrap-break-word">{{ lastBackupError }}</div>
+                </template>
+                <TIcon class="h-4 w-4 text-status-warning-default" icon="exclamation-triangle" />
+              </Tooltip>
+              {{ backupTime }}
+              <Tooltip v-if="etcdBackups?.enabled" description="Trigger Etcd Backup">
+                <TIcon
+                  class="h-4 w-4 cursor-pointer text-status-success-text"
+                  icon="play-circle"
+                  @click="runEtcdBackup"
+                />
+              </Tooltip>
+            </template>
+          </OverviewRightPanelItem>
+          <OverviewRightPanelCondition
+            v-for="condition in controlPlaneStatus?.spec.conditions"
+            :key="condition.type?.toString()"
+            :condition="condition"
+          />
+        </div>
+      </template>
+      <template v-if="kubernetesEnabled">
+        <div class="my-snug h-px bg-surface-hover" />
+        <div class="flex flex-col gap-compact px-compact lg:px-base">
+          <h3 class="text-sm text-content-default">Kubernetes</h3>
+          <OverviewRightPanelItem
+            name="API Available"
+            :value="clusterStatus.spec.kubernetesAPIReady ? 'Yes' : 'No'"
+          />
+          <OverviewRightPanelItem
+            v-if="kubernetesStatus && kubernetesStatus.spec.nodes"
+            name="Nodes"
+            :value="kubernetesStatus.spec.nodes.length ?? 0"
+          />
+        </div>
+      </template>
       <div class="my-snug h-px bg-surface-hover" />
       <div class="flex flex-col gap-compact px-compact lg:px-base">
         <TButton
+          v-if="kubernetesEnabled"
           :disabled="!canDownloadKubeconfig"
           variant="primary"
           icon="kube-config"
@@ -719,7 +745,7 @@ const exportClusterTemplateModalOpen = ref(false)
           icon-position="left"
           @click="exportClusterTemplateModalOpen = true"
         >
-          Export Cluster Template
+          Export {{ kind }} Template
         </TButton>
       </div>
       <div class="my-snug h-px bg-surface-hover" />
@@ -727,7 +753,7 @@ const exportClusterTemplateModalOpen = ref(false)
         <Tooltip
           class="grow"
           :disabled="!locked"
-          description="Cluster scaling is disabled when the cluster is locked."
+          :description="`${kind} scaling is disabled when the ${kind.toLowerCase()} is locked.`"
         >
           <TButton
             is="router-link"
@@ -740,11 +766,12 @@ const exportClusterTemplateModalOpen = ref(false)
               params: { cluster: clusterId },
             }"
           >
-            Cluster Scaling
+            {{ kind }} Scaling
           </TButton>
         </Tooltip>
 
         <Tooltip
+          v-if="kubernetesEnabled"
           class="grow"
           :disabled="!kubernetesUpdateDisabledReason"
           :description="kubernetesUpdateDisabledReason"
@@ -815,13 +842,13 @@ const exportClusterTemplateModalOpen = ref(false)
           icon-position="left"
           @click="onLockClick"
         >
-          {{ locked ? 'Unlock Cluster' : 'Lock Cluster' }}
+          {{ locked ? `Unlock ${kind}` : `Lock ${kind}` }}
         </TButton>
 
         <Tooltip
           class="grow"
           :disabled="!locked"
-          description="Cluster deletion is disabled when the cluster is locked."
+          :description="`${kind} deletion is disabled when the ${kind.toLowerCase()} is locked.`"
         >
           <TButton
             class="text-status-danger-text"
@@ -832,14 +859,14 @@ const exportClusterTemplateModalOpen = ref(false)
             aria-haspopup="dialog"
             @click="clusterDestroyModalOpen = true"
           >
-            Destroy Cluster
+            Destroy {{ kind }}
           </TButton>
         </Tooltip>
 
         <DryRunUnlockModal
           v-model:open="unlockModalOpen"
-          :title="`Unlock cluster ${clusterId}?`"
-          action-label="Unlock cluster"
+          :title="`Unlock ${kind.toLowerCase()} ${clusterId}?`"
+          :action-label="`Unlock ${kind.toLowerCase()}`"
           :cluster-id="clusterId"
           :failures="failedDryRuns"
           :loading="updatingLock"
@@ -853,16 +880,19 @@ const exportClusterTemplateModalOpen = ref(false)
         <ClusterDestroy
           v-model:open="clusterDestroyModalOpen"
           :cluster-id="clusterStatus.metadata.id!"
+          :kind
         />
 
         <DownloadSupportBundleModal
           v-model:open="downloadSupportBundleModalOpen"
           :cluster-id="clusterStatus.metadata.id!"
+          :kind
         />
 
         <ExportClusterTemplateModal
           v-model:open="exportClusterTemplateModalOpen"
           :cluster-id="clusterStatus.metadata.id!"
+          :kind
         />
       </div>
     </template>

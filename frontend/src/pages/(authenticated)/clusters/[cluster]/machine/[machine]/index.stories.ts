@@ -100,6 +100,7 @@ const clusterMachine = (
     config_up_to_date: true,
     config_apply_status: ConfigApplyStatus.APPLIED,
     kubernetes_enabled: true,
+    etcd_enabled: true,
     ...spec,
   },
 })
@@ -469,5 +470,13 @@ export const TalosUnavailable: Story = {
   },
   beforeEach({ msw }) {
     msw.use(...handlers({ talosUp: false, link: machineStatusLink({ connected: false }) }))
+  },
+}
+
+/** A machine without Kubernetes: no Kubernetes card, and none of the node info from Kubernetes */
+export const WithoutKubernetes: Story = {
+  args: { clusterMachine: clusterMachine({ kubernetes_enabled: false, etcd_enabled: false }) },
+  beforeEach({ msw }) {
+    msw.use(...handlers({ containers, virtualMachines }))
   },
 }

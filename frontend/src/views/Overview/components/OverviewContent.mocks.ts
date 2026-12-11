@@ -203,6 +203,8 @@ export function createHandlers({
             available: true,
             controlplaneReady: true,
             kubernetesAPIReady: true,
+            kubernetes_enabled: true,
+            etcd_enabled: true,
             talos_version: TALOS_VERSION,
             initial_talos_version: TALOS_VERSION,
             config_version_contract: 'v1.9',

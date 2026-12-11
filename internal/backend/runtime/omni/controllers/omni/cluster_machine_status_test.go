@@ -174,14 +174,18 @@ func (suite *ClusterMachineStatusSuite) TestPendingUpgradeOnly() {
 func (suite *ClusterMachineStatusSuite) TestKubernetesEnabled() {
 	suite.setupStageTest(&machineapi.MachineStatusEvent{Stage: machineapi.MachineStatusEvent_RUNNING}, true)
 
-	assertKubernetesEnabled := func(expected bool) {
+	assertFeatures := func(expectedKubernetes, expectedEtcd bool) {
 		rtestutils.AssertResource(suite.ctx, suite.T(), suite.state, testID, func(res *omni.ClusterMachineStatus, assertion *assert.Assertions) {
 			_, noKubernetes := res.Metadata().Labels().Get(omni.LabelNoKubernetes)
 
-			assertion.Equal(!expected, noKubernetes)
-			assertion.Equal(expected, res.TypedSpec().Value.KubernetesEnabled)
+			assertion.Equal(!expectedKubernetes, noKubernetes)
+			assertion.Equal(expectedKubernetes, res.TypedSpec().Value.KubernetesEnabled)
+			assertion.Equal(expectedEtcd, res.TypedSpec().Value.EtcdEnabled)
 		})
 	}
+
+	// the machine is a worker, so it never runs etcd
+	assertKubernetesEnabled := func(expected bool) { assertFeatures(expected, false) }
 
 	// the machine without the label runs Kubernetes
 	assertKubernetesEnabled(true)
@@ -207,6 +211,28 @@ func (suite *ClusterMachineStatusSuite) TestKubernetesEnabled() {
 	)
 
 	assertKubernetesEnabled(true)
+
+	// a control plane runs etcd, unless it doesn't run Kubernetes
+	rmock.Mock[*omni.ClusterMachine](
+		suite.ctx, suite.T(), suite.state,
+		options.WithID(testID),
+		options.Modify(func(res *omni.ClusterMachine) error {
+			res.Metadata().Labels().Delete(omni.LabelWorkerRole)
+			res.Metadata().Labels().Set(omni.LabelControlPlaneRole, "")
+
+			return nil
+		}),
+	)
+
+	assertFeatures(true, true)
+
+	rmock.Mock[*omni.ClusterMachine](
+		suite.ctx, suite.T(), suite.state,
+		options.WithID(testID),
+		options.EmptyLabel(omni.LabelNoKubernetes),
+	)
+
+	assertFeatures(false, false)
 }
 
 func (suite *ClusterMachineStatusSuite) setupStageTest(machineStatusEvent *machineapi.MachineStatusEvent, connected bool) {

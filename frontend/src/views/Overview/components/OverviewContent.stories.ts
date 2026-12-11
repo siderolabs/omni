@@ -23,6 +23,7 @@ import {
   ClusterLocked,
   LabelCluster,
   LabelMachineSet,
+  LabelNoKubernetes,
   MachineLocked,
   UpdateLocked,
 } from '@/api/resources'
@@ -341,6 +342,44 @@ export const VersionContractMachineBehind: Story = {
       ...createHandlers({
         clusterStatus: { ...versionContractCluster, config_version_contract: 'v1.14' },
         machines,
+      }),
+    )
+  },
+}
+
+const machinesWithoutKubernetes = defaultMachines.map((machine) => ({
+  ...machine,
+  metadata: {
+    ...machine.metadata,
+    labels: { ...machine.metadata.labels, [LabelNoKubernetes]: '' },
+  },
+  spec: { ...machine.spec, kubernetes_enabled: false, etcd_enabled: false },
+}))
+
+/** A cluster without Kubernetes and etcd: no Kubernetes stats, versions, control plane or etcd backups */
+export const WithoutKubernetes: Story = {
+  beforeEach({ msw }) {
+    msw.use(
+      ...createHandlers({
+        clusterStatus: {
+          kubernetes_enabled: false,
+          etcd_enabled: false,
+          controlplaneReady: false,
+          kubernetesAPIReady: false,
+        },
+        machines: machinesWithoutKubernetes,
+      }),
+    )
+  },
+}
+
+/** A cluster running etcd without Kubernetes: the control plane and the etcd backups stay */
+export const EtcdWithoutKubernetes: Story = {
+  beforeEach({ msw }) {
+    msw.use(
+      ...createHandlers({
+        clusterStatus: { kubernetes_enabled: false, etcd_enabled: true, kubernetesAPIReady: false },
+        machines: machinesWithoutKubernetes,
       }),
     )
   },

@@ -12,7 +12,8 @@ import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { Runtime } from '@/api/common/omni.pb'
-import { kubernetes } from '@/api/resources'
+import type { ClusterStatusSpec } from '@/api/omni/specs/omni.pb'
+import { ClusterStatusType, DefaultNamespace, kubernetes } from '@/api/resources'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import Pagination from '@/components/Pagination/Pagination.vue'
@@ -21,6 +22,7 @@ import TSpinner from '@/components/Spinner/TSpinner.vue'
 import TAlert from '@/components/TAlert.vue'
 import TInput from '@/components/TInput/TInput.vue'
 import { TPodsViewFilterOptions } from '@/constants'
+import { clusterRunsKubernetes } from '@/methods/cluster'
 import { useTitle } from '@/methods/title'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 import TPodsItem from '@/views/Pods/TPodsItem.vue'
@@ -34,11 +36,28 @@ const searchOption = useRouteQuery('q', '')
 
 const filterOptions = Object.values(TPodsViewFilterOptions)
 
+const { data: clusterStatus, loading: clusterStatusLoading } = useResourceWatch<ClusterStatusSpec>(
+  () => ({
+    runtime: Runtime.Omni,
+    resource: {
+      type: ClusterStatusType,
+      namespace: DefaultNamespace,
+      id: route.params.cluster,
+    },
+  }),
+)
+
+// a host pool has no Kubernetes API to watch the pods in: wait for the status to tell
+const kubernetesEnabled = computed(
+  () => !!clusterStatus.value && clusterRunsKubernetes(clusterStatus.value),
+)
+
 const {
   data: items,
   loading,
   err,
 } = useResourceWatch<V1PodSpec, V1PodStatus>(() => ({
+  skip: !kubernetesEnabled.value,
   resource: { type: kubernetes.pod },
   runtime: Runtime.Kubernetes,
   context: {
@@ -99,7 +118,10 @@ useTitle('Pods')
   <PageContainer class="flex flex-col">
     <PageHeader title="All Pods" />
 
-    <TSpinner v-if="loading" class="size-6 self-center" />
+    <TSpinner v-if="loading || clusterStatusLoading" class="size-6 self-center" />
+    <TAlert v-else-if="!kubernetesEnabled" type="info" title="No Kubernetes">
+      This host pool doesn't run Kubernetes, so it has no pods.
+    </TAlert>
     <TAlert v-else-if="err" title="Failed to Fetch Data" type="error">{{ err }}.</TAlert>
     <TAlert v-else-if="!items.length" type="info" title="No Records">
       No entries of the requested resource type are found on the server.

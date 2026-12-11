@@ -13,7 +13,8 @@ import type {
   PodStatus as V1PodStatus,
 } from 'kubernetes-types/core/v1'
 
-import { kubernetes } from '@/api/resources'
+import type { ClusterStatusSpec } from '@/api/omni/specs/omni.pb'
+import { ClusterStatusType, DefaultNamespace, kubernetes } from '@/api/resources'
 import { TPodsViewFilterOptions } from '@/constants'
 
 import TPods from './pods.vue'
@@ -25,9 +26,21 @@ const meta: Meta<typeof TPods> = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+const clusterStatusHandler = (spec: ClusterStatusSpec) =>
+  createWatchStreamHandler<ClusterStatusSpec>({
+    expectedOptions: { namespace: DefaultNamespace, type: ClusterStatusType },
+    initialResources: [
+      {
+        spec,
+        metadata: { namespace: DefaultNamespace, type: ClusterStatusType, id: 'talos-default' },
+      },
+    ],
+  }).handler
+
 export const Data: Story = {
   beforeEach({ msw }) {
     msw.use(
+      clusterStatusHandler({ kubernetes_enabled: true }),
       createWatchStreamHandler<V1PodSpec, V1PodStatus>({
         expectedOptions: { type: kubernetes.pod },
         initialResources: () => {
@@ -81,6 +94,12 @@ export const Data: Story = {
 
 export const NoData: Story = {
   beforeEach({ msw }) {
-    msw.use(createWatchStreamHandler().handler)
+    msw.use(clusterStatusHandler({ kubernetes_enabled: true }), createWatchStreamHandler().handler)
+  },
+}
+
+export const WithoutKubernetes: Story = {
+  beforeEach({ msw }) {
+    msw.use(clusterStatusHandler({}))
   },
 }

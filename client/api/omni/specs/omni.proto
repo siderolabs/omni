@@ -618,6 +618,9 @@ message ClusterMachineStatusSpec {
 
   // VersionContract is copied from the cluster machine config status.
   string version_contract = 11;
+
+  // EtcdEnabled is true if the machine runs etcd.
+  bool etcd_enabled = 12;
 }
 
 // Machines counts the number of machines in a set including health status.
@@ -678,6 +681,9 @@ message ClusterStatusSpec {
 
   // KubernetesEnabled is true if the cluster runs Kubernetes.
   bool kubernetes_enabled = 14;
+
+  // EtcdEnabled is true if the cluster runs etcd.
+  bool etcd_enabled = 15;
 }
 
 // ClusterUUID keeps the UUID of the cluster.
@@ -880,6 +886,8 @@ message ClusterSecretsSpec {
   Certs extra_certs = 3;
   // KubernetesDisabled is set when the cluster doesn't run Kubernetes, so the secrets have no Kubernetes PKI.
   bool kubernetes_disabled = 4;
+  // EtcdDisabled is set when the cluster doesn't run etcd, so the secrets have no etcd PKI.
+  bool etcd_disabled = 5;
 }
 
 // ImportedClusterSecretsSpec describes imported cluster secrets.
@@ -1155,6 +1163,9 @@ message MachineSetStatusSpec {
 
   // KubernetesEnabled is true if the machines of the machine set run Kubernetes, unless a machine overrides it.
   bool kubernetes_enabled = 11;
+
+  // EtcdEnabled is true if the machines of the machine set run etcd, unless a machine overrides it.
+  bool etcd_enabled = 12;
 }
 
 // MachineSetConfigStatusSpec is the settings used by the MachineConfigStatus controller:
@@ -1997,6 +2008,10 @@ message ClusterMachineSecretsSpec {
 
   // Rotation holds the status of the ongoing secrets rotation.
   Rotation rotation = 2;
+  // KubernetesDisabled is set when the cluster doesn't run Kubernetes, so the secrets have no Kubernetes PKI.
+  bool kubernetes_disabled = 3;
+  // EtcdDisabled is set when the cluster doesn't run etcd, so the secrets have no etcd PKI.
+  bool etcd_disabled = 4;
 }
 
 // RotateKubernetesCASpec is used to initiate Kubernetes CA rotation.

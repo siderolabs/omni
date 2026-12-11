@@ -3673,8 +3673,10 @@ type ClusterMachineStatusSpec struct {
 	KubernetesEnabled bool `protobuf:"varint,10,opt,name=kubernetes_enabled,json=kubernetesEnabled,proto3" json:"kubernetes_enabled,omitempty"`
 	// VersionContract is copied from the cluster machine config status.
 	VersionContract string `protobuf:"bytes,11,opt,name=version_contract,json=versionContract,proto3" json:"version_contract,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// EtcdEnabled is true if the machine runs etcd.
+	EtcdEnabled   bool `protobuf:"varint,12,opt,name=etcd_enabled,json=etcdEnabled,proto3" json:"etcd_enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ClusterMachineStatusSpec) Reset() {
@@ -3775,6 +3777,13 @@ func (x *ClusterMachineStatusSpec) GetVersionContract() string {
 		return x.VersionContract
 	}
 	return ""
+}
+
+func (x *ClusterMachineStatusSpec) GetEtcdEnabled() bool {
+	if x != nil {
+		return x.EtcdEnabled
+	}
+	return false
 }
 
 // Machines counts the number of machines in a set including health status.
@@ -3879,8 +3888,10 @@ type ClusterStatusSpec struct {
 	ConfigVersionContract string `protobuf:"bytes,13,opt,name=config_version_contract,json=configVersionContract,proto3" json:"config_version_contract,omitempty"`
 	// KubernetesEnabled is true if the cluster runs Kubernetes.
 	KubernetesEnabled bool `protobuf:"varint,14,opt,name=kubernetes_enabled,json=kubernetesEnabled,proto3" json:"kubernetes_enabled,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// EtcdEnabled is true if the cluster runs etcd.
+	EtcdEnabled   bool `protobuf:"varint,15,opt,name=etcd_enabled,json=etcdEnabled,proto3" json:"etcd_enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ClusterStatusSpec) Reset() {
@@ -4007,6 +4018,13 @@ func (x *ClusterStatusSpec) GetConfigVersionContract() string {
 func (x *ClusterStatusSpec) GetKubernetesEnabled() bool {
 	if x != nil {
 		return x.KubernetesEnabled
+	}
+	return false
+}
+
+func (x *ClusterStatusSpec) GetEtcdEnabled() bool {
+	if x != nil {
+		return x.EtcdEnabled
 	}
 	return false
 }
@@ -4668,8 +4686,10 @@ type ClusterSecretsSpec struct {
 	ExtraCerts *ClusterSecretsSpec_Certs `protobuf:"bytes,3,opt,name=extra_certs,json=extraCerts,proto3" json:"extra_certs,omitempty"`
 	// KubernetesDisabled is set when the cluster doesn't run Kubernetes, so the secrets have no Kubernetes PKI.
 	KubernetesDisabled bool `protobuf:"varint,4,opt,name=kubernetes_disabled,json=kubernetesDisabled,proto3" json:"kubernetes_disabled,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// EtcdDisabled is set when the cluster doesn't run etcd, so the secrets have no etcd PKI.
+	EtcdDisabled  bool `protobuf:"varint,5,opt,name=etcd_disabled,json=etcdDisabled,proto3" json:"etcd_disabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ClusterSecretsSpec) Reset() {
@@ -4726,6 +4746,13 @@ func (x *ClusterSecretsSpec) GetExtraCerts() *ClusterSecretsSpec_Certs {
 func (x *ClusterSecretsSpec) GetKubernetesDisabled() bool {
 	if x != nil {
 		return x.KubernetesDisabled
+	}
+	return false
+}
+
+func (x *ClusterSecretsSpec) GetEtcdDisabled() bool {
+	if x != nil {
+		return x.EtcdDisabled
 	}
 	return false
 }
@@ -5478,8 +5505,10 @@ type MachineSetStatusSpec struct {
 	LockedUpdates uint32 `protobuf:"varint,7,opt,name=locked_updates,json=lockedUpdates,proto3" json:"locked_updates,omitempty"`
 	// KubernetesEnabled is true if the machines of the machine set run Kubernetes, unless a machine overrides it.
 	KubernetesEnabled bool `protobuf:"varint,11,opt,name=kubernetes_enabled,json=kubernetesEnabled,proto3" json:"kubernetes_enabled,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// EtcdEnabled is true if the machines of the machine set run etcd, unless a machine overrides it.
+	EtcdEnabled   bool `protobuf:"varint,12,opt,name=etcd_enabled,json=etcdEnabled,proto3" json:"etcd_enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MachineSetStatusSpec) Reset() {
@@ -5564,6 +5593,13 @@ func (x *MachineSetStatusSpec) GetLockedUpdates() uint32 {
 func (x *MachineSetStatusSpec) GetKubernetesEnabled() bool {
 	if x != nil {
 		return x.KubernetesEnabled
+	}
+	return false
+}
+
+func (x *MachineSetStatusSpec) GetEtcdEnabled() bool {
+	if x != nil {
+		return x.EtcdEnabled
 	}
 	return false
 }
@@ -9484,7 +9520,11 @@ type ClusterMachineSecretsSpec struct {
 	// Data holds serialized cluster machine secrets.
 	Data []byte `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
 	// Rotation holds the status of the ongoing secrets rotation.
-	Rotation      *ClusterMachineSecretsSpec_Rotation `protobuf:"bytes,2,opt,name=rotation,proto3" json:"rotation,omitempty"`
+	Rotation *ClusterMachineSecretsSpec_Rotation `protobuf:"bytes,2,opt,name=rotation,proto3" json:"rotation,omitempty"`
+	// KubernetesDisabled is set when the cluster doesn't run Kubernetes, so the secrets have no Kubernetes PKI.
+	KubernetesDisabled bool `protobuf:"varint,3,opt,name=kubernetes_disabled,json=kubernetesDisabled,proto3" json:"kubernetes_disabled,omitempty"`
+	// EtcdDisabled is set when the cluster doesn't run etcd, so the secrets have no etcd PKI.
+	EtcdDisabled  bool `protobuf:"varint,4,opt,name=etcd_disabled,json=etcdDisabled,proto3" json:"etcd_disabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9531,6 +9571,20 @@ func (x *ClusterMachineSecretsSpec) GetRotation() *ClusterMachineSecretsSpec_Rot
 		return x.Rotation
 	}
 	return nil
+}
+
+func (x *ClusterMachineSecretsSpec) GetKubernetesDisabled() bool {
+	if x != nil {
+		return x.KubernetesDisabled
+	}
+	return false
+}
+
+func (x *ClusterMachineSecretsSpec) GetEtcdDisabled() bool {
+	if x != nil {
+		return x.EtcdDisabled
+	}
+	return false
 }
 
 // RotateKubernetesCASpec is used to initiate Kubernetes CA rotation.
@@ -13462,7 +13516,7 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"\bnode_ips\x18\b \x03(\tR\anodeIps\x12<\n" +
 	"\x1adiscovery_service_endpoint\x18\t \x01(\tR\x18discoveryServiceEndpoint\x12>\n" +
 	"\x1bdiscovery_service_endpoints\x18\n" +
-	" \x03(\tR\x19discoveryServiceEndpoints\"\xb4\x06\n" +
+	" \x03(\tR\x19discoveryServiceEndpoints\"\xd7\x06\n" +
 	"\x18ClusterMachineStatusSpec\x12\x14\n" +
 	"\x05ready\x18\x01 \x01(\bR\x05ready\x12;\n" +
 	"\x05stage\x18\x02 \x01(\x0e2%.specs.ClusterMachineStatusSpec.StageR\x05stage\x12)\n" +
@@ -13475,7 +13529,8 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"\x10provision_status\x18\t \x01(\v2/.specs.ClusterMachineStatusSpec.ProvisionStatusR\x0fprovisionStatus\x12-\n" +
 	"\x12kubernetes_enabled\x18\n" +
 	" \x01(\bR\x11kubernetesEnabled\x12)\n" +
-	"\x10version_contract\x18\v \x01(\tR\x0fversionContract\x1aQ\n" +
+	"\x10version_contract\x18\v \x01(\tR\x0fversionContract\x12!\n" +
+	"\fetcd_enabled\x18\f \x01(\bR\vetcdEnabled\x1aQ\n" +
 	"\x0fProvisionStatus\x12\x1f\n" +
 	"\vprovider_id\x18\x01 \x01(\tR\n" +
 	"providerId\x12\x1d\n" +
@@ -13501,7 +13556,7 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"\x05total\x18\x01 \x01(\rR\x05total\x12\x18\n" +
 	"\ahealthy\x18\x02 \x01(\rR\ahealthy\x12\x1c\n" +
 	"\tconnected\x18\x03 \x01(\rR\tconnected\x12\x1c\n" +
-	"\trequested\x18\x04 \x01(\rR\trequested\"\x9b\x06\n" +
+	"\trequested\x18\x04 \x01(\rR\trequested\"\xbe\x06\n" +
 	"\x11ClusterStatusSpec\x12\x1c\n" +
 	"\tavailable\x18\x01 \x01(\bR\tavailable\x12+\n" +
 	"\bmachines\x18\x02 \x01(\v2\x0f.specs.MachinesR\bmachines\x124\n" +
@@ -13517,7 +13572,8 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	" disable_public_discovery_service\x18\v \x01(\bR\x1ddisablePublicDiscoveryService\x122\n" +
 	"\x15initial_talos_version\x18\f \x01(\tR\x13initialTalosVersion\x126\n" +
 	"\x17config_version_contract\x18\r \x01(\tR\x15configVersionContract\x12-\n" +
-	"\x12kubernetes_enabled\x18\x0e \x01(\bR\x11kubernetesEnabled\"S\n" +
+	"\x12kubernetes_enabled\x18\x0e \x01(\bR\x11kubernetesEnabled\x12!\n" +
+	"\fetcd_enabled\x18\x0f \x01(\bR\vetcdEnabled\"S\n" +
 	"\x05Phase\x12\v\n" +
 	"\aUNKNOWN\x10\x00\x12\x0e\n" +
 	"\n" +
@@ -13609,13 +13665,14 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"\vNOT_RUNNING\x10\x05\"\x92\x01\n" +
 	"\x1aClusterBootstrapStatusSpec\x12\"\n" +
 	"\fbootstrapped\x18\x01 \x01(\bR\fbootstrapped\x12P\n" +
-	"\x16last_bootstrap_attempt\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x14lastBootstrapAttempt\"\xd5\x02\n" +
+	"\x16last_bootstrap_attempt\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x14lastBootstrapAttempt\"\xfa\x02\n" +
 	"\x12ClusterSecretsSpec\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x1a\n" +
 	"\bimported\x18\x02 \x01(\bR\bimported\x12@\n" +
 	"\vextra_certs\x18\x03 \x01(\v2\x1f.specs.ClusterSecretsSpec.CertsR\n" +
 	"extraCerts\x12/\n" +
-	"\x13kubernetes_disabled\x18\x04 \x01(\bR\x12kubernetesDisabled\x1a\x9b\x01\n" +
+	"\x13kubernetes_disabled\x18\x04 \x01(\bR\x12kubernetesDisabled\x12#\n" +
+	"\retcd_disabled\x18\x05 \x01(\bR\fetcdDisabled\x1a\x9b\x01\n" +
 	"\x05Certs\x122\n" +
 	"\x02os\x18\x01 \x01(\v2\".specs.ClusterSecretsSpec.Certs.CAR\x02os\x124\n" +
 	"\x03k8s\x18\x02 \x01(\v2\".specs.ClusterSecretsSpec.Certs.CAR\x03k8s\x1a(\n" +
@@ -13713,7 +13770,7 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"\n" +
 	"\x06Failed\x10\x03\x12\r\n" +
 	"\tReverting\x10\x04\x12\x1d\n" +
-	"\x19UpdatingMachineSchematics\x10\x05\"\xfe\x02\n" +
+	"\x19UpdatingMachineSchematics\x10\x05\"\xa1\x03\n" +
 	"\x14MachineSetStatusSpec\x12,\n" +
 	"\x05phase\x18\x01 \x01(\x0e2\x16.specs.MachineSetPhaseR\x05phase\x12\x14\n" +
 	"\x05ready\x18\x02 \x01(\bR\x05ready\x12\x14\n" +
@@ -13723,7 +13780,8 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"configHash\x12V\n" +
 	"\x12machine_allocation\x18\x06 \x01(\v2'.specs.MachineSetSpec.MachineAllocationR\x11machineAllocation\x12%\n" +
 	"\x0elocked_updates\x18\a \x01(\rR\rlockedUpdates\x12-\n" +
-	"\x12kubernetes_enabled\x18\v \x01(\bR\x11kubernetesEnabledJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
+	"\x12kubernetes_enabled\x18\v \x01(\bR\x11kubernetesEnabled\x12!\n" +
+	"\fetcd_enabled\x18\f \x01(\bR\vetcdEnabledJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
 	"J\x04\b\n" +
 	"\x10\v\"\xb7\x02\n" +
 	"\x1aMachineSetConfigStatusSpec\x124\n" +
@@ -14187,10 +14245,12 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"\x05ECDSA\x10\x02\x12\v\n" +
 	"\aED25519\x10\x03\x12\n" +
 	"\n" +
-	"\x06ML_DSA\x10\x04\"\xb1\x03\n" +
+	"\x06ML_DSA\x10\x04\"\x87\x04\n" +
 	"\x19ClusterMachineSecretsSpec\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12E\n" +
-	"\brotation\x18\x02 \x01(\v2).specs.ClusterMachineSecretsSpec.RotationR\brotation\x1a\xb8\x02\n" +
+	"\brotation\x18\x02 \x01(\v2).specs.ClusterMachineSecretsSpec.RotationR\brotation\x12/\n" +
+	"\x13kubernetes_disabled\x18\x03 \x01(\bR\x12kubernetesDisabled\x12#\n" +
+	"\retcd_disabled\x18\x04 \x01(\bR\fetcdDisabled\x1a\xb8\x02\n" +
 	"\bRotation\x128\n" +
 	"\x06status\x18\x01 \x01(\x0e2 .specs.SecretRotationSpec.StatusR\x06status\x125\n" +
 	"\x05phase\x18\x02 \x01(\x0e2\x1f.specs.SecretRotationSpec.PhaseR\x05phase\x12A\n" +
