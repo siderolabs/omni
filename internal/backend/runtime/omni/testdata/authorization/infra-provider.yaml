@@ -117,6 +117,7 @@ resources:
       - PublicKeyLastActives.omni.sidero.dev
       - PublicKeys.omni.sidero.dev
       - RedactedClusterMachineConfigs.omni.sidero.dev
+      - RotateEtcdCAs.omni.sidero.dev
       - RotateKubernetesCAs.omni.sidero.dev
       - RotateTalosCAs.omni.sidero.dev
       - SAMLAssertions.omni.sidero.dev

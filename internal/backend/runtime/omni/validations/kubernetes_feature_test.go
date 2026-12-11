@@ -234,6 +234,7 @@ func TestClusterKubernetesFeatureValidation(t *testing.T) {
 		assertValidationError(t, st.Create(ctx, manifest), "Kubernetes is disabled")
 
 		assertValidationError(t, st.Create(ctx, omnires.NewRotateKubernetesCA("no-k8s-resources")), "Kubernetes is disabled")
+		assertValidationError(t, st.Create(ctx, omnires.NewRotateEtcdCA("no-k8s-resources")), "Kubernetes is disabled")
 
 		manualBackup := omnires.NewEtcdManualBackup("no-k8s-resources")
 		manualBackup.TypedSpec().Value.BackupAt = timestamppb.Now()
@@ -245,6 +246,38 @@ func TestClusterKubernetesFeatureValidation(t *testing.T) {
 		healthCheck.Metadata().Labels().Set(omnires.LabelCluster, "no-k8s-resources")
 
 		assertValidationError(t, st.Create(ctx, healthCheck), "Kubernetes is disabled")
+	})
+
+	t.Run("etcd CA rotation needs the config contract 1.15", func(t *testing.T) {
+		t.Parallel()
+
+		for _, tc := range []struct {
+			cluster         string
+			initialContract string
+			expectedErr     string
+		}{
+			{cluster: "etcd-ca-unknown-contract", expectedErr: "until the Talos config contract of the cluster is known"},
+			{cluster: "etcd-ca-contract-114", initialContract: "v1.14", expectedErr: "requires the Talos config contract 1.15 or newer"},
+			{cluster: "etcd-ca-contract-115", initialContract: "v1.15"},
+		} {
+			require.NoError(t, st.Create(ctx, newFeatureCluster(tc.cluster, "1.15.0", featureUnset)))
+
+			if tc.initialContract != "" {
+				clusterConfigVersion := omnires.NewClusterConfigVersion(tc.cluster)
+				clusterConfigVersion.TypedSpec().Value.InitialVersion = tc.initialContract
+
+				require.NoError(t, st.Create(ctx, clusterConfigVersion))
+			}
+
+			err := st.Create(ctx, omnires.NewRotateEtcdCA(tc.cluster))
+			if tc.expectedErr == "" {
+				require.NoError(t, err)
+
+				continue
+			}
+
+			assertValidationError(t, err, tc.expectedErr)
+		}
 	})
 
 	t.Run("manual etcd backup left from a deleted cluster", func(t *testing.T) {

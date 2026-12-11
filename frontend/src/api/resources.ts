@@ -269,6 +269,7 @@ export const NotificationTalosVersionBelowFloorID = "talos-version-below-floor";
 export const NotificationTalosVersionBelowFloorDisconnectedID = "talos-version-below-floor-disconnected";
 export const OngoingTaskType = "OngoingTasks.omni.sidero.dev";
 export const RedactedClusterMachineConfigType = "RedactedClusterMachineConfigs.omni.sidero.dev";
+export const RotateEtcdCAType = "RotateEtcdCAs.omni.sidero.dev";
 export const RotateKubernetesCAType = "RotateKubernetesCAs.omni.sidero.dev";
 export const RotateTalosCAType = "RotateTalosCAs.omni.sidero.dev";
 export const SchematicConfigurationType = "SchematicConfigurations.omni.sidero.dev";

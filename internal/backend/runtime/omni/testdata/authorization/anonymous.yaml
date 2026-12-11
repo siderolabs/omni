@@ -131,6 +131,7 @@ resources:
       - PublicKeys.omni.sidero.dev
       - RedactedClusterMachineConfigs.omni.sidero.dev
       - ResourceDefinitions.meta.cosi.dev
+      - RotateEtcdCAs.omni.sidero.dev
       - RotateKubernetesCAs.omni.sidero.dev
       - RotateTalosCAs.omni.sidero.dev
       - SAMLAssertions.omni.sidero.dev

@@ -635,6 +635,13 @@ func (helper clusterMachineConfigControllerHelper) generateConfig(clusterMachine
 				return nil, fmt.Errorf("failed to add the accepted Kubernetes CA: %w", err)
 			}
 		}
+
+		if extraEtcd := rotation.GetExtraCerts().GetEtcd(); extraEtcd != nil && omni.RunsEtcd(clusterMachine) {
+			cfg, err = rotatepatcher.EtcdAddAcceptedCA(extraEtcd.Crt)(cfg)
+			if err != nil {
+				return nil, fmt.Errorf("failed to add the accepted etcd CA: %w", err)
+			}
+		}
 	}
 
 	patchList, err := clusterMachineConfigPatches.TypedSpec().Value.GetUncompressedPatches()

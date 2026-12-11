@@ -266,6 +266,7 @@ resources:
       - MachineSetNodes.omni.sidero.dev
       - MachineSets.omni.sidero.dev
       - NodeForceDestroyRequests.omni.sidero.dev
+      - RotateEtcdCAs.omni.sidero.dev
       - RotateKubernetesCAs.omni.sidero.dev
       - RotateTalosCAs.omni.sidero.dev
     cases:

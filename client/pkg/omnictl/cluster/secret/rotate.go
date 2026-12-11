@@ -67,6 +67,24 @@ var kubernetesCACmd = &cobra.Command{
 	},
 }
 
+// etcdCACmd represents the secret rotate etcd-ca command.
+var etcdCACmd = &cobra.Command{
+	Use:     "etcd-ca",
+	Short:   "Rotate etcd CA certificate.",
+	Long:    `Rotate etcd CA certificate for all control plane nodes in the cluster. Requires the Talos config contract 1.15 or newer.`,
+	Example: "",
+	Args:    cobra.NoArgs,
+	RunE: func(*cobra.Command, []string) error {
+		return access.WithClient(func(ctx context.Context, client *client.Client, info access.ServerInfo) error {
+			if !info.ServerSupports(1, 15) {
+				return fmt.Errorf("etcd CA rotation requires Omni v1.15.0 or newer (server is %s)", info.Version)
+			}
+
+			return rotateCA(ctx, client, info, omni.NewRotateEtcdCA(secretCmdFlags.clusterName), specs.SecretRotationSpec_ETCD_CA, "etcd CA")
+		})
+	},
+}
+
 var statusCmd = &cobra.Command{
 	Use:     "status",
 	Short:   "Show secret rotation status, wait for the rotation to complete.",
@@ -238,9 +256,10 @@ func getClusterAndRotationStatus(ctx context.Context, st state.State) (*omni.Clu
 
 func init() {
 	rotateCmd.PersistentFlags().BoolVarP(&rotateCmdFlags.wait, "wait", "w", true, "wait for the secret rotation to complete")
-	rotateCmd.PersistentFlags().DurationVarP(&rotateCmdFlags.waitTimeout, "wait-timeout", "t", 5*time.Minute, "wait timeout for secret rotation, if zero, wait indefinitely")
+	rotateCmd.PersistentFlags().DurationVarP(&rotateCmdFlags.waitTimeout, "wait-timeout", "t", 15*time.Minute, "wait timeout for secret rotation, if zero, wait indefinitely")
 	rotateCmd.AddCommand(talosCACmd)
 	rotateCmd.AddCommand(kubernetesCACmd)
+	rotateCmd.AddCommand(etcdCACmd)
 	rotateCmd.AddCommand(statusCmd)
 	secretCmd.AddCommand(rotateCmd)
 }

@@ -193,6 +193,7 @@ type MachineServiceMock struct {
 	etcdLeaveClusterHandler func(context.Context, *machine.EtcdLeaveClusterRequest) (*machine.EtcdLeaveClusterResponse, error)
 	bootstrapHandler        func(context.Context, *machine.BootstrapRequest) (*machine.BootstrapResponse, error)
 	versionHandler          func(ctx context.Context, _ *emptypb.Empty) (*machine.VersionResponse, error)
+	etcdStatusHandler       func(ctx context.Context, _ *emptypb.Empty) (*machine.EtcdStatusResponse, error)
 	readHandler             func(*machine.ReadRequest, grpc.ServerStreamingServer[common.Data]) error
 	disksHandler            func(context.Context, *emptypb.Empty) (*storage.DisksResponse, error)
 
@@ -231,6 +232,35 @@ func (ms *MachineServiceMock) SetVersionHandler(callback func(ctx context.Contex
 	defer ms.lock.Unlock()
 
 	ms.versionHandler = callback
+}
+
+// SetEtcdStatusHandler overrides the etcd status of the machine, which is a healthy member with a leader by default.
+func (ms *MachineServiceMock) SetEtcdStatusHandler(callback func(ctx context.Context, _ *emptypb.Empty) (*machine.EtcdStatusResponse, error)) {
+	ms.lock.Lock()
+	defer ms.lock.Unlock()
+
+	ms.etcdStatusHandler = callback
+}
+
+func (ms *MachineServiceMock) EtcdStatus(ctx context.Context, req *emptypb.Empty) (*machine.EtcdStatusResponse, error) {
+	ms.lock.Lock()
+	handler := ms.etcdStatusHandler
+	ms.lock.Unlock()
+
+	if handler != nil {
+		return handler(ctx, req)
+	}
+
+	return &machine.EtcdStatusResponse{
+		Messages: []*machine.EtcdStatus{
+			{
+				MemberStatus: &machine.EtcdMemberStatus{
+					MemberId: 1,
+					Leader:   1,
+				},
+			},
+		},
+	}, nil
 }
 
 func (ms *MachineServiceMock) SetReadHandler(callback func(*machine.ReadRequest, grpc.ServerStreamingServer[common.Data]) error) {

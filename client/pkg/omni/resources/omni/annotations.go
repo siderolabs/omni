@@ -107,6 +107,14 @@ const (
 	// This annotation is set on the ClusterSecrets resource.
 	RotateKubernetesCATimestamp = SystemLabelPrefix + "rotate-kubernetes-ca-timestamp"
 
+	// RotateEtcdCAVersion is the version of RotateEtcdCA resource.
+	// This annotation is set on the ClusterSecretsRotationStatus resource when etcd CA rotation is initiated.
+	RotateEtcdCAVersion = SystemLabelPrefix + "rotate-etcd-ca-version"
+
+	// RotateEtcdCATimestamp indicates the time when CA rotation was completed.
+	// This annotation is set on the ClusterSecrets resource.
+	RotateEtcdCATimestamp = SystemLabelPrefix + "rotate-etcd-ca-timestamp"
+
 	// KubernetesManifestOwner is added to the kubernetes resources which are created by a KubernetesManifest resource.
 	KubernetesManifestOwner = SystemLabelPrefix + "owned-by-kubernetes-manifest"
 

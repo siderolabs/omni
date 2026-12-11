@@ -267,6 +267,7 @@ var resourceTypes = map[resource.Type]ResourceType{
 	omni.NotificationType:                            {Verbs: Read, Access: RequiresAuthentication},
 	omni.OngoingTaskType:                             {Cluster: ClusterByLabel, Verbs: Read, Group: Clusters, GroupWithoutCluster: Machines},
 	omni.RedactedClusterMachineConfigType:            {Cluster: ClusterByLabel, Verbs: Read, Group: Clusters},
+	omni.RotateEtcdCAType:                            {Cluster: ClusterByID, Verbs: AllVerbs, Group: Clusters},
 	omni.RotateKubernetesCAType:                      {Cluster: ClusterByID, Verbs: AllVerbs, Group: Clusters},
 	omni.RotateTalosCAType:                           {Cluster: ClusterByID, Verbs: AllVerbs, Group: Clusters},
 	omni.SchematicConfigurationType:                  {Cluster: ClusterByLabel, Verbs: Read, Group: Machines, GroupWithoutCluster: Machines},

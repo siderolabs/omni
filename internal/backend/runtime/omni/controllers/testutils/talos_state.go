@@ -82,6 +82,7 @@ func newTalosState(ctx context.Context) (state.State, error) {
 		&cri.SeccompProfile{},
 		&etcd.Config{},
 		&etcd.PKIStatus{},
+		&etcd.ServiceSpec{},
 		&etcd.Spec{},
 		&etcd.Member{},
 		&files.EtcFileSpec{},

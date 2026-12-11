@@ -109,6 +109,9 @@ func (s *Rotator) Options() []qtransform.ControllerOption {
 		qtransform.WithExtraMappedInput[*omni.RotateKubernetesCA](
 			qtransform.MapperSameID[*omni.ClusterSecrets](),
 		),
+		qtransform.WithExtraMappedInput[*omni.RotateEtcdCA](
+			qtransform.MapperSameID[*omni.ClusterSecrets](),
+		),
 		qtransform.WithExtraMappedDestroyReadyInput[*omni.SecretRotation](
 			qtransform.MapperSameID[*omni.ClusterSecrets](),
 		),
@@ -182,15 +185,24 @@ func (s *Rotator) createInitialStage(currentPhase specs.SecretRotationSpec_Phase
 		version, _ = rotationStatus.Metadata().Annotations().Get(omni.RotateKubernetesCAVersion)
 		shouldRotateKubernetesCA := rotateKubernetesCA != nil && version != rotateKubernetesCA.Metadata().Version().String()
 
-		// a cluster without Kubernetes has no Kubernetes CA to rotate
+		rotateEtcdCA, err := safe.ReaderGetByID[*omni.RotateEtcdCA](ctx, r, clusterSecrets.Metadata().ID())
+		if err != nil && !state.IsNotFoundError(err) {
+			return err
+		}
+
+		version, _ = rotationStatus.Metadata().Annotations().Get(omni.RotateEtcdCAVersion)
+		shouldRotateEtcdCA := rotateEtcdCA != nil && version != rotateEtcdCA.Metadata().Version().String()
+
+		// a cluster without Kubernetes has no Kubernetes CA to rotate, and it runs no etcd
 		if clusterSecrets.TypedSpec().Value.KubernetesDisabled {
 			shouldRotateKubernetesCA = false
+			shouldRotateEtcdCA = false
 		}
 
 		// We should use an uncached reader if we need to do a rotation. This is because a rotation is a one-time operation, therefore
 		// we cannot tolerate stale reads during it - eventual consistency doesn't work for us here.
 		// We have observed a flake in the unit tests, caused by a stale read of ClusterMachineStatus resources.
-		if shouldRotateTalosCA || shouldRotateKubernetesCA {
+		if shouldRotateTalosCA || shouldRotateKubernetesCA || shouldRotateEtcdCA {
 			r = uncached.ReaderWriter(r)
 		}
 
@@ -241,7 +253,7 @@ func (s *Rotator) createInitialStage(currentPhase specs.SecretRotationSpec_Phase
 
 		var versionContract *config.VersionContract
 
-		if shouldRotateTalosCA || shouldRotateKubernetesCA {
+		if shouldRotateTalosCA || shouldRotateKubernetesCA || shouldRotateEtcdCA {
 			clusterStatus, err := safe.ReaderGetByID[*omni.ClusterStatus](ctx, r, secretRotation.Metadata().ID())
 			if err != nil {
 				return err
@@ -298,13 +310,36 @@ func (s *Rotator) createInitialStage(currentPhase specs.SecretRotationSpec_Phase
 				})
 		}
 
+		// This is a trigger condition to move to the next stage
+		if shouldRotateEtcdCA { //nolint:dupl
+			logger.Info("starting rotation", zap.String("cluster", secretRotation.Metadata().ID()), zap.String("component", specs.SecretRotationSpec_ETCD_CA.String()))
+
+			return s.startCARotation(rotationStatus, cmSecretsMap, specs.SecretRotationSpec_ETCD_CA, rotateEtcdCA.Metadata().Version().String(),
+				func() (ca *x509.CertificateAuthority, err error) {
+					return talossecrets.NewEtcdCA(talossecrets.NewFixedClock(time.Now()).Now(), versionContract)
+				},
+				func(rotatingComponent specs.SecretRotationSpec_Component, ca *x509.CertificateAuthority) error {
+					return safe.WriterModify[*omni.SecretRotation](ctx, r, secretRotation,
+						func(res *omni.SecretRotation) error {
+							res.TypedSpec().Value.Status = specs.SecretRotationSpec_IN_PROGRESS
+							res.TypedSpec().Value.Component = rotatingComponent
+							res.TypedSpec().Value.ExtraCerts.Etcd = &specs.ClusterSecretsSpec_Certs_CA{
+								Crt: ca.CrtPEM,
+								Key: ca.KeyPEM,
+							}
+
+							return nil
+						})
+				})
+		}
+
 		return sequence.ErrWait // Continue processing the current stage
 	}
 }
 
 // bundleCerts returns the CAs of the secrets bundle.
 //
-// A cluster without Kubernetes has no Kubernetes CA.
+// A cluster without Kubernetes has no Kubernetes CA, and it might have no etcd CA.
 func bundleCerts(secretsBundle *talossecrets.Bundle) *specs.ClusterSecretsSpec_Certs {
 	certs := &specs.ClusterSecretsSpec_Certs{
 		Os: &specs.ClusterSecretsSpec_Certs_CA{
@@ -317,6 +352,13 @@ func bundleCerts(secretsBundle *talossecrets.Bundle) *specs.ClusterSecretsSpec_C
 		certs.K8S = &specs.ClusterSecretsSpec_Certs_CA{
 			Crt: secretsBundle.Certs.K8s.Crt,
 			Key: secretsBundle.Certs.K8s.Key,
+		}
+	}
+
+	if secretsBundle.Certs.Etcd != nil {
+		certs.Etcd = &specs.ClusterSecretsSpec_Certs_CA{
+			Crt: secretsBundle.Certs.Etcd.Crt,
+			Key: secretsBundle.Certs.Etcd.Key,
 		}
 	}
 
@@ -393,6 +435,10 @@ func (s *Rotator) addRotationStage(previousPhase, currentPhase specs.SecretRotat
 						res.TypedSpec().Value.BackupCertsK8S = updateBackups(res.TypedSpec().Value.BackupCertsK8S, res.TypedSpec().Value.Certs.K8S)
 						res.TypedSpec().Value.Certs.K8S = res.TypedSpec().Value.ExtraCerts.K8S
 						res.TypedSpec().Value.ExtraCerts.K8S = nil
+					case specs.SecretRotationSpec_ETCD_CA:
+						res.TypedSpec().Value.BackupCertsEtcd = updateBackups(res.TypedSpec().Value.BackupCertsEtcd, res.TypedSpec().Value.Certs.Etcd)
+						res.TypedSpec().Value.Certs.Etcd = res.TypedSpec().Value.ExtraCerts.Etcd
+						res.TypedSpec().Value.ExtraCerts.Etcd = nil
 					case specs.SecretRotationSpec_NONE:
 						// nothing to do
 					}
@@ -426,6 +472,8 @@ func (s *Rotator) startCARotation(
 		rotationStatus.Metadata().Annotations().Set(omni.RotateTalosCAVersion, rotateRequestVersion)
 	case specs.SecretRotationSpec_KUBERNETES_CA:
 		rotationStatus.Metadata().Annotations().Set(omni.RotateKubernetesCAVersion, rotateRequestVersion)
+	case specs.SecretRotationSpec_ETCD_CA:
+		rotationStatus.Metadata().Annotations().Set(omni.RotateEtcdCAVersion, rotateRequestVersion)
 	case specs.SecretRotationSpec_NONE:
 		// nothing to do
 	}
@@ -454,20 +502,24 @@ func (s *Rotator) handleClusterMachineScaling(
 ) error {
 	secretsToCreate := s.toCreate(cmStatusesMap, cmSecretsMap)
 	for _, cmStatus := range secretsToCreate {
-		_, isCP := cmStatus.Metadata().Labels().Get(omni.LabelControlPlaneRole)
-		rotation := &specs.ClusterMachineSecretsSpec_Rotation{
-			Status:     specs.SecretRotationSpec_IDLE,
-			Component:  specs.SecretRotationSpec_NONE,
-			Phase:      previousPhase,
-			ExtraCerts: &specs.ClusterSecretsSpec_Certs{},
-		}
-
 		secretsBundle, err := omni.ToSecretsBundle(clusterSecrets.TypedSpec().Value.Data)
 		if err != nil {
 			return fmt.Errorf("failed to unmarshal secrets bundle: %w", err)
 		}
 
-		if isCP && rotatesOn(secretRotation.TypedSpec().Value.Component, cmStatus) {
+		var rotation *specs.ClusterMachineSecretsSpec_Rotation
+
+		// a machine which doesn't take part in the rotation gets no rotation state, which would otherwise be stale in the next rotation
+		if rotatesOn(secretRotation.TypedSpec().Value.Component, cmStatus) {
+			rotation = &specs.ClusterMachineSecretsSpec_Rotation{
+				Status:     specs.SecretRotationSpec_IDLE,
+				Component:  specs.SecretRotationSpec_NONE,
+				Phase:      previousPhase,
+				ExtraCerts: &specs.ClusterSecretsSpec_Certs{},
+			}
+		}
+
+		if _, isCP := cmStatus.Metadata().Labels().Get(omni.LabelControlPlaneRole); isCP && rotation != nil {
 			// Marking the control plane node as in progress because we want to immediately start processing it
 			rotation.Status = specs.SecretRotationSpec_IN_PROGRESS
 			rotation.SecretRotationVersion = secretRotation.Metadata().Version().String()
@@ -584,6 +636,17 @@ func (s *Rotator) handleClusterMachineSecretRotation(
 
 	if pendingRotations.Len() > 0 {
 		if len(viableCandidates) > 0 {
+			if err = secretrotation.CheckCluster(ctx, secretRotation.TypedSpec().Value.Component, cmStatusesMap, cmSecretsMap); err != nil {
+				logger.Info("waiting for the cluster to be healthy", zap.Error(err))
+
+				rotationStatus.TypedSpec().Value.Status = fmt.Sprintf("%s at phase %s", RotationPaused, rotationStatus.TypedSpec().Value.Phase.String())
+				rotationStatus.TypedSpec().Value.Step = fmt.Sprintf("waiting for the cluster to be healthy: %s", err)
+				rotationStatus.TypedSpec().Value.Error = ""
+				rotationStatus.TypedSpec().Value.PauseReason = specs.OperationPauseReason_OPERATION_PAUSE_REASON_CLUSTER_NOT_READY
+
+				return controller.NewRequeueInterval(5 * time.Second)
+			}
+
 			for _, candidate := range viableCandidates {
 				if err := s.rotateClusterMachineSecrets(ctx, r, logger, cmSecretsMap[candidate.MachineID], secretRotation, cmStatusesMap[candidate.MachineID], currentPhase); err != nil {
 					return err
@@ -619,10 +682,13 @@ func (s *Rotator) handleClusterMachineSecretRotation(
 // rotatesOn returns whether the rotation of the component involves the machine.
 //
 // A machine without Kubernetes has no Kubernetes certificates, so the Kubernetes CA rotation doesn't involve it.
+// Only the control plane machines with Kubernetes run etcd.
 func rotatesOn(component specs.SecretRotationSpec_Component, cmStatus *omni.ClusterMachineStatus) bool {
 	switch component {
 	case specs.SecretRotationSpec_KUBERNETES_CA:
 		return omni.RunsKubernetes(cmStatus)
+	case specs.SecretRotationSpec_ETCD_CA:
+		return omni.RunsEtcd(cmStatus)
 	case specs.SecretRotationSpec_TALOS_CA, specs.SecretRotationSpec_NONE:
 		return true
 	}
@@ -713,6 +779,8 @@ func (s *Rotator) prepareCMSecretsForSecretRotation(
 		s.prepareTalosCARotation(secretRotation, secretsBundle, rotation, currentPhase)
 	case specs.SecretRotationSpec_KUBERNETES_CA:
 		s.prepareKubernetesCARotation(secretRotation, secretsBundle, rotation, currentPhase)
+	case specs.SecretRotationSpec_ETCD_CA:
+		s.prepareEtcdCARotation(secretRotation, secretsBundle, rotation, currentPhase)
 	case specs.SecretRotationSpec_NONE:
 		// nothing to do
 	}
@@ -784,6 +852,42 @@ func (s *Rotator) prepareKubernetesCARotation(
 		rotation.ExtraCerts.K8S = &specs.ClusterSecretsSpec_Certs_CA{
 			Crt: secretRotation.TypedSpec().Value.Certs.K8S.Crt,
 			Key: secretRotation.TypedSpec().Value.Certs.K8S.Key,
+		}
+	case specs.SecretRotationSpec_POST_ROTATE:
+		rotation.ExtraCerts = nil
+	}
+}
+
+//nolint:dupl
+func (s *Rotator) prepareEtcdCARotation(
+	secretRotation *omni.SecretRotation,
+	secretsBundle *talossecrets.Bundle,
+	rotation *specs.ClusterMachineSecretsSpec_Rotation,
+	currentPhase specs.SecretRotationSpec_Phase,
+) {
+	if secretRotation.TypedSpec().Value.ExtraCerts.GetEtcd() == nil {
+		return
+	}
+
+	rotation.Component = specs.SecretRotationSpec_ETCD_CA
+	rotation.Phase = currentPhase
+
+	switch currentPhase {
+	case specs.SecretRotationSpec_OK:
+		// nothing to do
+	case specs.SecretRotationSpec_PRE_ROTATE:
+		rotation.ExtraCerts.Etcd = &specs.ClusterSecretsSpec_Certs_CA{
+			Crt: secretRotation.TypedSpec().Value.ExtraCerts.Etcd.Crt,
+			Key: secretRotation.TypedSpec().Value.ExtraCerts.Etcd.Key,
+		}
+	case specs.SecretRotationSpec_ROTATE:
+		secretsBundle.Certs.Etcd = &x509.PEMEncodedCertificateAndKey{
+			Crt: secretRotation.TypedSpec().Value.ExtraCerts.Etcd.Crt,
+			Key: secretRotation.TypedSpec().Value.ExtraCerts.Etcd.Key,
+		}
+		rotation.ExtraCerts.Etcd = &specs.ClusterSecretsSpec_Certs_CA{
+			Crt: secretRotation.TypedSpec().Value.Certs.Etcd.Crt,
+			Key: secretRotation.TypedSpec().Value.Certs.Etcd.Key,
 		}
 	case specs.SecretRotationSpec_POST_ROTATE:
 		rotation.ExtraCerts = nil

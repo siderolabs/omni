@@ -281,7 +281,7 @@ func (ctrl *ClusterStatusController) reconcile(ctx context.Context, r controller
 	}
 
 	if clusterSecrets != nil {
-		ctrl.handleClusterSecretsTaint(clusterSecrets, clusterStatus, logger)
+		ctrl.handleClusterSecretsTaint(clusterSecrets, clusterStatus, vc != nil && vc.EtcdMultidocConfig() && omni.IsEtcdEnabled(cluster), logger)
 	}
 
 	if _, locked := cluster.Metadata().Annotations().Get(omni.ClusterLocked); locked {
@@ -323,7 +323,12 @@ func (ctrl *ClusterStatusController) resolveDiscoveryServices(cluster *omni.Clus
 	return useEmbedded, false, nil
 }
 
-func (ctrl *ClusterStatusController) handleClusterSecretsTaint(clusterSecrets *omni.ClusterSecrets, clusterStatus *omni.ClusterStatus, logger *zap.Logger) {
+func (ctrl *ClusterStatusController) handleClusterSecretsTaint(
+	clusterSecrets *omni.ClusterSecrets,
+	clusterStatus *omni.ClusterStatus,
+	etcdCARotationRequired bool,
+	logger *zap.Logger,
+) {
 	talosCARotatedTimestamp, talosCARotated := clusterSecrets.Metadata().Annotations().Get(omni.RotateTalosCATimestamp)
 	k8sCARotatedTimestamp, k8sCARotated := clusterSecrets.Metadata().Annotations().Get(omni.RotateKubernetesCATimestamp)
 
@@ -332,7 +337,9 @@ func (ctrl *ClusterStatusController) handleClusterSecretsTaint(clusterSecrets *o
 	}
 
 	if clusterSecrets.TypedSpec().Value.Imported {
-		if talosCARotated && k8sCARotated {
+		_, etcdCARotated := clusterSecrets.Metadata().Annotations().Get(omni.RotateEtcdCATimestamp)
+
+		if talosCARotated && k8sCARotated && (etcdCARotated || !etcdCARotationRequired) {
 			clusterStatus.Metadata().Labels().Delete(omni.LabelClusterTaintedByImporting)
 		} else {
 			clusterStatus.Metadata().Labels().Set(omni.LabelClusterTaintedByImporting, "")

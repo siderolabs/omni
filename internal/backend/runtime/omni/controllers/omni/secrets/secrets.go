@@ -314,7 +314,7 @@ func (s *Controller) handlePreRotate(secrets *omni.ClusterSecrets, secretRotatio
 				Key: secretRotation.TypedSpec().Value.ExtraCerts.K8S.Key,
 			},
 		}
-	case specs.SecretRotationSpec_NONE:
+	case specs.SecretRotationSpec_ETCD_CA, specs.SecretRotationSpec_NONE:
 		// nothing to do
 	}
 }
@@ -343,6 +343,11 @@ func (s *Controller) handleRotate(secrets *omni.ClusterSecrets, secretRotation *
 				Key: secretRotation.TypedSpec().Value.Certs.K8S.Key,
 			},
 		}
+	case specs.SecretRotationSpec_ETCD_CA:
+		bundle.Certs.Etcd = &x509.PEMEncodedCertificateAndKey{
+			Crt: secretRotation.TypedSpec().Value.ExtraCerts.Etcd.Crt,
+			Key: secretRotation.TypedSpec().Value.ExtraCerts.Etcd.Key,
+		}
 	case specs.SecretRotationSpec_NONE:
 		// nothing to do
 	}
@@ -354,6 +359,8 @@ func (s *Controller) handlePostRotate(secrets *omni.ClusterSecrets, secretRotati
 		secrets.Metadata().Annotations().Set(omni.RotateTalosCATimestamp, strconv.Itoa(int(time.Now().Unix())))
 	case specs.SecretRotationSpec_KUBERNETES_CA:
 		secrets.Metadata().Annotations().Set(omni.RotateKubernetesCATimestamp, strconv.Itoa(int(time.Now().Unix())))
+	case specs.SecretRotationSpec_ETCD_CA:
+		secrets.Metadata().Annotations().Set(omni.RotateEtcdCATimestamp, strconv.Itoa(int(time.Now().Unix())))
 	case specs.SecretRotationSpec_NONE:
 		// nothing to do
 	}

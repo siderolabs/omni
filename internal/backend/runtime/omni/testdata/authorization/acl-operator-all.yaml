@@ -235,6 +235,7 @@ resources:
       - ClusterConfigVersionContracts.omni.sidero.dev
       - Clusters.omni.sidero.dev
       - EtcdManualBackups.omni.sidero.dev
+      - RotateEtcdCAs.omni.sidero.dev
       - RotateKubernetesCAs.omni.sidero.dev
       - RotateTalosCAs.omni.sidero.dev
     cases:

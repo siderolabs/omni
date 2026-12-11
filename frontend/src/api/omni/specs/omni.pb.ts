@@ -243,6 +243,7 @@ export enum SecretRotationSpecComponent {
   NONE = 0,
   TALOS_CA = 1,
   KUBERNETES_CA = 2,
+  ETCD_CA = 3,
 }
 
 export enum ClusterSecretsStatusSpecKeyStatusAlgorithm {
@@ -669,6 +670,7 @@ export type ClusterSecretsSpecCertsCA = {
 export type ClusterSecretsSpecCerts = {
   os?: ClusterSecretsSpecCertsCA
   k8s?: ClusterSecretsSpecCertsCA
+  etcd?: ClusterSecretsSpecCertsCA
 }
 
 export type ClusterSecretsSpec = {
@@ -1242,6 +1244,7 @@ export type SecretRotationSpec = {
   extra_certs?: ClusterSecretsSpecCerts
   backup_certs_os?: ClusterSecretsSpecCertsCA[]
   backup_certs_k8s?: ClusterSecretsSpecCertsCA[]
+  backup_certs_etcd?: ClusterSecretsSpecCertsCA[]
 }
 
 export type ClusterSecretsRotationStatusSpec = {
@@ -1281,6 +1284,9 @@ export type ClusterMachineSecretsSpec = {
 }
 
 export type RotateKubernetesCASpec = {
+}
+
+export type RotateEtcdCASpec = {
 }
 
 export type UpgradeRolloutSpec = {

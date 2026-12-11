@@ -493,6 +493,7 @@ func RuntimeCacheOptions() []options.Option {
 		safe.WithResourceCache[*omni.NodeForceDestroyRequest](),
 		safe.WithResourceCache[*omni.RedactedClusterMachineConfig](),
 		safe.WithResourceCache[*omni.RotateKubernetesCA](),
+		safe.WithResourceCache[*omni.RotateEtcdCA](),
 		safe.WithResourceCache[*omni.RotateTalosCA](),
 		safe.WithResourceCache[*omni.SchematicConfiguration](),
 		safe.WithResourceCache[*omni.SecretRotation](),

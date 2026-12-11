@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/blang/semver/v4"
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
@@ -22,8 +23,10 @@ import (
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 )
 
+var etcdCARotationMinTalosVersion = semver.MustParse("1.15.0")
+
 func testRotateCA(t *testing.T, options *TestOptions) {
-	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Minute)
 	defer cancel()
 
 	options.claimMachines(t, 5)
@@ -60,6 +63,22 @@ func testRotateCA(t *testing.T, options *TestOptions) {
 	})
 
 	runTests(t, AssertBlockClusterAndTalosAPIAndKubernetesShouldBeReady(t.Context(), options, clusterName, options.MachineOptions.TalosVersion, options.MachineOptions.KubernetesVersion))
+
+	t.Run("EtcdCAShouldBeRotated", func(t *testing.T) {
+		talosVersion, err := semver.ParseTolerant(options.MachineOptions.TalosVersion)
+		require.NoError(t, err)
+
+		talosVersion.Pre = nil
+		talosVersion.Build = nil
+
+		if talosVersion.LT(etcdCARotationMinTalosVersion) {
+			t.Skipf("etcd CA rotation requires Talos %s or newer, test runs on %q", etcdCARotationMinTalosVersion, options.MachineOptions.TalosVersion)
+		}
+
+		assertCARotated(ctx, t, omniState, clusterName, omni.NewRotateEtcdCA(clusterName))
+
+		runTests(t, AssertBlockClusterAndTalosAPIAndKubernetesShouldBeReady(ctx, options, clusterName, options.MachineOptions.TalosVersion, options.MachineOptions.KubernetesVersion))
+	})
 
 	t.Run("ClusterShouldBeDestroyed", AssertDestroyCluster(t.Context(), options.omniClient.Omni().State(), clusterName, false, false))
 }

@@ -234,6 +234,7 @@ resources:
       - KubernetesUpgradeStatuses.omni.sidero.dev
       - LoadBalancerConfigs.omni.sidero.dev
       - LoadBalancerStatuses.omni.sidero.dev
+      - RotateEtcdCAs.omni.sidero.dev
       - RotateKubernetesCAs.omni.sidero.dev
       - RotateTalosCAs.omni.sidero.dev
       - TalosUpgradeStatuses.omni.sidero.dev

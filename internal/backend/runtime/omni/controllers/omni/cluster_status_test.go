@@ -705,6 +705,65 @@ func TestClusterStatusImportedTaint(t *testing.T) {
 		)
 	})
 
+	t.Run("imported cluster on Talos 1.15 needs the etcd CA rotated", func(t *testing.T) {
+		t.Parallel()
+
+		testutils.WithRuntime(
+			t.Context(),
+			t,
+			testutils.TestOptions{},
+			func(_ context.Context, testContext testutils.TestContext) {
+				require.NoError(t, testContext.Runtime.RegisterQController(omnictrl.NewClusterStatusController(false)))
+			},
+			func(ctx context.Context, testContext testutils.TestContext) {
+				st := testContext.State
+				clusterName := "imported-talos-115"
+				now := strconv.Itoa(int(time.Now().Unix()))
+
+				cluster := rmock.Mock[*omni.Cluster](ctx, t, st, options.WithID(clusterName), options.Modify(func(res *omni.Cluster) error {
+					res.TypedSpec().Value.TalosVersion = "1.15.0"
+
+					return nil
+				}))
+				rmock.Mock[*omni.ClusterConfigVersion](ctx, t, st, options.WithID(clusterName))
+
+				rmock.Mock[*omni.ClusterSecrets](
+					ctx, t, st,
+					options.SameID(cluster),
+					options.Modify(func(res *omni.ClusterSecrets) error {
+						res.TypedSpec().Value.Imported = true
+						res.Metadata().Annotations().Set(omni.RotateTalosCATimestamp, now)
+						res.Metadata().Annotations().Set(omni.RotateKubernetesCATimestamp, now)
+
+						return nil
+					}),
+				)
+
+				rtestutils.AssertResources(ctx, t, st, []resource.ID{clusterName},
+					func(status *omni.ClusterStatus, a *assert.Assertions) {
+						_, tainted := status.Metadata().Labels().Get(omni.LabelClusterTaintedByImporting)
+						a.True(tainted, "imported cluster on Talos 1.15 without the etcd CA rotated should have taint label")
+					})
+
+				rmock.Mock[*omni.ClusterSecrets](
+					ctx, t, st,
+					options.SameID(cluster),
+					options.Modify(func(res *omni.ClusterSecrets) error {
+						res.Metadata().Annotations().Set(omni.RotateEtcdCATimestamp, now)
+
+						return nil
+					}),
+				)
+
+				rtestutils.AssertResources(ctx, t, st, []resource.ID{clusterName},
+					func(status *omni.ClusterStatus, a *assert.Assertions) {
+						_, tainted := status.Metadata().Labels().Get(omni.LabelClusterTaintedByImporting)
+						a.False(tainted, "imported cluster on Talos 1.15 with all CAs rotated should not have taint label")
+					})
+			},
+		)
+	})
+
 	t.Run("imported cluster keeps taint when only Talos CA rotated", func(t *testing.T) {
 		t.Parallel()
 

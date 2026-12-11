@@ -63,6 +63,8 @@ function secretComponentName(component?: SecretRotationSpecComponent) {
       return 'Talos CA'
     case SecretRotationSpecComponent.KUBERNETES_CA:
       return 'Kubernetes CA'
+    case SecretRotationSpecComponent.ETCD_CA:
+      return 'etcd CA'
     default:
       return undefined
   }

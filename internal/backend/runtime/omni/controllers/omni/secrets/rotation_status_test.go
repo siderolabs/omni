@@ -12,6 +12,7 @@ import (
 	"net"
 	"path/filepath"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -23,7 +24,12 @@ import (
 	"github.com/siderolabs/gen/xslices"
 	"github.com/siderolabs/talos/pkg/machinery/api/common"
 	"github.com/siderolabs/talos/pkg/machinery/api/machine"
+	"github.com/siderolabs/talos/pkg/machinery/config"
+	"github.com/siderolabs/talos/pkg/machinery/config/configloader"
 	talosconstants "github.com/siderolabs/talos/pkg/machinery/constants"
+	"github.com/siderolabs/talos/pkg/machinery/pemutils"
+	etcdres "github.com/siderolabs/talos/pkg/machinery/resources/etcd"
+	k8sres "github.com/siderolabs/talos/pkg/machinery/resources/k8s"
 	"github.com/siderolabs/talos/pkg/machinery/resources/secrets"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -1709,4 +1715,281 @@ func kubernetesCertificate(ctx context.Context, st state.State, machineID, path 
 	}
 
 	return certBytes, nil
+}
+
+func Test_EtcdCARotation(t *testing.T) {
+	t.Parallel()
+
+	setup := func(ctx context.Context, t *testing.T, testContext testutils.TestContext, apiServerPods *sync.Map) {
+		require.NoError(t, testContext.Runtime.RegisterQController(
+			secretsctrl.NewSecretRotationStatusController(
+				&fakeKubernetesClientFactory{apiServerPods: apiServerPods},
+			),
+		))
+		require.NoError(t, testContext.Runtime.RegisterQController(secretsctrl.NewSecretsController(nil, false)))
+		require.NoError(t, testContext.Runtime.RegisterQController(omnictrl.NewClusterMachineConfigController(nil, omnicfg.Registries{})))
+		require.NoError(t, testContext.Runtime.RegisterQController(
+			machineconfig.NewStatusController(testutils.NewLifecycleManager(t, testContext.State, nil), machineconfig.WithTryTimings(fastTryTimings)),
+		))
+	}
+
+	talos115 := options.Modify(func(res *omni.Cluster) error {
+		res.TypedSpec().Value.TalosVersion = "1.15.0"
+
+		return nil
+	})
+
+	t.Run("rotation", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := context.WithTimeout(t.Context(), testTimeout)
+		t.Cleanup(cancel)
+
+		var apiServerPods sync.Map
+
+		testutils.WithRuntime(
+			ctx, t, testutils.TestOptions{},
+			func(ctx context.Context, testContext testutils.TestContext) {
+				setup(ctx, t, testContext, &apiServerPods)
+			},
+			func(ctx context.Context, testContext testutils.TestContext) {
+				machineServices := testutils.NewMachineServices(t, testContext.State)
+				pkiStates := syncEtcdPKI(ctx, t, testContext.State, machineServices, &apiServerPods)
+
+				cluster, machines := createCluster(ctx, t, testContext.State, machineServices, "rotate-etcd-ca", 3, 2, talos115)
+
+				clusterSecrets, err := safe.ReaderGetByID[*omni.ClusterSecrets](ctx, testContext.State, cluster.Metadata().ID())
+				require.NoError(t, err)
+
+				oldBundle, err := omni.ToSecretsBundle(clusterSecrets.TypedSpec().Value.Data)
+				require.NoError(t, err)
+
+				rmock.Mock[*omni.RotateEtcdCA](ctx, t, testContext.State, options.WithID(cluster.Metadata().ID()))
+
+				var newCA *specs.ClusterSecretsSpec_Certs_CA
+
+				rtestutils.AssertResource(ctx, t, testContext.State, cluster.Metadata().ID(), func(res *omni.SecretRotation, assertion *assert.Assertions) {
+					assertion.Equal(specs.SecretRotationSpec_OK, res.TypedSpec().Value.Phase)
+					assertion.Equal(specs.SecretRotationSpec_NONE, res.TypedSpec().Value.Component)
+
+					if !assertion.Len(res.TypedSpec().Value.GetBackupCertsEtcd(), 1) {
+						return
+					}
+
+					assertion.Equal(oldBundle.Certs.Etcd.Crt, res.TypedSpec().Value.GetBackupCertsEtcd()[0].GetCrt())
+					assertion.NotEqual(oldBundle.Certs.Etcd.Crt, res.TypedSpec().Value.GetCerts().GetEtcd().GetCrt())
+
+					newCA = res.TypedSpec().Value.GetCerts().GetEtcd()
+				})
+
+				rtestutils.AssertResource(ctx, t, testContext.State, cluster.Metadata().ID(), func(res *omni.ClusterSecrets, assertion *assert.Assertions) {
+					bundle, bundleErr := omni.ToSecretsBundle(res.TypedSpec().Value.Data)
+					assertion.NoError(bundleErr)
+
+					assertion.Equal(newCA.GetCrt(), bundle.Certs.Etcd.Crt)
+					assertion.NotEmpty(res.Metadata().Annotations().Get(omni.RotateEtcdCATimestamp))
+				})
+
+				oldCACert := []*talosx509.PEMEncodedCertificate{{Crt: oldBundle.Certs.Etcd.Crt}}
+				newCACert := []*talosx509.PEMEncodedCertificate{{Crt: newCA.GetCrt()}}
+				bothCAs := pemutils.Fingerprint(slices.Concat(oldCACert, newCACert))
+
+				for _, issuingCA := range [][]*talosx509.PEMEncodedCertificate{oldCACert, newCACert} {
+					_, seen := pkiStates.Load(etcdPKIState{cas: bothCAs, issuingCA: pemutils.Fingerprint(issuingCA)})
+					assert.True(t, seen, "the control planes should accept both etcd CAs while each of them issues")
+				}
+
+				for _, machine := range machines {
+					if _, controlPlane := machine.Metadata().Labels().Get(omni.LabelControlPlaneRole); !controlPlane {
+						continue
+					}
+
+					rtestutils.AssertResource(ctx, t, testContext.State, machine.Metadata().ID(), func(res *omni.ClusterMachineConfig, assertion *assert.Assertions) {
+						cfg, cfgErr := loadMachineConfig(res)
+						if !assertion.NoError(cfgErr) {
+							return
+						}
+
+						caConfig := cfg.EtcdCAConfig()
+
+						assertion.Equal(newCA.GetCrt(), caConfig.IssuingCA().Crt)
+						assertion.Len(caConfig.AcceptedCAs(), 1)
+					})
+				}
+			},
+		)
+	})
+
+	t.Run("etcd unhealthy", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := context.WithTimeout(t.Context(), testTimeout)
+		t.Cleanup(cancel)
+
+		var apiServerPods sync.Map
+
+		testutils.WithRuntime(
+			ctx, t, testutils.TestOptions{},
+			func(ctx context.Context, testContext testutils.TestContext) {
+				setup(ctx, t, testContext, &apiServerPods)
+			},
+			func(ctx context.Context, testContext testutils.TestContext) {
+				machineServices := testutils.NewMachineServices(t, testContext.State)
+				syncEtcdPKI(ctx, t, testContext.State, machineServices, &apiServerPods)
+
+				cluster, _ := createCluster(ctx, t, testContext.State, machineServices, "rotate-etcd-ca", 3, 2, talos115)
+
+				noLeader := machineServices.Get("node-cp-2")
+				noLeader.SetEtcdStatusHandler(func(context.Context, *emptypb.Empty) (*machine.EtcdStatusResponse, error) {
+					return &machine.EtcdStatusResponse{
+						Messages: []*machine.EtcdStatus{{MemberStatus: &machine.EtcdMemberStatus{MemberId: 3}}},
+					}, nil
+				})
+
+				rmock.Mock[*omni.RotateEtcdCA](ctx, t, testContext.State, options.WithID(cluster.Metadata().ID()))
+
+				rtestutils.AssertResource(ctx, t, testContext.State, cluster.Metadata().ID(), func(res *omni.ClusterSecretsRotationStatus, assertion *assert.Assertions) {
+					assertion.Equal(specs.SecretRotationSpec_ETCD_CA, res.TypedSpec().Value.Component)
+					assertion.Contains(res.TypedSpec().Value.Status, secretsctrl.RotationPaused)
+					assertion.Contains(res.TypedSpec().Value.Step, `waiting for the cluster to be healthy: machine "node-cp-2": etcd member has no leader`)
+					assertion.Equal(specs.OperationPauseReason_OPERATION_PAUSE_REASON_CLUSTER_NOT_READY, res.TypedSpec().Value.PauseReason)
+				})
+
+				rtestutils.AssertResources(ctx, t, testContext.State, []resource.ID{"node-cp-0", "node-cp-1", "node-cp-2"},
+					func(res *omni.ClusterMachineSecrets, assertion *assert.Assertions) {
+						assertion.NotEqual(specs.SecretRotationSpec_PRE_ROTATE, res.TypedSpec().Value.GetRotation().GetPhase())
+					})
+
+				noLeader.SetEtcdStatusHandler(nil)
+
+				rtestutils.AssertResource(ctx, t, testContext.State, cluster.Metadata().ID(), func(res *omni.SecretRotation, assertion *assert.Assertions) {
+					assertion.Equal(specs.SecretRotationSpec_OK, res.TypedSpec().Value.Phase)
+					assertion.Len(res.TypedSpec().Value.GetBackupCertsEtcd(), 1)
+				})
+			},
+		)
+	})
+}
+
+type etcdPKIState struct {
+	cas       string
+	issuingCA string
+}
+
+// syncEtcdPKI watches the generated machine configs and reports the etcd PKI of the control plane machines in their mock states,
+// the way Talos does after it restarts etcd and kube-apiserver with the etcd CAs of the config.
+//
+// It returns the set of the etcd PKI states the machines were configured with.
+//
+//nolint:gocognit
+func syncEtcdPKI(ctx context.Context, t *testing.T, omniState state.State, machineServices *testutils.MachineServices, apiServerPods *sync.Map) *sync.Map {
+	var pkiStates sync.Map
+
+	eventCh := make(chan safe.WrappedStateEvent[*omni.ClusterMachineConfig])
+
+	require.NoError(t,
+		safe.StateWatchKind(
+			ctx,
+			omniState,
+			resource.NewMetadata(resources.DefaultNamespace, omni.ClusterMachineConfigType, "", resource.VersionUndefined),
+			eventCh,
+		))
+
+	go func() {
+		for {
+			var event safe.WrappedStateEvent[*omni.ClusterMachineConfig]
+
+			select {
+			case <-ctx.Done():
+				return
+			case event = <-eventCh:
+			}
+
+			if event.Error() != nil || event.Type() == state.Destroyed || event.Type() == state.Bootstrapped {
+				continue
+			}
+
+			res, err := event.Resource()
+			if err != nil {
+				continue
+			}
+
+			m := machineServices.Get(res.Metadata().ID())
+			if m == nil {
+				continue
+			}
+
+			cfg, err := loadMachineConfig(res)
+			if err != nil {
+				continue
+			}
+
+			caConfig := cfg.EtcdCAConfig()
+			if caConfig == nil {
+				continue
+			}
+
+			pkiState := etcdPKIState{
+				cas:       pemutils.Fingerprint(caConfig.AcceptedCAs()),
+				issuingCA: pemutils.Fingerprint([]*talosx509.PEMEncodedCertificate{{Crt: caConfig.IssuingCA().Crt}}),
+			}
+
+			if err = syncEtcdPKIResources(ctx, m, pkiState); err != nil {
+				t.Logf("failed to sync the etcd PKI of machine %s: %v", res.Metadata().ID(), err)
+
+				continue
+			}
+
+			pkiStates.Store(pkiState, struct{}{})
+			apiServerPods.Store(m.ID(), pkiState.cas)
+		}
+	}()
+
+	return &pkiStates
+}
+
+func syncEtcdPKIResources(ctx context.Context, m *testutils.MachineServiceMock, pkiState etcdPKIState) error {
+	if err := safe.StateModify(ctx, m.State, etcdres.NewPKIStatus(etcdres.NamespaceName, etcdres.PKIID), func(r *etcdres.PKIStatus) error {
+		r.TypedSpec().CAFingerprint = pkiState.cas
+		r.TypedSpec().IssuingCAFingerprint = pkiState.issuingCA
+
+		return nil
+	}); err != nil {
+		return err
+	}
+
+	if err := safe.StateModify(ctx, m.State, etcdres.NewServiceSpec(), func(r *etcdres.ServiceSpec) error {
+		r.TypedSpec().CAFingerprint = pkiState.cas
+
+		return nil
+	}); err != nil {
+		return err
+	}
+
+	if err := safe.StateModify(ctx, m.State, k8sres.NewSecretsStatus(k8sres.ControlPlaneNamespaceName, k8sres.StaticPodSecretsStaticPodID),
+		func(r *k8sres.SecretsStatus) error {
+			r.TypedSpec().EtcdCAFingerprint = pkiState.cas
+			r.TypedSpec().EtcdIssuingCAFingerprint = pkiState.issuingCA
+
+			return nil
+		}); err != nil {
+		return err
+	}
+
+	return safe.StateModify(ctx, m.State, k8sres.NewNodename(k8sres.NamespaceName, k8sres.NodenameID), func(r *k8sres.Nodename) error {
+		r.TypedSpec().Nodename = m.ID()
+
+		return nil
+	})
+}
+
+func loadMachineConfig(res *omni.ClusterMachineConfig) (config.Provider, error) {
+	buffer, err := res.TypedSpec().Value.GetUncompressedData()
+	if err != nil {
+		return nil, err
+	}
+
+	defer buffer.Free()
+
+	return configloader.NewFromBytes(buffer.Data())
 }

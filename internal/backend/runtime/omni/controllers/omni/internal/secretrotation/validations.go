@@ -15,8 +15,10 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"time"
 
+	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
 	talosx509 "github.com/siderolabs/crypto/x509"
@@ -25,6 +27,9 @@ import (
 	clientconfig "github.com/siderolabs/talos/pkg/machinery/client/config"
 	talossecrets "github.com/siderolabs/talos/pkg/machinery/config/generate/secrets"
 	talosconstants "github.com/siderolabs/talos/pkg/machinery/constants"
+	"github.com/siderolabs/talos/pkg/machinery/pemutils"
+	etcdres "github.com/siderolabs/talos/pkg/machinery/resources/etcd"
+	k8sres "github.com/siderolabs/talos/pkg/machinery/resources/k8s"
 	"github.com/siderolabs/talos/pkg/machinery/resources/secrets"
 	"github.com/siderolabs/talos/pkg/machinery/role"
 	v1 "k8s.io/api/core/v1"
@@ -45,6 +50,8 @@ func (c Candidate) Validate(ctx context.Context, lbConfig *omni.LoadBalancerConf
 		return c.validateTalosCARotation(ctx, status, secrets)
 	case specs.SecretRotationSpec_KUBERNETES_CA:
 		return c.validateKubernetesCARotation(ctx, lbConfig, secrets, status)
+	case specs.SecretRotationSpec_ETCD_CA:
+		return c.validateEtcdCARotation(ctx, lbConfig, secrets, status)
 	case specs.SecretRotationSpec_NONE:
 		return false, fmt.Errorf("unexpected rotation component: %s", secrets.TypedSpec().Value.Rotation.Component.String())
 	}
@@ -128,6 +135,170 @@ func (c Candidate) validateKubernetesCARotation(ctx context.Context, lbConfig *o
 	return true, nil
 }
 
+// validateEtcdCARotation checks that etcd and kube-apiserver on the machine run with the etcd CAs of its secrets.
+//
+// Talos restarts both when the set of the etcd CAs changes, and reports the fingerprints of the CAs they were started with.
+//
+//nolint:gocyclo,cyclop
+func (c Candidate) validateEtcdCARotation(ctx context.Context, lbConfig *omni.LoadBalancerConfig, secrets *omni.ClusterMachineSecrets, status *omni.ClusterMachineStatus) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	cas, issuingCA, err := c.etcdCAFingerprints(secrets)
+	if err != nil {
+		return false, err
+	}
+
+	talosClient, err := c.getTalosClient(ctx, status, secrets)
+	if err != nil {
+		return false, err
+	}
+	defer talosClient.Close() //nolint:errcheck
+
+	pkiStatus, err := safe.ReaderGetByID[*etcdres.PKIStatus](ctx, talosClient.State(), etcdres.PKIID)
+	if err != nil {
+		return false, fmt.Errorf("failed to get etcd PKI status: %w", err)
+	}
+
+	if pkiStatus.TypedSpec().CAFingerprint != cas || pkiStatus.TypedSpec().IssuingCAFingerprint != issuingCA {
+		return false, errors.New("waiting for the etcd PKI to be updated")
+	}
+
+	serviceSpec, err := safe.ReaderGetByID[*etcdres.ServiceSpec](ctx, talosClient.State(), etcdres.ServiceSpecID)
+	if err != nil {
+		return false, fmt.Errorf("failed to get etcd service spec: %w", err)
+	}
+
+	if serviceSpec.TypedSpec().CAFingerprint != cas {
+		return false, errors.New("waiting for etcd to be restarted with the new PKI")
+	}
+
+	if err = c.checkEtcdMember(ctx, talosClient); err != nil {
+		return false, err
+	}
+
+	secretsStatus, err := safe.ReaderGetByID[*k8sres.SecretsStatus](ctx, talosClient.State(), k8sres.StaticPodSecretsStaticPodID)
+	if err != nil {
+		return false, fmt.Errorf("failed to get static pod secrets status: %w", err)
+	}
+
+	if secretsStatus.TypedSpec().EtcdCAFingerprint != cas || secretsStatus.TypedSpec().EtcdIssuingCAFingerprint != issuingCA {
+		return false, errors.New("waiting for the etcd PKI of kube-apiserver to be updated")
+	}
+
+	nodename, err := safe.ReaderGetByID[*k8sres.Nodename](ctx, talosClient.State(), k8sres.NodenameID)
+	if err != nil {
+		return false, fmt.Errorf("failed to get the node name: %w", err)
+	}
+
+	k8sClient, err := c.getKubernetesClient(secrets, lbConfig)
+	if err != nil {
+		return false, err
+	}
+	defer k8sClient.Close()
+
+	pods, err := k8sClient.Clientset().CoreV1().Pods(metav1.NamespaceSystem).List(ctx, metav1.ListOptions{
+		LabelSelector: "k8s-app=" + k8sres.APIServerID,
+		FieldSelector: "spec.nodeName=" + nodename.TypedSpec().Nodename,
+	})
+	if err != nil {
+		return false, err
+	}
+
+	if len(pods.Items) == 0 {
+		return false, errors.New("kube-apiserver pod is not found")
+	}
+
+	for _, pod := range pods.Items {
+		if pod.Annotations[talosconstants.AnnotationStaticPodEtcdCAFingerprint] != cas {
+			return false, errors.New("waiting for kube-apiserver to be restarted with the new etcd PKI")
+		}
+
+		if !slices.ContainsFunc(pod.Status.Conditions, func(condition v1.PodCondition) bool {
+			return condition.Type == v1.PodReady && condition.Status == v1.ConditionTrue
+		}) {
+			return false, errors.New("kube-apiserver is not ready")
+		}
+	}
+
+	return true, nil
+}
+
+// CheckCluster returns an error if the cluster is not healthy enough to rotate the component on the next machine.
+func CheckCluster(
+	ctx context.Context,
+	component specs.SecretRotationSpec_Component,
+	statuses map[resource.ID]*omni.ClusterMachineStatus,
+	secrets map[resource.ID]*omni.ClusterMachineSecrets,
+) error {
+	switch component {
+	case specs.SecretRotationSpec_ETCD_CA:
+		// the etcd CA rotation restarts etcd on the machine, which is safe only while every member is healthy
+		for machineID, machineSecrets := range secrets {
+			hostname, _ := statuses[machineID].Metadata().Labels().Get(omni.LabelHostname)
+
+			if err := (Candidate{MachineID: machineID, Hostname: hostname}).checkMachineEtcdMember(ctx, statuses[machineID], machineSecrets); err != nil {
+				return err
+			}
+		}
+	case specs.SecretRotationSpec_TALOS_CA, specs.SecretRotationSpec_KUBERNETES_CA, specs.SecretRotationSpec_NONE:
+	}
+
+	return nil
+}
+
+func (c Candidate) checkMachineEtcdMember(ctx context.Context, status *omni.ClusterMachineStatus, secrets *omni.ClusterMachineSecrets) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	talosClient, err := c.getTalosClient(ctx, status, secrets)
+	if err != nil {
+		return err
+	}
+	defer talosClient.Close() //nolint:errcheck
+
+	return c.checkEtcdMember(ctx, talosClient)
+}
+
+func (c Candidate) checkEtcdMember(ctx context.Context, talosClient *client.Client) error {
+	resp, err := talosClient.EtcdStatus(ctx)
+	if err != nil {
+		return fmt.Errorf("machine %q: failed to get etcd status: %w", c.Hostname, err)
+	}
+
+	for _, message := range resp.GetMessages() {
+		memberStatus := message.GetMemberStatus()
+
+		if len(memberStatus.GetErrors()) > 0 {
+			return fmt.Errorf("machine %q: etcd member reports errors: %q", c.Hostname, memberStatus.GetErrors())
+		}
+
+		if memberStatus.GetLeader() == 0 {
+			return fmt.Errorf("machine %q: etcd member has no leader", c.Hostname)
+		}
+	}
+
+	return nil
+}
+
+// etcdCAFingerprints returns the fingerprints of the etcd CAs of the secrets the way Talos reports them:
+// the set of the issuing CA and the accepted CAs, and the issuing CA alone.
+func (c Candidate) etcdCAFingerprints(secrets *omni.ClusterMachineSecrets) (cas, issuingCA string, err error) {
+	secretsBundle, err := omni.ToSecretsBundle(secrets.TypedSpec().Value.GetData())
+	if err != nil {
+		return "", "", err
+	}
+
+	issuing := []*talosx509.PEMEncodedCertificate{{Crt: secretsBundle.Certs.Etcd.Crt}}
+	accepted := issuing
+
+	if extraEtcd := secrets.TypedSpec().Value.GetRotation().GetExtraCerts().GetEtcd(); extraEtcd != nil {
+		accepted = append(accepted, &talosx509.PEMEncodedCertificate{Crt: extraEtcd.Crt})
+	}
+
+	return pemutils.Fingerprint(accepted), pemutils.Fingerprint(issuing), nil
+}
+
 func (c Candidate) getTalosClient(ctx context.Context, status *omni.ClusterMachineStatus, secrets *omni.ClusterMachineSecrets) (*client.Client, error) {
 	address := status.TypedSpec().Value.ManagementAddress
 	opts := talos.GetSocketOptions(address)
@@ -195,7 +366,8 @@ func (c Candidate) talosAPIClientCertificateFromSecrets(secrets *omni.ClusterMac
 		return nil, nil, err
 	}
 
-	if secrets.TypedSpec().Value.Rotation.Component != specs.SecretRotationSpec_TALOS_CA {
+	// not this component's rotation: another component's rotation needs a Talos client with the active certificates
+	if secrets.TypedSpec().Value.GetRotation().GetComponent() != specs.SecretRotationSpec_TALOS_CA {
 		clientCert, certErr := talossecrets.NewAdminCertificateAndKey(time.Now(), secretsBundle.Certs.OS, roles, validity)
 		if certErr != nil {
 			return nil, nil, fmt.Errorf("error generating Talos API certificate: %w", certErr)
@@ -363,6 +535,16 @@ func (c Candidate) kubernetesAPIClientCertificateFromSecrets(secrets *omni.Clust
 	secretsBundle, err := omni.ToSecretsBundle(secrets.TypedSpec().Value.GetData())
 	if err != nil {
 		return nil, nil, err
+	}
+
+	// not this component's rotation: another component's rotation needs a Kubernetes client with the active certificates
+	if secrets.TypedSpec().Value.GetRotation().GetComponent() != specs.SecretRotationSpec_KUBERNETES_CA {
+		clientCert, certErr := certs.NewKubernetesCertificateAndKey(secretsBundle.Certs.K8s, certificateValidity)
+		if certErr != nil {
+			return nil, nil, fmt.Errorf("error generating Kubernetes API certificate: %w", certErr)
+		}
+
+		return clientCert, secretsBundle.Certs.K8s.Crt, nil
 	}
 
 	switch secrets.TypedSpec().Value.Rotation.Phase {

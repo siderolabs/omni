@@ -7,11 +7,13 @@ package validations
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
+	machineryconfig "github.com/siderolabs/talos/pkg/machinery/config"
 
 	"github.com/siderolabs/omni/client/api/omni/specs"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
@@ -25,6 +27,11 @@ func rotateSecretsValidationOptions(st state.State) []validated.StateOption {
 				return validateClusterRunsKubernetes(ctx, st, res.Metadata().ID(), "Kubernetes CA rotation")
 			},
 		)),
+		validated.WithCreateValidations(validated.NewCreateValidationForType(
+			func(ctx context.Context, res *omni.RotateEtcdCA, _ ...state.CreateOption) error {
+				return validateEtcdCARotation(ctx, st, res.Metadata().ID())
+			},
+		)),
 		validated.WithUpdateValidations(validated.NewUpdateValidationForType(
 			func(ctx context.Context, _ *omni.RotateTalosCA, newRes *omni.RotateTalosCA, _ ...state.UpdateOption) error {
 				return validateRotateSecretModify(ctx, st, newRes)
@@ -33,6 +40,19 @@ func rotateSecretsValidationOptions(st state.State) []validated.StateOption {
 		validated.WithUpdateValidations(validated.NewUpdateValidationForType(
 			func(ctx context.Context, _ *omni.RotateKubernetesCA, newRes *omni.RotateKubernetesCA, _ ...state.UpdateOption) error {
 				return validateRotateSecretModify(ctx, st, newRes)
+			},
+		)),
+		validated.WithUpdateValidations(validated.NewUpdateValidationForType(
+			func(ctx context.Context, _ *omni.RotateEtcdCA, newRes *omni.RotateEtcdCA, _ ...state.UpdateOption) error {
+				if err := validateRotateSecretModify(ctx, st, newRes); err != nil {
+					return err
+				}
+
+				if newRes.Metadata().Phase() == resource.PhaseTearingDown {
+					return nil
+				}
+
+				return validateEtcdCARotation(ctx, st, newRes.Metadata().ID())
 			},
 		)),
 
@@ -46,7 +66,41 @@ func rotateSecretsValidationOptions(st state.State) []validated.StateOption {
 				return validateRotateSecretDestroy(ctx, st, existingRes)
 			},
 		)),
+		validated.WithDestroyValidations(validated.NewDestroyValidationForType(
+			func(ctx context.Context, ptr resource.Pointer, existingRes *omni.RotateEtcdCA, _ ...state.DestroyOption) error {
+				return validateRotateSecretDestroy(ctx, st, existingRes)
+			},
+		)),
 	}
+}
+
+// validateEtcdCARotation refuses the etcd CA rotation for a cluster without etcd, or with a Talos config contract older than 1.15.
+//
+// Before 1.15 the etcd CA is in the legacy v1alpha1 config, which can't accept a second CA during the rotation.
+func validateEtcdCARotation(ctx context.Context, st state.State, clusterID resource.ID) error {
+	if err := validateClusterRunsEtcd(ctx, st, clusterID, "etcd CA rotation"); err != nil {
+		return err
+	}
+
+	contract, err := clusterVersionContract(ctx, st, clusterID)
+	if err != nil {
+		return err
+	}
+
+	if contract == "" {
+		return errors.New("etcd CA rotation is not possible until the Talos config contract of the cluster is known")
+	}
+
+	versionContract, err := machineryconfig.ParseContractFromVersion(contract)
+	if err != nil {
+		return fmt.Errorf("failed to parse Talos config contract: %w", err)
+	}
+
+	if !versionContract.EtcdMultidocConfig() {
+		return fmt.Errorf("etcd CA rotation requires the Talos config contract 1.15 or newer, the cluster is on %s", contract)
+	}
+
+	return nil
 }
 
 func validateRotateSecretModify(ctx context.Context, st state.State, res resource.Resource) error {
