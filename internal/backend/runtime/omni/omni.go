@@ -195,7 +195,13 @@ func NewRuntime(cfg *config.Params, talosClientFactory *talos.ClientFactory, dns
 		},
 		omnictrl.NewMachineCleanupController(),
 		metricsctrl.NewMachineStatusMetricsController(cfg.Account.GetMaxRegisteredMachines(), cfg.DisconnectBelowTalosVersionFloor()),
-		omnictrl.NewVersionsController(imageFactoryClients, st.Default(), cfg.Features.GetEnableTalosPreReleaseVersions(), cfg.Registries.GetKubernetes()),
+		omnictrl.NewVersionsController(
+			imageFactoryClients,
+			st.Default(),
+			cfg.Features.GetEnableTalosPreReleaseVersions(),
+			cfg.Features.GetEnableKubernetesPreReleaseVersions(),
+			cfg.Registries.GetKubernetes(),
+		),
 		omnictrl.NewClusterLoadBalancerController(
 			cfg.Services.LoadBalancer.GetMinPort(),
 			cfg.Services.LoadBalancer.GetMaxPort(),

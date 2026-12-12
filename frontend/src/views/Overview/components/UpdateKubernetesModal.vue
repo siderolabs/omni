@@ -122,12 +122,16 @@ const groupedK8sVersions = computed(() => {
       result[majorMinor] ||= {
         clusterSupportsGroup:
           clusterTalosVersion?.spec.compatible_kubernetes_versions?.some((v) =>
-            satisfies(v, majorMinor),
+            satisfies(v, majorMinor, { includePrerelease: true }),
           ) ?? false,
         minTalosVersion: allTalosVersions.value.findLast((v) =>
-          v.spec.compatible_kubernetes_versions?.some((v) => satisfies(v, majorMinor)),
+          v.spec.compatible_kubernetes_versions?.some((v) =>
+            satisfies(v, majorMinor, { includePrerelease: true }),
+          ),
         )?.spec.version,
-        upgradeable: supportedK8sVersions.value.some((v) => satisfies(v, majorMinor)),
+        upgradeable: supportedK8sVersions.value.some((v) =>
+          satisfies(v, majorMinor, { includePrerelease: true }),
+        ),
         versions: [],
       }
 

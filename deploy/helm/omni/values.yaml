@@ -663,6 +663,9 @@ config:
     # EnableTalosPreReleaseVersions controls whether pre-release Talos versions (e.g., release candidates, betas)
     # are available for selection when creating/upgrading clusters.
     #enableTalosPreReleaseVersions: false
+    # EnableKubernetesPreReleaseVersions controls whether pre-release Kubernetes versions (e.g., release candidates,
+    # betas) are available for selection when creating/upgrading clusters.
+    #enableKubernetesPreReleaseVersions: false
     # EnableBreakGlassConfigs controls whether break-glass machine configurations are enabled. Break-glass configs
     # allow direct access to the machines without going through Omni. Recommended to be disabled.
     #enableBreakGlassConfigs: false

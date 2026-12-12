@@ -378,6 +378,7 @@ func defineRegistriesFlags(b *FlagBinder, flagConfig *config.Params) {
 
 func defineFeatureFlags(b *FlagBinder, flagConfig *config.Params) {
 	b.BoolVar("features.enableTalosPreReleaseVersions", &flagConfig.Features.EnableTalosPreReleaseVersions)
+	b.BoolVar("features.enableKubernetesPreReleaseVersions", &flagConfig.Features.EnableKubernetesPreReleaseVersions)
 	b.BoolVar("features.enableConfigDataCompression", &flagConfig.Features.EnableConfigDataCompression)
 	b.BoolVar("services.workloadProxy.enabled", &flagConfig.Services.WorkloadProxy.Enabled)
 	b.StringVar("services.workloadProxy.subdomain", &flagConfig.Services.WorkloadProxy.Subdomain)
