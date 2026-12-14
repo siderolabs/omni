@@ -51,7 +51,7 @@ var (
 		},
 	}
 
-	// KubernetesUser has no Kubernetes groups. The operator and admin roles do not include it, they have fullKubernetesAccess.
+	// KubernetesUser allows access to the Kubernetes API without any Kubernetes groups. The operator and admin roles also give the system:masters group.
 	KubernetesUser = &Role{
 		Name:        "kubernetes-user",
 		Description: "Access the Kubernetes API of clusters.",
@@ -122,42 +122,50 @@ var (
 
 // The built-in roles which span several areas.
 //
-// Each one has the rules of several of the roles above. They are what Omni stores as the role of a user, see PresetRole.
+// They are what Omni stores as the role of a user, see PresetRole.
 var (
-	Reader = combineRoles("reader", "Read clusters, machines, their settings, join tokens and the infra providers, and use the services exposed through the workload proxy.",
-		ClusterViewer, WorkloadProxyUser, MachineViewer)
-
-	Auditor = combineRoles("auditor", "Read everything a reader can read, and the audit log.",
-		Reader, AuditLogViewer)
-
-	Operator = combineRoles("operator", "Manage clusters and machines, with full access to the Kubernetes API of the clusters.",
-		Reader, ClusterManager, MachineManager, fullKubernetesAccess)
-
-	Admin = combineRoles("admin",
-		"Do everything an operator can do, read the audit log, manage users, service accounts and their access, "+
-			"the infra providers and the credentials Omni stores, and get break-glass configs.",
-		Operator, AuditLogViewer, AccessManager)
-
-	// fullKubernetesAccess is a part of the operator and admin roles, it is not a built-in role itself.
-	fullKubernetesAccess = &Role{
+	Reader = &Role{
+		Name:        "reader",
+		Description: "Read clusters, machines, their settings, join tokens and the infra providers, and use the services exposed through the workload proxy.",
 		Rules: []Rule{
+			{Groups: []ResourceGroup{Clusters, ExposedServices, Machines, MachineManagement, Talos, Providers}, Verbs: Read},
+		},
+	}
+
+	Auditor = &Role{
+		Name:        "auditor",
+		Description: "Read everything a reader can read, and the audit log.",
+		Rules: []Rule{
+			{Groups: []ResourceGroup{Clusters, ExposedServices, Machines, MachineManagement, Talos, Providers}, Verbs: Read},
+			{Operations: []Operation{AuditLog}},
+		},
+	}
+
+	Operator = &Role{
+		Name:        "operator",
+		Description: "Manage clusters and machines, with full access to the Kubernetes API of the clusters.",
+		Rules: []Rule{
+			{Groups: []ResourceGroup{Clusters, Machines, MachineManagement}, Verbs: AllVerbs},
+			{Groups: []ResourceGroup{Talos}, Verbs: Read | Update},
+			{Groups: []ResourceGroup{ExposedServices, Providers}, Verbs: Read},
+			{Operations: []Operation{ClusterDiagnostics, MachineMaintenance}},
+			{Operations: []Operation{KubernetesAccess}, KubernetesGroups: []string{constants.DefaultAccessGroup}},
+		},
+	}
+
+	Admin = &Role{
+		Name: "admin",
+		Description: "Do everything an operator can do, read the audit log, manage users, service accounts and their access, " +
+			"the infra providers and the credentials Omni stores, and get break-glass configs.",
+		Rules: []Rule{
+			{Groups: []ResourceGroup{Clusters, Machines, MachineManagement, Providers, AccessControl, Credentials}, Verbs: AllVerbs},
+			{Groups: []ResourceGroup{Talos}, Verbs: Read | Update},
+			{Groups: []ResourceGroup{ExposedServices}, Verbs: Read},
+			{Operations: []Operation{AuditLog, BreakGlass, ClusterDiagnostics, MachineMaintenance}},
 			{Operations: []Operation{KubernetesAccess}, KubernetesGroups: []string{constants.DefaultAccessGroup}},
 		},
 	}
 )
-
-// combineRoles returns a role which has the rules of all of the given roles.
-//
-// The rules are copied into it. A role is always a flat list of rules and never refers to another role.
-func combineRoles(name, description string, roles ...*Role) *Role {
-	combined := &Role{Name: name, Description: description}
-
-	for _, r := range roles {
-		combined.Rules = append(combined.Rules, r.Rules...)
-	}
-
-	return combined
-}
 
 // Roles returns the built-in roles.
 func Roles() []*Role {
