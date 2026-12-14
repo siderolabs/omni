@@ -53,25 +53,13 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 		}
 
 		if !skipTalosVersion && existingRes != nil {
-			contractValue, contractValueErr := clusterVersionContract(ctx, st, res.Metadata().ID())
-			if contractValueErr != nil {
-				return contractValueErr
+			talosUpgradeStatus, upgradeStatusErr := safe.ReaderGetByID[*omni.TalosUpgradeStatus](ctx, st, res.Metadata().ID())
+			if upgradeStatusErr != nil && !state.IsNotFoundError(upgradeStatusErr) {
+				return upgradeStatusErr
 			}
 
-			if contractValue != "" {
-				versionContract, contractErr := machineryconfig.ParseContractFromVersion(contractValue)
-				if contractErr != nil {
-					return fmt.Errorf("invalid Talos config contract %q: %w", contractValue, contractErr)
-				}
-
-				newTalosContract, newVersionErr := machineryconfig.ParseContractFromVersion(res.TypedSpec().Value.TalosVersion)
-				if newVersionErr != nil {
-					return fmt.Errorf("invalid current talos version %q: %w", res.TypedSpec().Value.TalosVersion, newVersionErr)
-				}
-
-				if versionContract.Greater(newTalosContract) {
-					return fmt.Errorf("the Talos version cannot be older than the Talos config contract %q of the cluster", versionContract)
-				}
+			if err = validateTalosMinorVersion(currentTalosVersion, res.TypedSpec().Value.TalosVersion, talosUpgradeStatus); err != nil {
+				return err
 			}
 		}
 

@@ -57,6 +57,44 @@ func validateTalosVersion(ctx context.Context, st state.State, current, newVersi
 	return nil
 }
 
+// validateTalosMinorVersion refuses an older Talos minor, except a rollback of an upgrade to the last upgraded version,
+// and a newer Talos minor while an earlier upgrade has not finished.
+func validateTalosMinorVersion(current, newVersion string, upgradeStatus *omni.TalosUpgradeStatus) error {
+	currentVersion, err := semver.ParseTolerant(current)
+	if err != nil {
+		return err
+	}
+
+	futureVersion, err := semver.ParseTolerant(newVersion)
+	if err != nil {
+		return err
+	}
+
+	var lastUpgradeVersion string
+
+	if upgradeStatus != nil {
+		lastUpgradeVersion = upgradeStatus.TypedSpec().Value.LastUpgradeVersion
+	}
+
+	currentMinor := semver.Version{Major: currentVersion.Major, Minor: currentVersion.Minor}
+	futureMinor := semver.Version{Major: futureVersion.Major, Minor: futureVersion.Minor}
+
+	switch {
+	case futureMinor.EQ(currentMinor):
+		return nil
+	case futureMinor.GT(currentMinor):
+		if lastUpgradeVersion != "" && lastUpgradeVersion != current {
+			return fmt.Errorf("upgrading Talos to %q is not supported while the upgrade from %q to %q is in progress", newVersion, lastUpgradeVersion, current)
+		}
+
+		return nil
+	case lastUpgradeVersion == newVersion:
+		return nil
+	default:
+		return fmt.Errorf("downgrading Talos from %q to %q is not supported, only an ongoing upgrade can be rolled back to the previous version", current, newVersion)
+	}
+}
+
 // validateKubernetesVersion ensures the upgrade path from current to newVersion is supported,
 // permitting in-flight upgrade aborts.
 func validateKubernetesVersion(current, newVersion string, upgradeStatus *omni.KubernetesUpgradeStatus) error {

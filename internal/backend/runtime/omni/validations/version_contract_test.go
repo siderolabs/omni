@@ -54,7 +54,6 @@ func TestClusterVersionContract(t *testing.T) {
 
 	for _, tt := range []struct {
 		modify      func(*setup)
-		update      func(*omnires.Cluster)
 		name        string
 		contract    string
 		expectedErr string
@@ -188,12 +187,6 @@ func TestClusterVersionContract(t *testing.T) {
 			contract:    "v1.14",
 			expectedErr: "while a Kubernetes upgrade is in progress",
 		},
-		{
-			name:        "Talos downgrade below the version contract",
-			modify:      func(s *setup) { s.existingContract = "v1.14" },
-			update:      func(c *omnires.Cluster) { c.TypedSpec().Value.TalosVersion = "1.13.5" },
-			expectedErr: `the Talos version cannot be older than the Talos config contract "v1.14" of the cluster`,
-		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -296,13 +289,6 @@ func TestClusterVersionContract(t *testing.T) {
 			var err error
 
 			switch {
-			case tt.update != nil:
-				cluster, err = safe.StateGetByID[*omnires.Cluster](ctx, innerSt, clusterID)
-				require.NoError(t, err)
-
-				tt.update(cluster)
-
-				err = st.Update(ctx, cluster)
 			case tt.contract == "":
 				err = st.Destroy(ctx, contract.Metadata())
 			case s.existingContract == "":

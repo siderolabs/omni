@@ -183,9 +183,6 @@ func NewStatusController(kubernetesRuntime KubernetesRuntime) *TalosUpgradeStatu
 		qtransform.WithExtraMappedInput[*omni.ClusterMachineConfigStatus](
 			mappers.MapByClusterLabel[*omni.Cluster](),
 		),
-		qtransform.WithExtraMappedInput[*omni.ClusterConfigVersion](
-			qtransform.MapperSameID[*omni.Cluster](),
-		),
 		qtransform.WithExtraMappedInput[*omni.MachineSet](
 			mappers.MapByClusterLabel[*omni.Cluster](),
 		),
@@ -576,19 +573,12 @@ func (ctrl *TalosUpgradeStatusController) reconcileUpgradeVersions(
 		return nil
 	}
 
-	clusterConfigVersion, err := safe.ReaderGetByID[*omni.ClusterConfigVersion](ctx, r, cluster.Metadata().ID())
-	if err != nil {
-		if state.IsNotFoundError(err) {
-			return xerrors.NewTagged[qtransform.SkipReconcileTag](err)
-		}
-
-		return err
-	}
+	var err error
 
 	// upgrade is done, so calculate the upgrade versions
 	// a cluster without Kubernetes is not limited by the Kubernetes version compatibility
 	upgradeStatus.TypedSpec().Value.UpgradeVersions, err = talos.CalculateUpgradeVersions(
-		ctx, r, logger, clusterConfigVersion.TypedSpec().Value.Version, upgradeStatus.TypedSpec().Value.LastUpgradeVersion,
+		ctx, r, logger, upgradeStatus.TypedSpec().Value.LastUpgradeVersion,
 		cluster.TypedSpec().Value.KubernetesVersion, omni.IsKubernetesEnabled(cluster),
 	)
 

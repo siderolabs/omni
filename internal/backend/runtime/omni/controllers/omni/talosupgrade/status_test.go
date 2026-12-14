@@ -91,8 +91,6 @@ func TestStatusController(t *testing.T) {
 
 		cluster := rmock.Mock[*omni.Cluster](ctx, t, st, clusterOptions...)
 
-		rmock.Mock[*omni.ClusterConfigVersion](ctx, t, st, testoptions.SameID(cluster))
-
 		cpMachineSet := rmock.Mock[*omni.MachineSet](
 			ctx, t, st,
 			testoptions.WithID(omni.ControlPlanesResourceID(clusterName)),
@@ -229,7 +227,6 @@ func TestStatusController(t *testing.T) {
 		}
 
 		rmock.Destroy[*omni.Cluster](ctx, t, st, []string{clusterID})
-		rmock.Destroy[*omni.ClusterConfigVersion](ctx, t, st, []string{clusterID})
 	}
 
 	// Tests the full upgrade cycle:

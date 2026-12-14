@@ -219,10 +219,9 @@ func TestClusterValidation(t *testing.T) { //nolint:gocognit,maintidx
 		t.Parallel()
 
 		type clusterVersions struct {
-			features            *specs.ClusterSpec_Features
-			initialTalosVersion string
-			talosVersion        string
-			kubernetesVersion   string
+			features          *specs.ClusterSpec_Features
+			talosVersion      string
+			kubernetesVersion string
 		}
 
 		type ongoingUpgrade struct {
@@ -401,21 +400,6 @@ func TestClusterValidation(t *testing.T) { //nolint:gocognit,maintidx
 				},
 			},
 			{
-				name: "minor downgrade to lower version than initial version",
-				from: clusterVersions{
-					talosVersion:        "1.5.0",
-					initialTalosVersion: "1.5.0",
-					kubernetesVersion:   "1.30.0",
-				},
-				to: clusterVersions{
-					talosVersion:      "1.4.0",
-					kubernetesVersion: "1.30.0",
-				},
-				shouldFail:    true,
-				errorIs:       validated.IsValidationError,
-				errorContains: "the Talos version cannot be older than the Talos config contract \"v1.5\" of the cluster",
-			},
-			{
 				name: "talos and kubernetes update at the same time",
 				from: clusterVersions{
 					talosVersion:      "1.4.0",
@@ -432,9 +416,8 @@ func TestClusterValidation(t *testing.T) { //nolint:gocognit,maintidx
 			{
 				name: "talos and kubernetes revert at the same time",
 				from: clusterVersions{
-					talosVersion:        "1.5.0",
-					initialTalosVersion: "1.4.0",
-					kubernetesVersion:   "1.28.0",
+					talosVersion:      "1.5.0",
+					kubernetesVersion: "1.28.0",
 				},
 				to: clusterVersions{
 					talosVersion:      "1.4.0",
@@ -453,9 +436,8 @@ func TestClusterValidation(t *testing.T) { //nolint:gocognit,maintidx
 			{
 				name: "talos revert and kubernetes update at the same time",
 				from: clusterVersions{
-					talosVersion:        "1.5.0",
-					initialTalosVersion: "1.4.0",
-					kubernetesVersion:   "1.28.0",
+					talosVersion:      "1.5.0",
+					kubernetesVersion: "1.28.0",
 				},
 				to: clusterVersions{
 					talosVersion:      "1.4.0",
@@ -570,6 +552,126 @@ func TestClusterValidation(t *testing.T) { //nolint:gocognit,maintidx
 					phase:              specs.TalosUpgradeStatusSpec_Upgrading,
 				},
 			},
+			{
+				name: "talos minor downgrade",
+				from: clusterVersions{
+					talosVersion:      "1.5.0",
+					kubernetesVersion: "1.27.0",
+				},
+				to: clusterVersions{
+					talosVersion: "1.4.0",
+				},
+				talosUpgrading: &ongoingTalosUpgrade{
+					lastUpgradeVersion: "1.5.0",
+					phase:              specs.TalosUpgradeStatusSpec_Done,
+				},
+				shouldFail:    true,
+				errorIs:       validated.IsValidationError,
+				errorContains: `downgrading Talos from "1.5.0" to "1.4.0" is not supported`,
+			},
+			{
+				name: "talos patch downgrade",
+				from: clusterVersions{
+					talosVersion:      "1.5.1",
+					kubernetesVersion: "1.30.0",
+				},
+				to: clusterVersions{
+					talosVersion: "1.5.0",
+				},
+				talosUpgrading: &ongoingTalosUpgrade{
+					lastUpgradeVersion: "1.5.1",
+					phase:              specs.TalosUpgradeStatusSpec_Done,
+				},
+			},
+			{
+				name: "talos minor downgrade without upgrade status",
+				from: clusterVersions{
+					talosVersion:      "1.5.0",
+					kubernetesVersion: "1.27.0",
+				},
+				to: clusterVersions{
+					talosVersion: "1.4.0",
+				},
+				shouldFail:    true,
+				errorIs:       validated.IsValidationError,
+				errorContains: `downgrading Talos from "1.5.0" to "1.4.0" is not supported`,
+			},
+			{
+				name: "talos minor revert during talos upgrade",
+				from: clusterVersions{
+					talosVersion:      "1.5.0",
+					kubernetesVersion: "1.27.0",
+				},
+				to: clusterVersions{
+					talosVersion: "1.4.0",
+				},
+				talosUpgrading: &ongoingTalosUpgrade{
+					lastUpgradeVersion: "1.4.0",
+					phase:              specs.TalosUpgradeStatusSpec_Upgrading,
+				},
+			},
+			{
+				name: "talos minor revert before the talos upgrade status is updated",
+				from: clusterVersions{
+					talosVersion:      "1.5.0",
+					kubernetesVersion: "1.27.0",
+				},
+				to: clusterVersions{
+					talosVersion: "1.4.0",
+				},
+				talosUpgrading: &ongoingTalosUpgrade{
+					lastUpgradeVersion: "1.4.0",
+					phase:              specs.TalosUpgradeStatusSpec_Done,
+				},
+			},
+			{
+				name: "talos minor upgrade while a talos upgrade is unfinished",
+				from: clusterVersions{
+					talosVersion:      "1.4.0",
+					kubernetesVersion: "1.28.0",
+				},
+				to: clusterVersions{
+					talosVersion: "1.5.0",
+				},
+				talosUpgrading: &ongoingTalosUpgrade{
+					lastUpgradeVersion: "1.3.4",
+					phase:              specs.TalosUpgradeStatusSpec_Upgrading,
+				},
+				shouldFail:    true,
+				errorIs:       validated.IsValidationError,
+				errorContains: `upgrading Talos to "1.5.0" is not supported while the upgrade from "1.3.4" to "1.4.0" is in progress`,
+			},
+			{
+				name: "talos minor upgrade after a finished talos upgrade",
+				from: clusterVersions{
+					talosVersion:      "1.4.0",
+					kubernetesVersion: "1.28.0",
+				},
+				to: clusterVersions{
+					talosVersion: "1.5.0",
+				},
+				talosUpgrading: &ongoingTalosUpgrade{
+					lastUpgradeVersion: "1.4.0",
+					phase:              specs.TalosUpgradeStatusSpec_Done,
+				},
+			},
+			{
+				name: "talos minor downgrade to a different version during talos upgrade",
+				from: clusterVersions{
+					talosVersion:      "1.5.0",
+					kubernetesVersion: "1.27.0",
+				},
+				to: clusterVersions{
+					talosVersion: "1.4.0",
+				},
+				talosUpgrading: &ongoingTalosUpgrade{
+					lastUpgradeVersion: "1.4.1",
+					phase:              specs.TalosUpgradeStatusSpec_Upgrading,
+				},
+				shouldFail:    true,
+				errorIs:       validated.IsValidationError,
+				errorContains: `downgrading Talos from "1.5.0" to "1.4.0" is not supported`,
+			},
 		}
 
 		// update
@@ -592,13 +694,8 @@ func TestClusterValidation(t *testing.T) { //nolint:gocognit,maintidx
 				cluster.TypedSpec().Value.KubernetesVersion = tc.from.kubernetesVersion
 				cluster.TypedSpec().Value.Features = tc.from.features
 
-				initialTalosVersion := tc.from.initialTalosVersion
-				if initialTalosVersion == "" {
-					initialTalosVersion = tc.from.talosVersion
-				}
-
-				clusterConfigVersion.TypedSpec().Value.Version = initialTalosVersion
-				clusterConfigVersion.TypedSpec().Value.InitialVersion = initialTalosVersion
+				clusterConfigVersion.TypedSpec().Value.Version = tc.from.talosVersion
+				clusterConfigVersion.TypedSpec().Value.InitialVersion = tc.from.talosVersion
 
 				require.NoError(t, innerSt.Create(ctx, cluster))
 				require.NoError(t, innerSt.Create(ctx, clusterConfigVersion))

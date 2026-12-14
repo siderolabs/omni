@@ -28,11 +28,11 @@ import (
 //
 // The versions of a cluster which runs Kubernetes are limited to the ones which support its Kubernetes version.
 func CalculateUpgradeVersions(
-	ctx context.Context, r controller.Reader, logger *zap.Logger, initialVersion, currentVersion, kubernetesVersion string, kubernetesEnabled bool,
+	ctx context.Context, r controller.Reader, logger *zap.Logger, currentVersion, kubernetesVersion string, kubernetesEnabled bool,
 ) ([]string, error) {
-	initialTalosVersion, err := semver.ParseTolerant(initialVersion)
+	currentTalosVersion, err := semver.ParseTolerant(currentVersion)
 	if err != nil {
-		return nil, fmt.Errorf("error parsing initial Talos version: %w", err)
+		return nil, fmt.Errorf("error parsing current Talos version: %w", err)
 	}
 
 	allTalosVersions, err := safe.ReaderListAll[*omni.TalosVersion](ctx, r)
@@ -78,9 +78,9 @@ func CalculateUpgradeVersions(
 		}
 	}
 
-	// skip versions which are not compatible with the initial version of Talos
+	// skip older minors, as they would downgrade the cluster
 	for version, candidate := range availableVersions {
-		if candidate.Major < initialTalosVersion.Major || (candidate.Major == initialTalosVersion.Major && candidate.Minor < initialTalosVersion.Minor) {
+		if candidate.Major < currentTalosVersion.Major || (candidate.Major == currentTalosVersion.Major && candidate.Minor < currentTalosVersion.Minor) {
 			delete(availableVersions, version)
 		}
 	}
