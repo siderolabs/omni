@@ -753,20 +753,25 @@ spec:
 ---
 kind: golang.Build
 name: omni
+# omni and omnictl are built with the FIPS 140-3 crypto module like Talos Enterprise (not enforced).
 spec:
   outputs:
     linux-amd64:
       GOOS: linux
       GOARCH: amd64
+      GOFIPS140: latest
     linux-arm64:
       GOOS: linux
       GOARCH: arm64
+      GOFIPS140: latest
     darwin-amd64:
       GOOS: darwin
       GOARCH: amd64
+      GOFIPS140: latest
     darwin-arm64:
       GOOS: darwin
       GOARCH: arm64
+      GOFIPS140: latest
 ---
 kind: golang.Build
 name: omnictl
@@ -775,18 +780,23 @@ spec:
     linux-amd64:
       GOOS: linux
       GOARCH: amd64
+      GOFIPS140: latest
     linux-arm64:
       GOOS: linux
       GOARCH: arm64
+      GOFIPS140: latest
     darwin-amd64:
       GOOS: darwin
       GOARCH: amd64
+      GOFIPS140: latest
     darwin-arm64:
       GOOS: darwin
       GOARCH: arm64
+      GOFIPS140: latest
     windows-amd64.exe:
       GOOS: windows
       GOARCH: amd64
+      GOFIPS140: latest
 ---
 kind: golang.Generate
 spec:
