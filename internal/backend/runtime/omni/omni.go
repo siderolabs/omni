@@ -780,25 +780,6 @@ func (r *Runtime) GetCOSIRuntime() *cosiruntime.Runtime {
 	return r.controllerRuntime
 }
 
-// RawTalosconfig returns the raw admin talosconfig for the cluster with the given name.
-func (r *Runtime) RawTalosconfig(ctx context.Context, clusterName string) ([]byte, error) {
-	ctx = actor.MarkContextAsInternalActor(ctx)
-
-	clusterEndpoint, err := safe.StateGet[*omni.ClusterEndpoint](ctx, r.state, omni.NewClusterEndpoint(clusterName).Metadata())
-	if err != nil {
-		return nil, err
-	}
-
-	endpoints := clusterEndpoint.TypedSpec().Value.GetManagementAddresses()
-
-	talosConfig, err := safe.StateGet[*omni.TalosConfig](ctx, r.state, omni.NewTalosConfig(clusterName).Metadata())
-	if err != nil {
-		return nil, err
-	}
-
-	return omni.NewTalosClientConfig(talosConfig, endpoints...).Bytes()
-}
-
 // OperatorTalosconfig returns the os:operator talosconfig for the cluster with the given name.
 func (r *Runtime) OperatorTalosconfig(ctx context.Context, clusterName string) ([]byte, error) {
 	ctx = actor.MarkContextAsInternalActor(ctx)

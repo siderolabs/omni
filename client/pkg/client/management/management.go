@@ -36,13 +36,6 @@ func WithBreakGlassTalosconfig(value bool) TalosconfigOption {
 	}
 }
 
-// WithRawTalosconfig sets whether the Talosconfig request should return a raw Talosconfig.
-func WithRawTalosconfig(value bool) TalosconfigOption {
-	return func(req *management.TalosconfigRequest) {
-		req.Raw = value
-	}
-}
-
 // KubeconfigOption is a functional option for Kubeconfig.
 type KubeconfigOption func(request *management.KubeconfigRequest)
 

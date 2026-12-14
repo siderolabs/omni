@@ -767,8 +767,6 @@ func (x *ValidateConfigRequest) GetConfig() string {
 
 type TalosconfigRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Raw indicates whether to generate an raw talosconfig or a regular one.
-	Raw bool `protobuf:"varint,1,opt,name=raw,proto3" json:"raw,omitempty"`
 	// BreakGlass indicates whether to generate an operator break glass talosconfig or a regular one.
 	BreakGlass    bool `protobuf:"varint,2,opt,name=break_glass,json=breakGlass,proto3" json:"break_glass,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -803,13 +801,6 @@ func (x *TalosconfigRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use TalosconfigRequest.ProtoReflect.Descriptor instead.
 func (*TalosconfigRequest) Descriptor() ([]byte, []int) {
 	return file_omni_management_management_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *TalosconfigRequest) GetRaw() bool {
-	if x != nil {
-		return x.Raw
-	}
-	return false
 }
 
 func (x *TalosconfigRequest) GetBreakGlass() bool {
@@ -3858,11 +3849,10 @@ const file_omni_management_management_proto_rawDesc = "" +
 	"\n" +
 	"tail_lines\x18\x03 \x01(\x05R\ttailLines\"/\n" +
 	"\x15ValidateConfigRequest\x12\x16\n" +
-	"\x06config\x18\x01 \x01(\tR\x06config\"G\n" +
-	"\x12TalosconfigRequest\x12\x10\n" +
-	"\x03raw\x18\x01 \x01(\bR\x03raw\x12\x1f\n" +
+	"\x06config\x18\x01 \x01(\tR\x06config\";\n" +
+	"\x12TalosconfigRequest\x12\x1f\n" +
 	"\vbreak_glass\x18\x02 \x01(\bR\n" +
-	"breakGlass\"\x86\x01\n" +
+	"breakGlassJ\x04\b\x01\x10\x02\"\x86\x01\n" +
 	"\x1bCreateServiceAccountRequest\x123\n" +
 	"\x16armored_pgp_public_key\x18\x01 \x01(\tR\x13armoredPgpPublicKey\x12\x12\n" +
 	"\x04role\x18\x04 \x01(\tR\x04role\x12\x12\n" +

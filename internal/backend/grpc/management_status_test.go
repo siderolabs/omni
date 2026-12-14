@@ -238,10 +238,6 @@ func (noBackend) GetClient(context.Context, string) (*kubernetes.Client, error) 
 	return nil, errNoBackend
 }
 
-func (noBackend) RawTalosconfig(context.Context, string) ([]byte, error) {
-	return []byte("talosconfig"), nil
-}
-
 func (b noBackend) OperatorTalosconfig(ctx context.Context, _ string) ([]byte, error) {
 	return b.breakGlassConfig(ctx)
 }

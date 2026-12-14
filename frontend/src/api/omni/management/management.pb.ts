@@ -103,7 +103,6 @@ export type ValidateConfigRequest = {
 }
 
 export type TalosconfigRequest = {
-  raw?: boolean
   break_glass?: boolean
 }
 

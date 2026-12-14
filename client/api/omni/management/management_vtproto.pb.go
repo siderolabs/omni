@@ -128,7 +128,6 @@ func (m *TalosconfigRequest) CloneVT() *TalosconfigRequest {
 		return (*TalosconfigRequest)(nil)
 	}
 	r := new(TalosconfigRequest)
-	r.Raw = m.Raw
 	r.BreakGlass = m.BreakGlass
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = make([]byte, len(m.unknownFields))
@@ -1282,9 +1281,6 @@ func (this *TalosconfigRequest) EqualVT(that *TalosconfigRequest) bool {
 	if this == that {
 		return true
 	} else if this == nil || that == nil {
-		return false
-	}
-	if this.Raw != that.Raw {
 		return false
 	}
 	if this.BreakGlass != that.BreakGlass {
@@ -2922,16 +2918,6 @@ func (m *TalosconfigRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		}
 		i--
 		dAtA[i] = 0x10
-	}
-	if m.Raw {
-		i--
-		if m.Raw {
-			dAtA[i] = 1
-		} else {
-			dAtA[i] = 0
-		}
-		i--
-		dAtA[i] = 0x8
 	}
 	return len(dAtA) - i, nil
 }
@@ -5795,9 +5781,6 @@ func (m *TalosconfigRequest) SizeVT() (n int) {
 	}
 	var l int
 	_ = l
-	if m.Raw {
-		n += 2
-	}
 	if m.BreakGlass {
 		n += 2
 	}
@@ -7371,26 +7354,6 @@ func (m *TalosconfigRequest) UnmarshalVT(dAtA []byte) error {
 			return fmt.Errorf("proto: TalosconfigRequest: illegal tag %d (wire type %d)", fieldNum, wire)
 		}
 		switch fieldNum {
-		case 1:
-			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Raw", wireType)
-			}
-			var v int
-			for shift := uint(0); ; shift += 7 {
-				if shift >= 64 {
-					return protohelpers.ErrIntOverflow
-				}
-				if iNdEx >= l {
-					return io.ErrUnexpectedEOF
-				}
-				b := dAtA[iNdEx]
-				iNdEx++
-				v |= int(b&0x7F) << shift
-				if b < 0x80 {
-					break
-				}
-			}
-			m.Raw = bool(v != 0)
 		case 2:
 			if wireType != 0 {
 				return fmt.Errorf("proto: wrong wireType = %d for field BreakGlass", wireType)

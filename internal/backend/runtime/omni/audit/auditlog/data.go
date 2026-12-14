@@ -204,7 +204,6 @@ const (
 	// TalosconfigTypeOmni is the regular talosconfig, which goes through the Omni Talos API proxy and carries no credentials.
 	TalosconfigTypeOmni       = "omni"
 	TalosconfigTypeBreakGlass = "break_glass"
-	TalosconfigTypeRaw        = "raw"
 )
 
 // TalosconfigIssuance struct contains information about a talosconfig issued for a cluster, or for the whole instance

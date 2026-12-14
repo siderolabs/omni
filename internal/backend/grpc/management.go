@@ -131,9 +131,8 @@ func (g *talosClientGroup) Close() {
 	g.clients = nil
 }
 
-// TalosconfigProvider provides raw and operator Talos configurations.
+// TalosconfigProvider provides operator Talos configurations.
 type TalosconfigProvider interface {
-	RawTalosconfig(ctx context.Context, clusterName string) ([]byte, error)
 	OperatorTalosconfig(ctx context.Context, clusterName string) ([]byte, error)
 }
 
@@ -319,10 +318,7 @@ func (s *managementServer) Talosconfig(ctx context.Context, request *management.
 		Type:        auditlog.TalosconfigTypeOmni,
 	}
 
-	switch {
-	case request.Raw:
-		issuance.Type = auditlog.TalosconfigTypeRaw
-	case request.BreakGlass:
+	if request.BreakGlass {
 		issuance.Type = auditlog.TalosconfigTypeBreakGlass
 	}
 
@@ -334,7 +330,7 @@ func (s *managementServer) Talosconfig(ctx context.Context, request *management.
 	}()
 
 	// a break-glass talosconfig connects to the machines directly, bypassing Omni
-	if request.BreakGlass || request.Raw {
+	if request.BreakGlass {
 		if err = s.checkOperation(ctx, authz.BreakGlass, clusterName); err != nil {
 			return nil, err
 		}
@@ -346,12 +342,8 @@ func (s *managementServer) Talosconfig(ctx context.Context, request *management.
 		return nil, err
 	}
 
-	// this one is not low-risk, but it works only in debug mode
-	switch {
-	case request.Raw:
-		return s.breakGlassTalosconfig(ctx, true)
-	case request.BreakGlass:
-		return s.breakGlassTalosconfig(ctx, false)
+	if request.BreakGlass {
+		return s.breakGlassTalosconfig(ctx)
 	}
 
 	talosconfig, err := generateTalosconfig(instanceContextName(&s.cfg.Account), s.cfg.Services.Api.URL(), clusterName, authResult.Identity)
@@ -497,19 +489,7 @@ func (s *managementServer) markClusterAsTainted(ctx context.Context, name string
 	return nil
 }
 
-func (s *managementServer) getRaw(ctx context.Context, clusterName string) ([]byte, error) {
-	if !constants.IsDebugBuild {
-		return nil, status.Error(codes.PermissionDenied, "not allowed")
-	}
-
-	return s.talosconfigProvider.RawTalosconfig(ctx, clusterName)
-}
-
-func (s *managementServer) getBreakGlass(ctx context.Context, clusterName string) ([]byte, error) {
-	return s.talosconfigProvider.OperatorTalosconfig(ctx, clusterName)
-}
-
-func (s *managementServer) breakGlassTalosconfig(ctx context.Context, raw bool) (*management.TalosconfigResponse, error) {
+func (s *managementServer) breakGlassTalosconfig(ctx context.Context) (*management.TalosconfigResponse, error) {
 	if !constants.IsDebugBuild && !s.cfg.Features.GetEnableBreakGlassConfigs() {
 		return nil, status.Error(codes.PermissionDenied, "not allowed")
 	}
@@ -519,17 +499,7 @@ func (s *managementServer) breakGlassTalosconfig(ctx context.Context, raw bool) 
 		return nil, status.Error(codes.InvalidArgument, "cluster name is required")
 	}
 
-	var (
-		data []byte
-		err  error
-	)
-
-	if raw {
-		data, err = s.getRaw(ctx, clusterName)
-	} else {
-		data, err = s.getBreakGlass(ctx, clusterName)
-	}
-
+	data, err := s.talosconfigProvider.OperatorTalosconfig(ctx, clusterName)
 	if err != nil {
 		if state.IsNotFoundError(err) {
 			return nil, status.Errorf(codes.NotFound, "failed to get the Talos config of cluster %q: %s", clusterName, err)

@@ -38,8 +38,7 @@ message ValidateConfigRequest {
 }
 
 message TalosconfigRequest {
-  // Raw indicates whether to generate an raw talosconfig or a regular one.
-  bool raw = 1;
+  reserved 1;
   // BreakGlass indicates whether to generate an operator break glass talosconfig or a regular one.
   bool break_glass = 2;
 }

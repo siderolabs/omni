@@ -18,7 +18,6 @@ import (
 	"github.com/siderolabs/omni/client/internal/safeout"
 	"github.com/siderolabs/omni/client/pkg/client"
 	"github.com/siderolabs/omni/client/pkg/client/management"
-	"github.com/siderolabs/omni/client/pkg/constants"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/client/pkg/omnictl/internal/access"
 )
@@ -29,7 +28,6 @@ var talosconfigCmdFlags struct {
 	force            bool
 	merge            bool
 	breakGlass       bool
-	getRawConfig     bool
 }
 
 // talosconfigCmd represents the get (resources) command.
@@ -83,7 +81,6 @@ func getTalosconfig(args []string) func(ctx context.Context, client *client.Clie
 
 		opts := []management.TalosconfigOption{
 			management.WithBreakGlassTalosconfig(talosconfigCmdFlags.breakGlass),
-			management.WithRawTalosconfig(talosconfigCmdFlags.getRawConfig),
 		}
 
 		var data []byte
@@ -166,10 +163,6 @@ func init() {
 	talosconfigCmd.Flags().BoolVarP(&talosconfigCmdFlags.force, "force", "f", false, "force overwrite of talosconfig if already present")
 	talosconfigCmd.Flags().BoolVarP(&talosconfigCmdFlags.merge, "merge", "m", true, "merge with existing talosconfig")
 	talosconfigCmd.Flags().BoolVar(&talosconfigCmdFlags.breakGlass, "break-glass", false, "get operator talosconfig that allows bypassing Omni (if enabled for the account)")
-
-	if constants.IsDebugBuild {
-		talosconfigCmd.Flags().BoolVar(&talosconfigCmdFlags.getRawConfig, "raw", false, "get raw talosconfig as it's stored in Omni (DEBUG-ONLY)")
-	}
 
 	RootCmd.AddCommand(talosconfigCmd)
 }

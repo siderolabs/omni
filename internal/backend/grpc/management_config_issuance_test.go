@@ -312,15 +312,6 @@ func TestDeniedTalosconfigRequestIsAudited(t *testing.T) {
 			},
 		},
 		{
-			name:    "raw without the permission",
-			request: &management.TalosconfigRequest{Raw: true},
-			expected: auditlog.TalosconfigIssuance{
-				ClusterName: configIssuanceTestCluster,
-				Type:        auditlog.TalosconfigTypeRaw,
-				Denied:      true,
-			},
-		},
-		{
 			name:     "audit write failure",
 			request:  &management.TalosconfigRequest{BreakGlass: true},
 			auditErr: errors.New("audit write failure"),
