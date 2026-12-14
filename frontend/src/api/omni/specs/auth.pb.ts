@@ -160,6 +160,18 @@ export type IdentityLabelRuleSpec = {
   update_on_each_login?: boolean
 }
 
+export type RoleSpecRule = {
+  resource_groups?: string[]
+  verbs?: string[]
+  operations?: string[]
+  kubernetes_groups?: string[]
+}
+
+export type RoleSpec = {
+  description?: string
+  rules?: RoleSpecRule[]
+}
+
 export type IdentityLastActiveSpec = {
   last_active?: GoogleProtobufTimestamp.Timestamp
 }

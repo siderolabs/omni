@@ -4421,3 +4421,50 @@ func TestKernelArgsClusterLabelRejected(t *testing.T) {
 
 	require.NoError(t, st.Create(ctx, omnires.NewKernelArgs("m1")))
 }
+
+// TestRoleResourceValidation checks that Omni rejects a custom role with an invalid name or invalid rules.
+func TestRoleResourceValidation(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	t.Cleanup(cancel)
+
+	st := state.WrapCore(validated.NewState(state.WrapCore(inmem.NewState()), validations.RoleResourceValidationOptions()...))
+
+	newRole := func(id string, rules ...*specs.RoleSpec_Rule) *auth.Role {
+		res := auth.NewRole(id)
+		res.TypedSpec().Value.Rules = rules
+
+		return res
+	}
+
+	readClusters := &specs.RoleSpec_Rule{ResourceGroups: []string{"clusters"}, Verbs: []string{"read"}}
+
+	require.NoError(t, st.Create(ctx, newRole("custom:cluster-reader", readClusters)))
+	require.NoError(t, st.Create(ctx, newRole("custom:"+strings.Repeat("a", 63), readClusters)))
+
+	// a name without the prefix is reserved for the built-in roles, also for those of later versions
+	require.ErrorContains(t, st.Create(ctx, newRole("operator", readClusters)), `must start with "custom:"`)
+	require.ErrorContains(t, st.Create(ctx, newRole("cluster-reader", readClusters)), `must start with "custom:"`)
+
+	for _, name := range []string{"custom:", "custom:Cluster-Reader", "custom:cluster reader", "custom:cluster:reader", "custom:-reader", "custom:" + strings.Repeat("a", 64)} {
+		require.ErrorContains(t, st.Create(ctx, newRole(name, readClusters)), `invalid role name after "custom:"`, name)
+	}
+
+	require.ErrorContains(t, st.Create(ctx, newRole("custom:no-rules")), "at least one rule")
+	require.ErrorContains(t, st.Create(ctx, newRole("custom:typo", &specs.RoleSpec_Rule{ResourceGroups: []string{"cluster"}, Verbs: []string{"read"}})), `unknown resource group "cluster"`)
+
+	_, err := safe.StateUpdateWithConflicts(ctx, st, auth.NewRole("custom:cluster-reader").Metadata(), func(res *auth.Role) error {
+		res.TypedSpec().Value.Rules = []*specs.RoleSpec_Rule{{Operations: []string{"kubernetes"}}}
+
+		return nil
+	})
+	require.ErrorContains(t, err, `unknown operation "kubernetes"`)
+
+	_, err = safe.StateUpdateWithConflicts(ctx, st, auth.NewRole("custom:cluster-reader").Metadata(), func(res *auth.Role) error {
+		res.TypedSpec().Value.Rules = []*specs.RoleSpec_Rule{{Operations: []string{"kubernetes-access"}, KubernetesGroups: []string{"developers"}}}
+
+		return nil
+	})
+	require.NoError(t, err)
+}

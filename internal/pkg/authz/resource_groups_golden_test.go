@@ -45,6 +45,7 @@ const resourceGroupsGoldenHeader = `# What a role can refer to, and what the bui
 #
 # The operations and the Kubernetes groups of a role are what a caller with the role on the whole instance gets from the access checks.
 # A type of the infra providers is listed under the group which a caller who is not an infra provider needs for it.
+# A type which every authenticated caller can read is also listed under its group, with only the verbs which need a grant.
 # A label completion also needs list access to the type it is for.
 # A single MachineInstallDiskConfig is also reached with access to clusters, so that a caller who adds a machine to a cluster can choose its install disk.
 
@@ -107,6 +108,16 @@ func TestResourceGroupsGolden(t *testing.T) {
 		}
 	}
 
+	// every resource group is listed, also one without resource types, e.g., talos
+	for _, group := range authz.ResourceGroups {
+		golden.Groups[string(group)] = []goldenResourceType{}
+	}
+
+	var (
+		usedGroups     []authz.ResourceGroup
+		usedOperations []authz.Operation
+	)
+
 	// the types of the table, and the registered types which are not in it
 	types := authz.ResourceTypeNames()
 	// the namespace of each type which the infra provider state serves
@@ -137,16 +148,23 @@ func TestResourceGroupsGolden(t *testing.T) {
 			require.Equal(t, authz.Read, resourceType.Verbs, "%s: a type which needs no grant is read-only in this file", typ)
 
 			golden.Everyone = append(golden.Everyone, typ)
-		case resourceType.Access == authz.RequiresAuthentication:
-			require.Equal(t, authz.Read, resourceType.Verbs, "%s: a type which needs no grant is read-only in this file", typ)
-
+		case resourceType.Access == authz.RequiresAuthentication && resourceType.Verbs == authz.Read:
 			golden.EveryAuthenticatedUser = append(golden.EveryAuthenticatedUser, typ)
 		default:
 			entry := buildGoldenResourceType(typ, resourceType)
 
-			// the operations which a type or a built-in role refers to
-			golden.Operations = append(golden.Operations, entry.ReadWithOperations...)
-			golden.Operations = slices.AppendSeq(golden.Operations, maps.Keys(entry.UpdateFieldsWithOperations))
+			if resourceType.Access == authz.RequiresAuthentication {
+				// the group lists only the verbs which need a grant
+				golden.EveryAuthenticatedUser = append(golden.EveryAuthenticatedUser, typ)
+				entry.Verbs = (resourceType.Verbs &^ authz.Read).String()
+			}
+
+			usedOperations = append(usedOperations, entry.ReadWithOperations...)
+			usedOperations = slices.AppendSeq(usedOperations, maps.Keys(entry.UpdateFieldsWithOperations))
+
+			if resourceType.GroupWithoutCluster != "" {
+				usedGroups = append(usedGroups, resourceType.GroupWithoutCluster)
+			}
 
 			group := string(resourceType.Group)
 			golden.Groups[group] = append(golden.Groups[group], entry)
@@ -156,25 +174,23 @@ func TestResourceGroupsGolden(t *testing.T) {
 	// An infra provider keeps resources of its own types in its own namespace. Omni registers no such type, so one entry is for all of them.
 	addInfraProviderType("every type in the namespace of a single infra provider", resources.InfraProviderSpecificNamespacePrefix+"a-provider", "a-type")
 
-	for _, role := range authz.Roles() {
-		for _, rule := range role.Rules {
-			golden.Operations = append(golden.Operations, rule.Operations...)
-
-			// a group which covers no resource type is listed too
-			for _, group := range rule.Groups {
-				if _, ok := golden.Groups[string(group)]; !ok {
-					golden.Groups[string(group)] = []goldenResourceType{}
-				}
-			}
-		}
-	}
-
-	slices.Sort(golden.Operations)
-	golden.Operations = slices.Compact(golden.Operations)
+	golden.Operations = slices.Sorted(slices.Values(authz.Operations))
 
 	for _, role := range authz.Roles() {
 		golden.Roles[role.Name] = buildGoldenRole(role, golden.Operations)
+
+		for _, rule := range role.Rules {
+			usedGroups = append(usedGroups, rule.Groups...)
+			usedOperations = append(usedOperations, rule.Operations...)
+		}
 	}
+
+	for group := range golden.Groups {
+		usedGroups = append(usedGroups, authz.ResourceGroup(group))
+	}
+
+	require.Subset(t, authz.ResourceGroups, usedGroups, "a resource group is missing from the resourceGroups list of the authz package")
+	require.Subset(t, authz.Operations, usedOperations, "an operation is missing from the operations list of the authz package")
 
 	content, err := yaml.Marshal(golden)
 	require.NoError(t, err)

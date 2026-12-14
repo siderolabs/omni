@@ -14,6 +14,7 @@
 #
 # The operations and the Kubernetes groups of a role are what a caller with the role on the whole instance gets from the access checks.
 # A type of the infra providers is listed under the group which a caller who is not an infra provider needs for it.
+# A type which every authenticated caller can read is also listed under its group, with only the verbs which need a grant.
 # A label completion also needs list access to the type it is for.
 # A single MachineInstallDiskConfig is also reached with access to clusters, so that a caller who adds a machine to a cluster can choose its install disk.
 
@@ -33,6 +34,8 @@ groups:
           verbs: read and destroy
         - type: PublicKeyLastActives.omni.sidero.dev
           verbs: read
+        - type: Roles.omni.sidero.dev
+          verbs: create, update and destroy
         - type: ServiceAccountStatuses.omni.sidero.dev
           verbs: read
         - type: Users.omni.sidero.dev
@@ -482,6 +485,7 @@ typesEveryAuthenticatedCallerReads:
     - Permissions.omni.sidero.dev
     - Quirks.omni.sidero.dev
     - ResourceDefinitions.meta.cosi.dev
+    - Roles.omni.sidero.dev
     - SBCConfigs.omni.sidero.dev
     - Supports.omni.sidero.dev
     - SysVersions.system.sidero.dev

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/mail"
+	"strings"
 	"unicode"
 
 	"github.com/cosi-project/runtime/pkg/resource"
@@ -23,7 +24,9 @@ import (
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/validated"
 	"github.com/siderolabs/omni/internal/pkg/auth"
 	"github.com/siderolabs/omni/internal/pkg/auth/accesspolicy"
+	"github.com/siderolabs/omni/internal/pkg/authz"
 	"github.com/siderolabs/omni/internal/pkg/config"
+	"github.com/siderolabs/omni/internal/pkg/dnslabel"
 )
 
 // accessPolicyValidationOptions returns the validation options for the access policy resource.
@@ -34,6 +37,35 @@ func accessPolicyValidationOptions() []validated.StateOption {
 		})),
 		validated.WithUpdateValidations(validated.NewUpdateValidationForType(func(_ context.Context, _ *authres.AccessPolicy, newRes *authres.AccessPolicy, _ ...state.UpdateOption) error {
 			return accesspolicy.Validate(newRes)
+		})),
+	}
+}
+
+// roleResourceValidationOptions returns the validation options for the Role resource.
+//
+// They check the name and the rules of a custom role. A built-in role is written by its controller, bypassing them.
+func roleResourceValidationOptions() []validated.StateOption {
+	validate := func(res *authres.Role) error {
+		_, err := authz.RoleFromSpec(res.Metadata().ID(), res.TypedSpec().Value)
+
+		return err
+	}
+
+	return []validated.StateOption{
+		validated.WithCreateValidations(validated.NewCreateValidationForType(func(_ context.Context, res *authres.Role, _ ...state.CreateOption) error {
+			name, ok := strings.CutPrefix(res.Metadata().ID(), authz.CustomRolePrefix)
+			if !ok {
+				return fmt.Errorf("the name of a role must start with %q", authz.CustomRolePrefix)
+			}
+
+			if err := dnslabel.Validate(name); err != nil {
+				return fmt.Errorf("invalid role name after %q: %w", authz.CustomRolePrefix, err)
+			}
+
+			return validate(res)
+		})),
+		validated.WithUpdateValidations(validated.NewUpdateValidationForType(func(_ context.Context, _ *authres.Role, newRes *authres.Role, _ ...state.UpdateOption) error {
+			return validate(newRes)
 		})),
 	}
 }

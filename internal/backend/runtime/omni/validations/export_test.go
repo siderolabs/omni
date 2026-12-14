@@ -124,3 +124,7 @@ func ExtensionsConfigurationValidationOptions(st state.State) []validated.StateO
 func RoleValidationOptions() []validated.StateOption {
 	return roleValidationOptions()
 }
+
+func RoleResourceValidationOptions() []validated.StateOption {
+	return roleResourceValidationOptions()
+}

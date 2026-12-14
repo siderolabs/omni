@@ -34,7 +34,7 @@ func TestUserManagedResourceTypes(t *testing.T) {
 	}
 }
 
-// TestResourceTypesHaveAGroup checks that a type which can be accessed either needs no grant or belongs to a resource group.
+// TestResourceTypesHaveAGroup checks that a type has a resource group if and only if at least one of its verbs needs a grant.
 //
 // It is a tripwire for new resource types: a type which is added to the table with verbs, but without a group,
 // would be accessible to nobody, as no role could grant it. This test fails for it.
@@ -51,7 +51,9 @@ func TestResourceTypesHaveAGroup(t *testing.T) {
 			continue
 		}
 
-		assert.Equal(t, resourceType.Access == authz.RequiresGrant, resourceType.Group != "", "type %s", typ)
+		needsGrant := resourceType.Access == authz.RequiresGrant || resourceType.Verbs != authz.Read
+
+		assert.Equal(t, needsGrant, resourceType.Group != "", "%s: a type has a resource group if and only if one of its verbs needs a grant", typ)
 	}
 }
 

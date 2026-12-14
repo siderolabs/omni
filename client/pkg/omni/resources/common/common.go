@@ -24,6 +24,7 @@ import (
 var UserManagedResourceTypes = []resource.Type{
 	authres.AccessPolicyType,
 	authres.IdentityLabelRuleType,
+	authres.RoleType,
 	siderolink.DefaultJoinTokenType,
 	siderolink.GRPCTunnelConfigType,
 	omni.ClusterType,

@@ -55,11 +55,8 @@ func (v Verbs) Has(verb state.Verb) bool {
 func (v Verbs) String() string {
 	var names []string
 
-	for _, verb := range []struct {
-		name string
-		verb Verbs
-	}{{"read", Read}, {"create", Create}, {"update", Update}, {"destroy", Destroy}} {
-		if v&verb.verb != 0 {
+	for _, verb := range namedVerbs {
+		if v&verb.value != 0 {
 			names = append(names, verb.name)
 		}
 	}
@@ -104,7 +101,8 @@ const (
 	MachineManagement ResourceGroup = "machine-management"
 	// Talos is the Talos API of the machines in a cluster, which talosctl and the node pages of the UI use.
 	// No resource type of Omni is in it. Read allows reading through the Talos API.
-	// Update allows changing the machines through it, and it includes reading.
+	// Update allows changing the machines through it, and also reading through the Talos API directly, e.g., with talosctl.
+	// Reading the Talos resources through the resource API of Omni needs read. A built-in role which has update on it also has read.
 	Talos ResourceGroup = "talos"
 	// Providers are the infra providers and their resources.
 	Providers ResourceGroup = "providers"
@@ -118,9 +116,9 @@ const (
 type Access int
 
 const (
-	// RequiresGrant is for the types which need a grant.
+	// RequiresGrant is for the types which need a grant for every verb.
 	RequiresGrant Access = iota
-	// RequiresAuthentication is for the types every authenticated caller can read.
+	// RequiresAuthentication is for the types every authenticated caller can read. Their other verbs need a grant.
 	RequiresAuthentication
 	// Public is for the types everyone can read, authenticated or not.
 	Public
@@ -167,6 +165,7 @@ var resourceTypes = map[resource.Type]ResourceType{
 	authres.AuthConfigType:                           {Verbs: Read, Access: Public},
 	authres.EulaAcceptanceType:                       {Verbs: Read, Access: RequiresAuthentication},
 	authres.IdentityLabelRuleType:                    {Verbs: AllVerbs, Group: AccessControl},
+	authres.RoleType:                                 {Verbs: AllVerbs, Group: AccessControl, Access: RequiresAuthentication},
 	authres.IdentityLastActiveType:                   {Verbs: Read, Group: AccessControl},
 	authres.IdentityStatusType:                       {Verbs: Read, Group: AccessControl},
 	authres.IdentityType:                             {Verbs: Read, Group: AccessControl},

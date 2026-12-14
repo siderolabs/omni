@@ -139,6 +139,7 @@ resources:
       - Namespaces.meta.cosi.dev
       - Notifications.omni.sidero.dev
       - ResourceDefinitions.meta.cosi.dev
+      - Roles.omni.sidero.dev
       - SysVersions.system.sidero.dev
       - TalosExtensions.omni.sidero.dev
       - TalosUpgradeStatuses.omni.sidero.dev

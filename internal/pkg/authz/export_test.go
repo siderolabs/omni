@@ -12,6 +12,12 @@ import (
 	"github.com/cosi-project/runtime/pkg/resource"
 )
 
+// ResourceGroups and Operations are the resource groups and the operations which a role can refer to.
+var (
+	ResourceGroups = resourceGroups
+	Operations     = operations
+)
+
 // ResourceTypeNames returns the resource types which are in the table of resource types.
 func ResourceTypeNames() []resource.Type {
 	return slices.Collect(maps.Keys(resourceTypes))

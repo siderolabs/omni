@@ -203,6 +203,31 @@ message IdentityLabelRuleSpec {
   bool update_on_each_login = 3;
 }
 
+// RoleSpec describes what a role allows.
+message RoleSpec {
+  // Rule allows either verbs on resource groups, or operations.
+  message Rule {
+    // ResourceGroups lists the resource groups which the verbs apply to.
+    repeated string resource_groups = 1;
+
+    // Verbs lists the verbs which the rule allows on the resource groups: read, create, update and destroy.
+    repeated string verbs = 2;
+
+    // Operations lists the operations which the rule allows.
+    repeated string operations = 3;
+
+    // KubernetesGroups lists the Kubernetes groups which a caller with the role gets in the Kubernetes API.
+    // It is optional, and it needs the kubernetes-access operation in the same rule.
+    repeated string kubernetes_groups = 4;
+  }
+
+  // Description says what the role is for.
+  string description = 1;
+
+  // Rules lists what the role allows.
+  repeated Rule rules = 2;
+}
+
 // IdentityLastActiveSpec tracks the last time a user or service account was active.
 message IdentityLastActiveSpec {
   google.protobuf.Timestamp last_active = 1;

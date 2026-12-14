@@ -60,6 +60,8 @@ func (e noGrantError) Is(target error) bool {
 }
 
 // CheckResource checks whether the subject can do the request to the resource API, and returns an error when it cannot.
+//
+//nolint:gocyclo,cyclop // all cases of the check are in one switch, in the order they apply
 func CheckResource(subject Subject, target Target) error {
 	if subject.Internal {
 		return nil
@@ -75,7 +77,7 @@ func CheckResource(subject Subject, target Target) error {
 		return status.Error(codes.PermissionDenied, "access is not permitted")
 	case !resourceType.Verbs.Has(target.Verb): // the type does not allow this verb to any caller, e.g., a status is read-only
 		return status.Errorf(codes.PermissionDenied, "only %s access is permitted", resourceType.Verbs)
-	case resourceType.Access != RequiresGrant: // the type needs no grant, a signature (or nothing) was enough
+	case resourceType.Access != RequiresGrant && target.Verb.Readonly(): // reading the type needs no grant, a signature (or nothing) was enough
 		return nil
 	case subject.Provider:
 		// An infra provider has no grants. It works with its own resources, which the infra provider state checks.
