@@ -99,7 +99,7 @@ func (s *supportBundleStreamMock) Context() context.Context {
 func TestEncryptedOutputRoundTrip(t *testing.T) {
 	t.Parallel()
 
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateX25519Identity() //nolint:staticcheck // go-talos-support accepts only X25519 recipients
 	require.NoError(t, err)
 
 	stream := &supportBundleStreamMock{ctx: t.Context()}

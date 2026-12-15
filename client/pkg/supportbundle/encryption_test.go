@@ -35,7 +35,7 @@ func TestValidateNoRecipientsLeft(t *testing.T) {
 func TestEncryptDefaultRecipients(t *testing.T) {
 	t.Parallel()
 
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateX25519Identity() //nolint:staticcheck // go-talos-support accepts only X25519 recipients
 	require.NoError(t, err)
 
 	extra := identity.Recipient().String()
@@ -60,7 +60,7 @@ func TestEncryptDefaultRecipients(t *testing.T) {
 func TestEncryptOnlyGivenRecipients(t *testing.T) {
 	t.Parallel()
 
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateX25519Identity() //nolint:staticcheck // go-talos-support accepts only X25519 recipients
 	require.NoError(t, err)
 
 	plaintext := []byte("support bundle contents")

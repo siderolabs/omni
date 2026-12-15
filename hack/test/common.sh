@@ -40,7 +40,7 @@ else
 fi
 
 export TALOS_VERSION=1.14.8
-export KUBERNETES_VERSION=1.37.3
+export KUBERNETES_VERSION=1.37.4
 # To use in:
 # - Omni upgrade tests, to prevent Talos changes interfering with Omni changes
 # - Talos minor upgrade tests
