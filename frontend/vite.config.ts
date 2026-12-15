@@ -31,7 +31,7 @@ export default defineConfig(({ command }) => {
           // Prefix those names to avoid the embed exclusion.
           chunkFileNames: 'o[name]-[hash].js',
           assetFileNames: 'assets/o[name]-[hash][extname]',
-          entryFileNames: 'o[name].js',
+          entryFileNames: 'o[name]-[hash].js',
         },
       },
     },
