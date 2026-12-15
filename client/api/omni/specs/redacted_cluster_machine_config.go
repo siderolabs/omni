@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+//nolint:dupl
 package specs
 
 import (
@@ -66,7 +67,7 @@ func (x *RedactedClusterMachineConfigSpec) GetUncompressedData(opts ...Compressi
 		return newNoOpBuffer(nil), nil
 	}
 
-	if x.GetCompressedData() == nil {
+	if len(x.GetCompressedData()) == 0 {
 		return newNoOpBuffer([]byte(x.GetData())), nil
 	}
 

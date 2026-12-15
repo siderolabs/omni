@@ -170,6 +170,26 @@ func TestDecompressionLimits(t *testing.T) {
 		require.Len(t, patches, 1)
 	})
 
+	t.Run("empty compressed data falls back to data", func(t *testing.T) {
+		t.Parallel()
+
+		for _, spec := range []interface {
+			GetUncompressedData(...specs.CompressionOption) (specs.Buffer, error)
+		}{
+			&specs.ConfigPatchSpec{Data: "data", CompressedData: []byte{}},
+			&specs.ClusterMachineConfigSpec{Data: []byte("data"), CompressedData: []byte{}},
+			&specs.RedactedClusterMachineConfigSpec{Data: "data", CompressedData: []byte{}},
+			&specs.KubernetesManifestGroupSpec{Data: "data", CompressedData: []byte{}},
+		} {
+			buf, err := spec.GetUncompressedData()
+			require.NoError(t, err)
+
+			assert.Equal(t, "data", string(buf.Data()), "%T", spec)
+
+			buf.Free()
+		}
+	})
+
 	t.Run("round-trips valid data within limit", func(t *testing.T) {
 		t.Parallel()
 
