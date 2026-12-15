@@ -1,3 +1,374 @@
+## [Omni 1.15.0](https://github.com/siderolabs/omni/releases/tag/v1.15.0) (2026-12-15)
+
+Welcome to the v1.15.0 release of Omni!
+
+
+
+Please try out the release binaries and report any issues at
+https://github.com/siderolabs/omni/issues.
+
+### Urgent Upgrade Notes **(No, really, you MUST read this before you upgrade)**
+
+- `omnictl serviceaccount create` now requires `--role`. Remove `--use-user-role` from scripts. Previously, the command assigned `Admin` and ignored `--role` unless you also passed `--use-user-role=false`. The `CreateServiceAccount` API now requires a role and no longer has the `use_user_role` field.
+- Omni rejects config patches that contain the Talos 1.15 `EtcdCAConfig` document or the `cluster.etcd.ca` field. Both contain the etcd CA private key.
+
+
+### Access Changes
+
+- The UI shows "Download kubeconfig" only if you have Kubernetes access to the cluster. Users with only the `Reader` role no longer see this button. "Download talosconfig" requires Talos API access to the cluster.
+- A service account kubeconfig can include only Kubernetes groups you belong to on the cluster, unless you belong to `system:masters`.
+- To list all ongoing tasks, you need read access to all clusters and all machines. If you have access to a cluster only through the access policy, you can still list its tasks.
+- To list or watch config patches, you also need read access to machine settings unless you select a single cluster or machine.
+- Only `Admin` users can read resources in an infrastructure provider namespace (`infra-provider:<id>`).
+- Access policy rules that match all identities (`match: "*"`) no longer apply to infrastructure providers.
+
+
+### Audit Log
+
+Omni now records the following in the audit log.
+
+- Requests for kubeconfigs and talosconfigs, including refused requests and the type of config issued.
+- Successful and refused OIDC logins.
+- Kubernetes API requests for `exec`, `attach` and `portforward` through Omni.
+
+
+### Talos Config Contract Updates
+
+You can now update a cluster's Talos config contract to use the machine config format and defaults of a newer Talos version. Previously, the contract stayed at the version the cluster was created with, even after Talos upgrades.
+
+Change the contract on the cluster overview page, set `talos.configContract` in a cluster template or use the `ClusterConfigVersionContract` resource. By default, the UI locks the cluster first so you can check the pending configs before you unlock it.
+
+See [Manage the Talos config contract](https://docs.siderolabs.com/omni/cluster-management/manage-the-talos-config-contract).
+
+
+### Talos Config Try Mode
+
+When Omni applies a config in Talos try mode, the machine reports the `TRYING_CONFIG` operation and the attempt number. The operation ends when Omni confirms the config or Talos rolls it back.
+
+
+### Talos Containers
+
+On Talos 1.15 or newer, the Containers tab shows CPU and memory usage and links to container logs. The URL includes the search, filters and sort order.
+
+Open a container to see its runtime state, security settings, lifecycle, mounts, dependencies and run history. The machine overview shows container counts by health.
+
+
+### etcd CA Rotation
+
+Run `omnictl cluster secret rotate etcd-ca` or create a `RotateEtcdCA` resource to rotate a cluster's etcd CA. The cluster must run Kubernetes and use a Talos config contract of 1.15 or newer.
+
+Omni rotates the CA on one control plane machine at a time. Before each machine, it checks that all etcd members are healthy. On imported clusters that meet these requirements, you must also rotate the etcd CA to clear the imported secrets taint.
+
+The default `--wait-timeout` for all `omnictl cluster secret rotate` commands increased from 5 to 15 minutes.
+
+
+### FIPS 140-3 Mode and TLS Requirements
+
+The `omni` and `omnictl` binaries are now built in FIPS 140-3 mode. Omni uses the FIPS 140-3 crypto module to generate the Talos PKI. Algorithms outside FIPS 140-3 still work because the binaries do not enforce FIPS mode.
+
+TLS connections now require TLS 1.2 or 1.3 and an approved cipher suite. Plain X25519 key exchange is no longer available. RSA certificates must have keys of at least 2048 bits.
+
+
+### Pre-release Kubernetes Versions
+
+To offer alpha, beta and release candidate versions of the latest Kubernetes minor release, set `features.enableKubernetesPreReleaseVersions` to `true` or start Omni with `--enable-kubernetes-pre-release-versions`. You can then select these versions when creating or upgrading clusters. This setting is off by default.
+
+
+### Config Dry Runs for Locked Clusters and Machines
+
+When a cluster or machine is locked, Omni asks Talos to check each pending machine config without applying it. This also applies to clusters and machines already locked when you upgrade Omni.
+
+The cluster view and `omnictl cluster status` show the results. The `DryRunStatus` resource reports whether Talos would accept the config and any errors it would return. On Talos versions before 1.14, it also reports whether the machine would reboot when you unlock it.
+
+
+### Machine Details
+
+The machine status card now shows uptime.
+
+On Talos 1.15 or newer, the UI shows the memory the Linux kernel sees. SMBIOS often reports zero bytes for virtual machines. The `mem` label still uses SMBIOS, so machine classes match the same machines as before.
+
+On phones, the machine page moves tabs that do not fit into the More menu. You can select subpages from a dropdown and open machine actions from a menu.
+
+
+### Clusters Without Kubernetes
+
+With a Talos config contract of 1.15 or newer, you can run a cluster without Kubernetes or etcd. The UI calls this a "Host Pool" and hides the Kubernetes and etcd controls.
+
+To create a host pool, set `features.kubernetes` to `FEATURE_STATE_DISABLED` on the `Cluster` resource and omit the Kubernetes version. In a cluster that runs Kubernetes, you can disable it for a group of workers or a single worker. Set `kubernetes` to `FEATURE_STATE_DISABLED` on the worker `MachineSet` or `MachineSetNode`.
+
+You can only disable Kubernetes when you create the resource. You cannot enable it again. Cluster templates and the cluster creation page do not support this setting yet.
+
+A host pool has no kubeconfig, Kubernetes upgrades, manifest sync, workload proxy or etcd backups. You cannot import a host pool or export it to a cluster template.
+
+
+### SideroLink Pre-Shared Keys
+
+Omni now sets a WireGuard pre-shared key for each SideroLink connection to a machine running Talos 1.15 or newer.
+
+
+### Talos Virtual Machines
+
+On Talos 1.15 or newer, the Virtual Machines tab on the machine page lists each virtual machine's state, CPU, memory and addresses. You can start, reboot, shut down or force stop a virtual machine and open its serial log. Users with the `Admin` role can also access the serial console and VNC through Omni.
+
+The machine overview shows how many virtual machines are in each state.
+
+
+### Contributors
+
+* Utku Ozdemir
+* Edward Sammut Alessi
+* Oguz Kilcan
+* Artem Chernyshev
+* Kendall Tauser
+* Andrey Smirnov
+* Sterling Koch
+* Fritz Schaal
+* Mateusz Urbanek
+* Matt Van Horn
+* Oscar Wieman
+
+### Changes
+<details><summary>142 commits</summary>
+<p>
+
+* [`ce9b3472`](https://github.com/siderolabs/omni/commit/ce9b34724d78c012a0e3e9e7bed42eb00a0d7ca6) fix: keep the data of a redacted config with empty compressed data
+* [`8128d272`](https://github.com/siderolabs/omni/commit/8128d272388e8d0d742e79fd38da3a226a9443eb) feat: allow selecting pre-release Kubernetes versions
+* [`b0588a64`](https://github.com/siderolabs/omni/commit/b0588a64c5000a3d2d6a741a5831d2ef9b51b385) feat: support kubernetes-less Clusters in the UI
+* [`d1cd372e`](https://github.com/siderolabs/omni/commit/d1cd372eab155d45dfe66f02a2e5d13739ac66e8) feat: build Omni and omnictl in FIPS 140-3 mode
+* [`f0fcc194`](https://github.com/siderolabs/omni/commit/f0fcc19464b5a1ad7fb2a3046b3bb7b14a25296c) test: record resource groups and built-in roles in a golden file
+* [`283d2325`](https://github.com/siderolabs/omni/commit/283d232556657a33fafe17fc60dfdc1deebae447) fix: refuse Talos minor downgrades outside an upgrade rollback
+* [`059c87ce`](https://github.com/siderolabs/omni/commit/059c87ce63a3905a73a92ba9115fedf699cc0ee2) fix: remove the debug-only raw talosconfig
+* [`d9d24a0e`](https://github.com/siderolabs/omni/commit/d9d24a0e313e012a2420b86d452b32331229f029) feat: support rotating the etcd CA of a cluster
+* [`44cba11f`](https://github.com/siderolabs/omni/commit/44cba11f6a0104fe20ddeb0b768464d37fbe6a00) fix: keep the role of a caller on a suspended instance
+* [`32b3f2d2`](https://github.com/siderolabs/omni/commit/32b3f2d2b7db6bd6800fab59e38021f064eef10e) feat: require a role when creating a service account
+* [`a00032a1`](https://github.com/siderolabs/omni/commit/a00032a1bdb4d5695ac9dfe266db24abcf311708) refactor: make the stored user roles ordinary roles of the access model
+* [`868e64ca`](https://github.com/siderolabs/omni/commit/868e64ca9613a26faf3c21093efb4747cd4f2c76) refactor: limit the infra provider state to infra provider callers
+* [`04128c1b`](https://github.com/siderolabs/omni/commit/04128c1b1bbfd0404cb72894d95c10c749d0fb53) fix: refuse a service account with an empty name
+* [`62e3517c`](https://github.com/siderolabs/omni/commit/62e3517cffb0c76b998dab8b89a92985447eb4ba) chore: rekres, bump deps and default versions
+* [`b2649dee`](https://github.com/siderolabs/omni/commit/b2649dee98beb7a4e851f42a002f9e04c0592c29) feat: support listing existing machines in the infra providers
+* [`eb950cb7`](https://github.com/siderolabs/omni/commit/eb950cb7307d9d24b31b6322172c8a32303d42ac) test: read through the cached state in the authorization golden test
+* [`83883780`](https://github.com/siderolabs/omni/commit/8388378083bd1620c1a9b8b14d8b79e988c400a0) fix: apply the infra provider access checks to cached resource types
+* [`426141ac`](https://github.com/siderolabs/omni/commit/426141ac4118d47fb3b1f283ddf67e1c62d3ef51) feat: add roles which can only upgrade Talos or Kubernetes
+* [`7c4c6f8c`](https://github.com/siderolabs/omni/commit/7c4c6f8cb5190b1f84dd382579e8d73fc25f901f) feat: check the access to the image factory API with RBAC v2
+* [`8bc292dd`](https://github.com/siderolabs/omni/commit/8bc292dde6d7c77b1055b58d3732be86c5acb40c) test: record what each caller gets back from the image factory API
+* [`a207188a`](https://github.com/siderolabs/omni/commit/a207188a5b1e6e6264dc3590b291715f56996703) release(v1.15.0-beta.0): prepare release
+* [`eb527a91`](https://github.com/siderolabs/omni/commit/eb527a91469d20c06b7be7481fb7e022854d102a) feat: show the memory the Linux kernel sees for machines
+* [`3bfc4cd3`](https://github.com/siderolabs/omni/commit/3bfc4cd38cfc30014805e251fabfa4ee5cec89e9) feat(frontend): stack the machine page header on phones
+* [`1b1f178a`](https://github.com/siderolabs/omni/commit/1b1f178ad33538a2e5c68a335e2871010842b732) feat(frontend): place machine actions in a menu on phones
+* [`20d1cc8c`](https://github.com/siderolabs/omni/commit/20d1cc8c606352d9c019ef90acd28db558b0f66a) feat(frontend): show machine sub-pages in a select on phones
+* [`69b93552`](https://github.com/siderolabs/omni/commit/69b93552b3922578d4d85f592b3f15e2df893d4a) feat(frontend): move tabs that don't fit into a More menu
+* [`e6ee0f6a`](https://github.com/siderolabs/omni/commit/e6ee0f6a5f6ddf48e4f589d57b4bef828a80b7d2) feat(frontend): let the actions box take a custom trigger
+* [`181f0488`](https://github.com/siderolabs/omni/commit/181f0488d244a034b72a4792782d8f1e0a716a0f) fix(frontend): fix clipped letters on machine select
+* [`f63c4973`](https://github.com/siderolabs/omni/commit/f63c4973eb2f9da4f18c78092af1132e0d9a831e) feat: populate the static endpoints config of Talos 1.15 clusters
+* [`9f437e28`](https://github.com/siderolabs/omni/commit/9f437e28706afee8d346411957ca8f28d9fb786d) feat: use WireGuard pre-shared key for SideroLink
+* [`f66a58d1`](https://github.com/siderolabs/omni/commit/f66a58d156f2aaa14b9f0c34cc98c7fc7823898d) fix: only forward explicit headers to talos
+* [`687d76dc`](https://github.com/siderolabs/omni/commit/687d76dcc58a0916ee1c24d8bdf1145cf1cbe4c8) feat: report the key types and CA expiry of the cluster secrets
+* [`ab7e7a2c`](https://github.com/siderolabs/omni/commit/ab7e7a2c9a9733c22edd0fac47202eb3be23616e) fix: offer the kubeconfig and talosconfig downloads only when usable
+* [`c7dc3c69`](https://github.com/siderolabs/omni/commit/c7dc3c6912dca9764a9fa3a1fa5c932c6b8e6fe3) fix: require only read access for the installation media URL
+* [`762fa2fb`](https://github.com/siderolabs/omni/commit/762fa2fba44dbf890ac47674891a729517a7d89f) feat(frontend): add power actions to the virtual machines tab
+* [`e080a63a`](https://github.com/siderolabs/omni/commit/e080a63a1f6fa30ee798953f34a6de50548279c1) feat: add a cluster permission flag for virtual machine power
+* [`641ae0bd`](https://github.com/siderolabs/omni/commit/641ae0bd91a0066344b8bd12ec8b7669c3419c55) fix: route the Talos hypervisor API through the HTTP gateway
+* [`d9c117bc`](https://github.com/siderolabs/omni/commit/d9c117bc8d82c81248623a83a884155b033bd66d) fix: check the access to ongoing tasks per cluster
+* [`654cd1b5`](https://github.com/siderolabs/omni/commit/654cd1b5204c53ae7ffe3ddd5b0e5285c41e67f8) fix: check the Kubernetes upgrade pre-checks like the upgrade
+* [`731b1379`](https://github.com/siderolabs/omni/commit/731b13792ee809f1ad14baee8945cbb62a6df7bc) feat: show the Internals pages to every signed-in user
+* [`93b5cf1a`](https://github.com/siderolabs/omni/commit/93b5cf1a26bd9c1ffe0113a4f499032f1e3a0dd4) fix: remove the machine-power operation from RBAC v2
+* [`937ee8a9`](https://github.com/siderolabs/omni/commit/937ee8a9df79c7b63083c5999edadb1d21b5ff98) feat(frontend): allow updating the version contract of a cluster
+* [`6de5713f`](https://github.com/siderolabs/omni/commit/6de5713f847fafdf50b6fd82e180fc1809e3d892) feat: forbid the etcd CA in config patches
+* [`68ef86fd`](https://github.com/siderolabs/omni/commit/68ef86fd1aef1f0b120c2a2c0abe5080f740cd54) fix: require the initial Talos version on cluster import
+* [`a8ef4092`](https://github.com/siderolabs/omni/commit/a8ef409214d7992db87a2a59f3d51335607bbae1) chore: add stories for node overview
+* [`4ef71836`](https://github.com/siderolabs/omni/commit/4ef71836fadb6bb0e7c47e2270ccc1203c71e985) feat(frontend): keep the Containers overview card at one height
+* [`73c552bb`](https://github.com/siderolabs/omni/commit/73c552bb2c69a15c69924358fa113a3ef6f0711d) feat(frontend): show virtual machines on the machine overview
+* [`97036d05`](https://github.com/siderolabs/omni/commit/97036d05b90d7bcfc223b8f4514e7ef7d8a6c4ac) feat: audit `exec`, `attach`, `portforward` kube API requests
+* [`37585e15`](https://github.com/siderolabs/omni/commit/37585e15b4e084e557d465757840d6985295ea27) fix: check the Kubernetes groups of a service account kubeconfig
+* [`87d5e3c2`](https://github.com/siderolabs/omni/commit/87d5e3c21ce4ffaf5566cadd88fb7c1866266538) fix: give infra providers no grants from the access policy
+* [`db72b3f5`](https://github.com/siderolabs/omni/commit/db72b3f5a68dcda098b41287cf749d08027c1729) fix: send the resolved client address to the apiserver
+* [`208627ca`](https://github.com/siderolabs/omni/commit/208627cac6a263fcff7db53ea3ff9307fec93ed8) fix: correct the access rules of four cluster status resource types
+* [`7ac3e536`](https://github.com/siderolabs/omni/commit/7ac3e536e02e549f0521345a68f14eae2f9d933f) chore(frontend): bump frontend dependencies
+* [`15bad4e1`](https://github.com/siderolabs/omni/commit/15bad4e144e96be2928ba0f2d4c23b12217b7488) fix: hint on major or minor version mismatch in omnictl apply
+* [`6b42b927`](https://github.com/siderolabs/omni/commit/6b42b9274da680079c80bdebc2776ece2616454b) feat: skip the k8s/etcd handling of the machines without Kubernetes
+* [`638d186e`](https://github.com/siderolabs/omni/commit/638d186e566aa93e2afea1d5d41f3db575caeab1) fix: hint to update omnictl when apply meets an unknown resource type
+* [`4421e0e9`](https://github.com/siderolabs/omni/commit/4421e0e95b1e1a10550b6047ee2e82ff8dd0251e) test: sync bootstrap manifests after Talos upgrades in contract tests
+* [`244231fc`](https://github.com/siderolabs/omni/commit/244231fcbc2244631b4b118faef94fc7e59b9685) chore: include hypervisor.proto from Talos
+* [`d7dffbd2`](https://github.com/siderolabs/omni/commit/d7dffbd258cd23ce08cd1dd10336f9d78f0e79c8) chore: rekres
+* [`d6554c59`](https://github.com/siderolabs/omni/commit/d6554c592eaa596ba2b087eb5c1ab5572d109d80) fix: switch support bundle audit log after machineIds are collected
+* [`2272fe46`](https://github.com/siderolabs/omni/commit/2272fe4679f4d471511e4d0efce2512ab5bc6662) feat(frontend): add a container detail page
+* [`bac4c3ae`](https://github.com/siderolabs/omni/commit/bac4c3aec78469c1b12f191fd48e7186ed0f94d4) feat: set the version contract of a cluster in cluster templates
+* [`ebd868f4`](https://github.com/siderolabs/omni/commit/ebd868f41ca26c8544ab19b6c8f0cd8a12732535) fix: bound auth request sizes, OIDC HTTP limits, and JWKS fetches
+* [`6b621cd6`](https://github.com/siderolabs/omni/commit/6b621cd633633f66981e375d961c0dbf97a1456a) feat: handle clusters without Kubernetes in the cluster-wide controllers
+* [`3d3260b8`](https://github.com/siderolabs/omni/commit/3d3260b832b6e63c5f0a6ee873b759547d2bde79) fix(frontend): turn the progress arrows while something is working
+* [`09ad3c20`](https://github.com/siderolabs/omni/commit/09ad3c2096989c7ea4fde7753c4643b2840f7a7d) feat: allow updating the version contract of a cluster
+* [`f2d7679b`](https://github.com/siderolabs/omni/commit/f2d7679bda2b287ddfc37c02b8ad49ef281a4315) fix: check write access before spec decoding and scrub watch panics
+* [`a60042dc`](https://github.com/siderolabs/omni/commit/a60042dc51a94b0264345052a6b7b0092d303f18) feat: generate the machine config without Kubernetes
+* [`0e830483`](https://github.com/siderolabs/omni/commit/0e830483898ea292d5b80e1dcc3bced9a145d909) feat: record OIDC authentication in the audit log
+* [`4ce9fe17`](https://github.com/siderolabs/omni/commit/4ce9fe17b9c407655ee4f8ac9fbb020afe2e5742) feat(frontend): open the serial log of a virtual machine
+* [`692219cb`](https://github.com/siderolabs/omni/commit/692219cbf8900ee024f70adad18de19098c203b7) feat(frontend): show how long a virtual machine has been in its state
+* [`91af3ea6`](https://github.com/siderolabs/omni/commit/91af3ea66bd8ea3298faa26c71d5def16a778688) fix(frontend): show vm errors in every state, filter unknown vms
+* [`7d9e6440`](https://github.com/siderolabs/omni/commit/7d9e644025b8107556c36c622468b635e7ede6a1) feat: mark the cluster machines which don't run Kubernetes
+* [`dfc80c95`](https://github.com/siderolabs/omni/commit/dfc80c95d20c3c8b6fc76e94d960be05067ea9ea) fix: stop running validations after a refusal
+* [`e51f4098`](https://github.com/siderolabs/omni/commit/e51f4098c22083ee6661265faf514ff18cf49176) fix: bound OIDC request and token storage and exchange timeout
+* [`84bc68f4`](https://github.com/siderolabs/omni/commit/84bc68f4752b8e9cc61e7f4d48bc7812529623ef) fix: limit SAML request body size, logs, and artifact binding
+* [`4e8f9a90`](https://github.com/siderolabs/omni/commit/4e8f9a909198433d1629b3d2ff98dbaf2d92a83c) fix: bound HTTP server, gateway body, and gRPC request logging
+* [`6950268f`](https://github.com/siderolabs/omni/commit/6950268f6d86d3e5f900edba3bdd861e25ec191d) fix: bound SideroLink provision inputs and KMS node UUID size
+* [`ae45b02c`](https://github.com/siderolabs/omni/commit/ae45b02c4949fc5a341eb77b26f890b13b17c559) fix: bound resource spec zstd decompression
+* [`bdc78d08`](https://github.com/siderolabs/omni/commit/bdc78d0838f358512b7de8fcdc3cacf86406cc59) fix: bound JSON schema traversal, external refs, and data size
+* [`2be60056`](https://github.com/siderolabs/omni/commit/2be6005602a812ac8c9c2c47c677aa54e2f9fcf3) fix: limit exposed service icon size and host port count
+* [`9741186f`](https://github.com/siderolabs/omni/commit/9741186f4a26592f3467a083a76f6054960b4111) fix: add gRPC panic recovery to events, machine API, and router servers
+* [`821310b5`](https://github.com/siderolabs/omni/commit/821310b5fd1f8f8f4fd9eb607358f34ed0a0cfea) chore: bump discovery-service to v1.1.4
+* [`170629e1`](https://github.com/siderolabs/omni/commit/170629e17bd9c5fdc5005ee946091d68d486e772) chore: bump siderolink to v0.3.19
+* [`771eb148`](https://github.com/siderolabs/omni/commit/771eb14878cf80cad3359828b444ca35d7eb3356) chore: bump go-api-signature to v0.4.1
+* [`4e8c091e`](https://github.com/siderolabs/omni/commit/4e8c091ebc9fc691cd055e066e5a8b60a7a6687c) fix(frontend): show the full dry run result in narrower status cells
+* [`616272d8`](https://github.com/siderolabs/omni/commit/616272d8b1f2b1c02961aa70a0e627fd1f79dce9) fix: allow only admins to read the resources in a provider namespace
+* [`378c021b`](https://github.com/siderolabs/omni/commit/378c021b0c6a80184cb52410164ac899b4439544) feat: show machine uptime in omni
+* [`efbde4ea`](https://github.com/siderolabs/omni/commit/efbde4eacc5789de0943df52cf95958b794fb870) chore: fix a critical npm audit issue
+* [`b0718567`](https://github.com/siderolabs/omni/commit/b0718567444aa269ce693aea138e8555c193029a) fix: do not show a pending config diff when the config cant be generated
+* [`48c3ffd2`](https://github.com/siderolabs/omni/commit/48c3ffd2e90de10c40bcaacd0c287d682584beee) feat: add the Kubernetes flag to clusters, machine sets and machines
+* [`78e6f9c7`](https://github.com/siderolabs/omni/commit/78e6f9c738d3c3beec73bcab067b150c970077f3) fix(frontend): fit the dry run result and tooltips on narrow screens
+* [`ed0220bc`](https://github.com/siderolabs/omni/commit/ed0220bc35c249c0b4e824830c4716025924b098) refactor: give the auth server the same state as the other API servers
+* [`a11d42b9`](https://github.com/siderolabs/omni/commit/a11d42b95b90d9894c777dd052458fd9c5e4e4a3) test: sync the example cluster templates through the access checks
+* [`13bcf042`](https://github.com/siderolabs/omni/commit/13bcf042faa44b3ddee181442930c5d68cc2ab75) fix: require access to all machines for a list of all machine statuses
+* [`10947c38`](https://github.com/siderolabs/omni/commit/10947c38e27ae006d7673a1f3dd6521501414eec) refactor: remove the audit log role helpers from the client module
+* [`4b299a41`](https://github.com/siderolabs/omni/commit/4b299a41d59bdef3986ceac4a8bcebd07f732681) refactor: remove auth.WithExactRoles, which has no caller
+* [`32a3de22`](https://github.com/siderolabs/omni/commit/32a3de22930a99f18f9b165a45b98210d08b5a59) fix: require access to machine settings for a list of all config patches
+* [`e045ffa7`](https://github.com/siderolabs/omni/commit/e045ffa7217e806911ebd993feb2c2b825ca97e9) fix: allow template sync for a user with access to a single cluster
+* [`b8b96930`](https://github.com/siderolabs/omni/commit/b8b9693086221110cfd26dcda627d39f28965661) feat: record kubeconfig and talosconfig issuance in the audit log
+* [`7d56c826`](https://github.com/siderolabs/omni/commit/7d56c826ef28e6e3bb79c551cdd859c60bb75e6f) feat(frontend): add a virtual machines tab to the machine page
+* [`0c3f99c8`](https://github.com/siderolabs/omni/commit/0c3f99c8cecd41703d408c69ad2976be9fd4fa19) chore: use viewports for narrow width stories
+* [`1e2e8979`](https://github.com/siderolabs/omni/commit/1e2e897968ca4f0139ea32358548a60884073c7e) feat: compute the UI permission flags with RBAC v2
+* [`a7e1caf7`](https://github.com/siderolabs/omni/commit/a7e1caf718875b1aa69750263010a9bdaa379999) fix: match the bearer auth scheme case-insensitively in k8sproxy
+* [`2886417a`](https://github.com/siderolabs/omni/commit/2886417ac95ab0e819a288fd0f9120a4c1c08eb3) chore: bump deps and default versions
+* [`d2468d78`](https://github.com/siderolabs/omni/commit/d2468d7836f3e539fe2528bd70b3c23cf5ad24be) chore: switch back to the upstream saml library
+* [`a62152b3`](https://github.com/siderolabs/omni/commit/a62152b3df9b87fdc5f4f155866695879b78ba38) feat: allow omni admins to use the talos vm console and vnc
+* [`f98e4416`](https://github.com/siderolabs/omni/commit/f98e441685e8665af8b7b86463255bd9201a72ad) feat: generate the Omni config patches with the current version contract
+* [`fb09c1d8`](https://github.com/siderolabs/omni/commit/fb09c1d88311d4506045522484d2e87cab0c53d9) fix: raise cluster manifest readiness wait and surface truncated apply errors (#3737)
+* [`e4627200`](https://github.com/siderolabs/omni/commit/e4627200ea18bb0745eec62346a65300a9fb22cb) chore: bump talos machinery to latest beta
+* [`a6bd95dd`](https://github.com/siderolabs/omni/commit/a6bd95dd6e4d9076e4af60a6d7429a72f676d310) feat(frontend): support narrow screens for container list
+* [`950fbcfe`](https://github.com/siderolabs/omni/commit/950fbcfea30a9fc3c8bfc29aef4591062b06e630) feat(frontend): persist containers search, filter, and sort in the URL
+* [`cb81b560`](https://github.com/siderolabs/omni/commit/cb81b5601b1aa503b874156a96b1996d17c60262) feat(frontend): show the dry run of locked machines in the cluster view
+* [`9fb0268f`](https://github.com/siderolabs/omni/commit/9fb0268fffc938f7c21001b487846589df70346e) feat(frontend): add containers card to the machine overview
+* [`0ac5c18c`](https://github.com/siderolabs/omni/commit/0ac5c18cdd6fb26d7b1a453f90355952eeb2b429) feat: move the Kubernetes groups in the kubectl token to RBAC v2
+* [`c4581feb`](https://github.com/siderolabs/omni/commit/c4581feb50d4f101f3ffb4aab46e923a7004878f) refactor(frontend): lazy-load editor schemas
+* [`d988670d`](https://github.com/siderolabs/omni/commit/d988670d008e651c1da123f5138bd3d15c0a9f7e) refactor(frontend): lazy load code editor
+* [`e881fc37`](https://github.com/siderolabs/omni/commit/e881fc37faf2da8f39d79e01fe83969324697655) feat(frontend): add logs for containers
+* [`2d3bfbcc`](https://github.com/siderolabs/omni/commit/2d3bfbcc362be12e580a018e3af55758087479a9) fix: set the cluster label on a force destroy request created in the UI
+* [`b5f80866`](https://github.com/siderolabs/omni/commit/b5f8086665a6f74d214a548c17ccfbef01402322) docs: say what read on exposed-services allows
+* [`97bd6b77`](https://github.com/siderolabs/omni/commit/97bd6b7777e1ef7380008d774231d921a50d701d) fix: give the Talos API of a cluster its own resource group
+* [`a77b1f8e`](https://github.com/siderolabs/omni/commit/a77b1f8e6503d70ae494c37962eb61d2abdb4f5f) fix: move the credentials Omni stores into their own resource group
+* [`bb7a9172`](https://github.com/siderolabs/omni/commit/bb7a9172e234079805ca4feedb92228b25a9d42f) fix: require the requested verb in the install disk exception
+* [`317ba7e0`](https://github.com/siderolabs/omni/commit/317ba7e049abd3612c00c0d83003695cb8bc0fe5) fix: check break-glass access for the requested cluster
+* [`372a88e1`](https://github.com/siderolabs/omni/commit/372a88e10b461457e0d97e5c79f740cdafd490ac) fix: remove the cluster-scoped flag from roles
+* [`56b53b40`](https://github.com/siderolabs/omni/commit/56b53b40adbb2d8481c8111ff28444a350fa887c) chore(frontend): bump msw to v3
+* [`4a30c40b`](https://github.com/siderolabs/omni/commit/4a30c40bf66df5409afb1da833d69ac2faf94221) chore(frontend): bump monaco-editor to 0.58.0
+* [`50553019`](https://github.com/siderolabs/omni/commit/5055301990b560036da0a2016c324b4a37440389) chore(frontend): bump dependencies
+* [`389f6249`](https://github.com/siderolabs/omni/commit/389f62490720e31c51101ab7d180e3425a39d41d) feat: show the dry run of locked machines in omnictl cluster status
+* [`d5c04421`](https://github.com/siderolabs/omni/commit/d5c044215db2adf8fe7f153e21d68f908b15efbd) feat: dry run the pending config of locked clusters and machines
+* [`6e31c06e`](https://github.com/siderolabs/omni/commit/6e31c06e345f9b1c49b7d38ef2e49e983588d683) test(frontend): fix flaky clipboard tests in e2e
+* [`736f6241`](https://github.com/siderolabs/omni/commit/736f6241e24b12609127e24011b4515f9db7ca18) feat(frontend): show container cpu and memory usage
+* [`769d9b4a`](https://github.com/siderolabs/omni/commit/769d9b4a6aa50dee6b2794b80b65406fa94201ee) chore: bump talos machinery
+* [`17d0dd0c`](https://github.com/siderolabs/omni/commit/17d0dd0c5d72a565f5b7581eabccdddea4df4569) fix: do not allow API callers to set the owner of a resource
+* [`a5161220`](https://github.com/siderolabs/omni/commit/a5161220a1cfc1830bcc8cbb72c24219e86a6f22) fix: destroy machine status links left without a link
+* [`0ee4bca7`](https://github.com/siderolabs/omni/commit/0ee4bca7a8e2cf894d372b7674c5300afe10a3e4) feat: show config tries as a machine operation
+* [`509e0b22`](https://github.com/siderolabs/omni/commit/509e0b2256697b3d94b379a0a26ecfc33c381cff) fix(frontend): draw each state with the glyph of its kind
+* [`28941099`](https://github.com/siderolabs/omni/commit/28941099eb4c0321eb1247647777d3b7a7dad318) fix(frontend): stop in-progress state icons from moving
+* [`2a469246`](https://github.com/siderolabs/omni/commit/2a4692466947ac9f3199e1b097700a878d6584bb) fix(frontend): show in-progress states in the info color
+* [`9618b903`](https://github.com/siderolabs/omni/commit/9618b90376143a3616b87c63ad4feb597e2966f5) feat: move exposed service and k8s resource server reads to RBAC v2
+* [`3f2a8f78`](https://github.com/siderolabs/omni/commit/3f2a8f78f32f3eb821edce19ad016ab982288695) fix: bind cluster load balancers to the SideroLink address and localhost
+* [`2c1776ca`](https://github.com/siderolabs/omni/commit/2c1776ca99a9d8dc50695e40c4b8fde20a29bab3) feat: check the access to Talos with the RBAC v2 model
+</p>
+</details>
+
+### Changes since v1.15.0-beta.0
+<details><summary>20 commits</summary>
+<p>
+
+* [`ce9b3472`](https://github.com/siderolabs/omni/commit/ce9b34724d78c012a0e3e9e7bed42eb00a0d7ca6) fix: keep the data of a redacted config with empty compressed data
+* [`8128d272`](https://github.com/siderolabs/omni/commit/8128d272388e8d0d742e79fd38da3a226a9443eb) feat: allow selecting pre-release Kubernetes versions
+* [`b0588a64`](https://github.com/siderolabs/omni/commit/b0588a64c5000a3d2d6a741a5831d2ef9b51b385) feat: support kubernetes-less Clusters in the UI
+* [`d1cd372e`](https://github.com/siderolabs/omni/commit/d1cd372eab155d45dfe66f02a2e5d13739ac66e8) feat: build Omni and omnictl in FIPS 140-3 mode
+* [`f0fcc194`](https://github.com/siderolabs/omni/commit/f0fcc19464b5a1ad7fb2a3046b3bb7b14a25296c) test: record resource groups and built-in roles in a golden file
+* [`283d2325`](https://github.com/siderolabs/omni/commit/283d232556657a33fafe17fc60dfdc1deebae447) fix: refuse Talos minor downgrades outside an upgrade rollback
+* [`059c87ce`](https://github.com/siderolabs/omni/commit/059c87ce63a3905a73a92ba9115fedf699cc0ee2) fix: remove the debug-only raw talosconfig
+* [`d9d24a0e`](https://github.com/siderolabs/omni/commit/d9d24a0e313e012a2420b86d452b32331229f029) feat: support rotating the etcd CA of a cluster
+* [`44cba11f`](https://github.com/siderolabs/omni/commit/44cba11f6a0104fe20ddeb0b768464d37fbe6a00) fix: keep the role of a caller on a suspended instance
+* [`32b3f2d2`](https://github.com/siderolabs/omni/commit/32b3f2d2b7db6bd6800fab59e38021f064eef10e) feat: require a role when creating a service account
+* [`a00032a1`](https://github.com/siderolabs/omni/commit/a00032a1bdb4d5695ac9dfe266db24abcf311708) refactor: make the stored user roles ordinary roles of the access model
+* [`868e64ca`](https://github.com/siderolabs/omni/commit/868e64ca9613a26faf3c21093efb4747cd4f2c76) refactor: limit the infra provider state to infra provider callers
+* [`04128c1b`](https://github.com/siderolabs/omni/commit/04128c1b1bbfd0404cb72894d95c10c749d0fb53) fix: refuse a service account with an empty name
+* [`62e3517c`](https://github.com/siderolabs/omni/commit/62e3517cffb0c76b998dab8b89a92985447eb4ba) chore: rekres, bump deps and default versions
+* [`b2649dee`](https://github.com/siderolabs/omni/commit/b2649dee98beb7a4e851f42a002f9e04c0592c29) feat: support listing existing machines in the infra providers
+* [`eb950cb7`](https://github.com/siderolabs/omni/commit/eb950cb7307d9d24b31b6322172c8a32303d42ac) test: read through the cached state in the authorization golden test
+* [`83883780`](https://github.com/siderolabs/omni/commit/8388378083bd1620c1a9b8b14d8b79e988c400a0) fix: apply the infra provider access checks to cached resource types
+* [`426141ac`](https://github.com/siderolabs/omni/commit/426141ac4118d47fb3b1f283ddf67e1c62d3ef51) feat: add roles which can only upgrade Talos or Kubernetes
+* [`7c4c6f8c`](https://github.com/siderolabs/omni/commit/7c4c6f8cb5190b1f84dd382579e8d73fc25f901f) feat: check the access to the image factory API with RBAC v2
+* [`8bc292dd`](https://github.com/siderolabs/omni/commit/8bc292dde6d7c77b1055b58d3732be86c5acb40c) test: record what each caller gets back from the image factory API
+</p>
+</details>
+
+### Changes from siderolabs/crypto
+<details><summary>3 commits</summary>
+<p>
+
+* [`7e86b37`](https://github.com/siderolabs/crypto/commit/7e86b375b5350edea56ea01c171a045723a2af72) feat: add support for ECDSA curve selection
+* [`b69763e`](https://github.com/siderolabs/crypto/commit/b69763e4be656d64e91b4fb25b5c7e31bede6ef6) feat: add support for PQC
+* [`9970eef`](https://github.com/siderolabs/crypto/commit/9970eefca02ed1d699450b86bf2c6fc64f5572b5) chore: rekres and bump
+</p>
+</details>
+
+### Changes from siderolabs/discovery-service
+<details><summary>4 commits</summary>
+<p>
+
+* [`85a0b5d`](https://github.com/siderolabs/discovery-service/commit/85a0b5d4521f6e10a7750712b9a2338cbe740952) release(v1.1.4): prepare release
+* [`b85995c`](https://github.com/siderolabs/discovery-service/commit/b85995cbad15bdf6da2db5bc5ad2faa8e614e49f) fix: bound version labels, rate-limit wait, receive size, and /inspect
+* [`99c2b83`](https://github.com/siderolabs/discovery-service/commit/99c2b8375579b24c73909be679a31ae549723ee0) chore: rekres and bump deps
+* [`9334074`](https://github.com/siderolabs/discovery-service/commit/9334074a53e38b97335cfc753712745d41adbb43) fix(landing): replace dead KubeSpan links
+</p>
+</details>
+
+### Changes from siderolabs/go-api-signature
+<details><summary>2 commits</summary>
+<p>
+
+* [`57d716b`](https://github.com/siderolabs/go-api-signature/commit/57d716b8a6ad33541d4c95b4216eefd7d398dcc0) fix: validate signature headers, metadata, HTTP bodies, and login URLs
+* [`a11c31a`](https://github.com/siderolabs/go-api-signature/commit/a11c31a5c7d7796d15724cb65e045246d9c7ede4) chore: bump deps, rekres
+</p>
+</details>
+
+### Changes from siderolabs/siderolink
+<details><summary>3 commits</summary>
+<p>
+
+* [`927ebd2`](https://github.com/siderolabs/siderolink/commit/927ebd288b30d6d43023aa5fe7c4ac67ce7b474f) feat: distribute WireGuard pre-shared key on provision
+* [`dd62e08`](https://github.com/siderolabs/siderolink/commit/dd62e08fe50cc842d794371c898a786e09a096bd) fix: handle nil data in event sink Publish
+* [`909a636`](https://github.com/siderolabs/siderolink/commit/909a636bd5c30a56e805938fcecb5192fcbfafa7) chore: bump deps, rekres
+</p>
+</details>
+
+### Dependency Changes
+
+* **github.com/aws/aws-sdk-go-v2**                             v1.48.0 -> v1.48.2
+* **github.com/aws/aws-sdk-go-v2/config**                      v1.33.21 -> v1.33.23
+* **github.com/aws/aws-sdk-go-v2/credentials**                 v1.21.3 -> v1.21.5
+* **github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager**  v0.5.11 -> v0.5.15
+* **github.com/aws/aws-sdk-go-v2/service/s3**                  v1.116.0 -> v1.117.0
+* **github.com/aws/smithy-go**                                 v1.28.9 -> v1.28.11
+* **github.com/fluxcd/cli-utils**                              v1.4.0 -> v1.5.0
+* **github.com/fluxcd/pkg/ssa**                                v0.85.0 -> v0.86.0
+* **github.com/johannesboyne/gofakes3**                        v1.2.0 -> v1.3.0
+* **github.com/siderolabs/crypto**                             v0.6.6 -> v0.7.1
+* **github.com/siderolabs/discovery-service**                  v1.1.3 -> v1.1.4
+* **github.com/siderolabs/go-api-signature**                   v0.4.0 -> v0.4.1
+* **github.com/siderolabs/siderolink**                         v0.3.18 -> v0.3.20
+* **github.com/siderolabs/talos/pkg/machinery**                v1.15.0-beta.0 -> v1.15.0-rc.0
+* **github.com/zitadel/oidc/v3**                               v3.52.0 -> v3.53.0
+* **golang.org/x/crypto**                                      v0.59.0 -> v0.60.0
+* **golang.org/x/net**                                         v0.63.0 -> v0.64.0
+* **k8s.io/api**                                               v0.37.2 -> v0.37.3
+* **k8s.io/apimachinery**                                      v0.37.2 -> v0.37.3
+* **k8s.io/apiserver**                                         v0.37.3 **_new_**
+* **k8s.io/client-go**                                         v0.37.2 -> v0.37.3
+
+Previous release can be found at [v1.14.0](https://github.com/siderolabs/omni/releases/tag/v1.14.0)
+
 ## [Omni 1.15.0-beta.0](https://github.com/siderolabs/omni/releases/tag/v1.15.0-beta.0) (2026-12-09)
 
 Welcome to the v1.15.0-beta.0 release of Omni!  

@@ -5,114 +5,158 @@ project_name = "Omni"
 github_repo = "siderolabs/omni"
 match_deps = "^github.com/((talos-systems|siderolabs)/[a-zA-Z0-9-]+)$"
 
-pre_release = true
+pre_release = false
 previous = "v1.14.0"
 
-[notes.behavior-changes]
-title = "Behavior Changes"
+[notes.aaa-upgrade-notes]
+title = "Urgent Upgrade Notes **(No, really, you MUST read this before you upgrade)**"
 description = """\
-- The Kubernetes API load balancer of each cluster now listens only on the SideroLink address of Omni and on `127.0.0.1`, \
-instead of on all interfaces of the Omni host. Talos nodes and Omni itself are not affected.
-- `omnictl cluster import` now requires `--initial-talos-version`. It used the detected Talos version before, which for an \
-upgraded cluster generated config patches that Talos rejected.
-- Config patches can no longer contain the `EtcdCAConfig` document (Talos 1.15) or the `cluster.etcd.ca` field, as both \
-carry the etcd CA with its private key.
-- Resource API requests can no longer set the owner of a resource, unless they come from an infrastructure provider.
-- Omni now limits the size of unauthenticated requests (auth, OIDC and SAML endpoints, SideroLink provisioning), HTTP \
-request bodies, decompressed resource specs and exposed service icons, and rate limits the OIDC authorize and consume endpoints.
-- `omnictl serviceaccount create` now requires `--role`. Before, it created a service account with the role Admin unless \
-`--use-user-role=false` was passed together with `--role`. The flag `--use-user-role` and the `use_user_role` field of the \
-`CreateServiceAccount` API are removed, and a request without a role is refused.
+- `omnictl serviceaccount create` now requires `--role`. Remove `--use-user-role` from scripts. Previously, the \
+command assigned `Admin` and ignored `--role` unless you also passed `--use-user-role=false`. The \
+`CreateServiceAccount` API now requires a role and no longer has the `use_user_role` field.
+- Omni rejects config patches that contain the Talos 1.15 `EtcdCAConfig` document or the `cluster.etcd.ca` field. \
+Both contain the etcd CA private key.
+"""
+
+[notes.fips]
+title = "FIPS 140-3 Mode and TLS Requirements"
+description = """\
+The `omni` and `omnictl` binaries are now built in FIPS 140-3 mode. Omni uses the FIPS 140-3 crypto module to \
+generate the Talos PKI. Algorithms outside FIPS 140-3 still work because the binaries do not enforce FIPS mode.
+
+TLS connections now require TLS 1.2 or 1.3 and an approved cipher suite. Plain X25519 key exchange is no longer \
+available. RSA certificates must have keys of at least 2048 bits.
 """
 
 [notes.access-changes]
 title = "Access Changes"
 description = """\
-- The "Download kubeconfig" button is shown only to users with Kubernetes access to the cluster, so the Reader role no longer \
-sees it. The "Download talosconfig" button is shown only to users with Talos API access to the cluster.
-- The list of all ongoing tasks requires read access to all clusters and all machines. Users whose access comes only from the \
-access policy can still read the tasks of their clusters.
-- Listing or watching config patches without selecting one cluster or one machine requires read access to machine settings too.
-- A service account kubeconfig can only carry Kubernetes groups that the caller has on the cluster, unless the caller has \
-`system:masters`.
-- The resources in an infrastructure provider namespace (`infra-provider:<id>`) can be read only by Admins.
-- An access policy rule that matches every identity (`match: "*"`) no longer applies to infrastructure providers.
-- The Internals pages of the UI are shown to every signed-in user. They show only the resources the user can already read.
+- The UI shows "Download kubeconfig" only if you have Kubernetes access to the cluster. Users with only the \
+`Reader` role no longer see this button. "Download talosconfig" requires Talos API access to the cluster.
+- A service account kubeconfig can include only Kubernetes groups you belong to on the cluster, unless you \
+belong to `system:masters`.
+- To list all ongoing tasks, you need read access to all clusters and all machines. If you have access to a \
+cluster only through the access policy, you can still list its tasks.
+- To list or watch config patches, you also need read access to machine settings unless you select a single \
+cluster or machine.
+- Only `Admin` users can read resources in an infrastructure provider namespace (`infra-provider:<id>`).
+- Access policy rules that match all identities (`match: "*"`) no longer apply to infrastructure providers.
 """
 
 [notes.config-contract]
 title = "Talos Config Contract Updates"
 description = """\
-The Talos config contract of a cluster can now be updated after the cluster is created, so its machine configs can move \
-to the format and defaults of a newer Talos version. Before, machine configs kept the format of the Talos version the cluster \
-was created with, even after many Talos upgrades.
+You can now update a cluster's Talos config contract to use the machine config format and defaults of a newer \
+Talos version. Previously, the contract stayed at the version the cluster was created with, even after Talos \
+upgrades.
 
-The contract can be set from the cluster overview in the UI, with `talos.configContract` in cluster templates, or with the \
-`ClusterConfigVersionContract` resource. By default the UI locks the cluster first, so the new configs are dry run before \
-they apply.
+Change the contract on the cluster overview page, set `talos.configContract` in a cluster template or use the \
+`ClusterConfigVersionContract` resource. By default, the UI locks the cluster first so you can check the pending \
+configs before you unlock it.
 
-See the [documentation](https://docs.siderolabs.com/omni/cluster-management/manage-the-talos-config-contract) for details.
+See [Manage the Talos config contract](https://docs.siderolabs.com/omni/cluster-management/manage-the-talos-config-contract).
 """
 
 [notes.locked-dry-run]
-title = "Dry Run of Locked Clusters and Machines"
+title = "Config Dry Runs for Locked Clusters and Machines"
 description = """\
-While a cluster or a machine is locked, Omni now checks the pending config of each machine with a Talos dry run, without \
-applying it. The result is stored in the `DryRunStatus` resource: whether Talos would accept the config, \
-the errors Talos would reject the config with, and whether the machine would reboot on unlock (Talos below 1.14 only).
+When a cluster or machine is locked, Omni asks Talos to check each pending machine config without applying it. \
+This also applies to clusters and machines already locked when you upgrade Omni.
 
-Locked clusters and machines start getting these dry runs after the upgrade. A dry run never applies the config.
+The cluster view and `omnictl cluster status` show the results. The `DryRunStatus` resource reports whether Talos \
+would accept the config and any errors it would return. On Talos versions before 1.14, it also reports whether \
+the machine would reboot when you unlock it.
 """
 
-[notes.containers]
-title = "Talos Containers"
+[notes.no-kubernetes]
+title = "Clusters Without Kubernetes"
 description = """\
-For machines running Talos 1.15+, the UI now shows Talos containers in more detail:
+With a Talos config contract of 1.15 or newer, you can run a cluster without Kubernetes or etcd. The UI calls \
+this a "Host Pool" and hides the Kubernetes and etcd controls.
 
-- The Containers tab shows CPU and memory usage, links to container logs, and keeps its search, filter and sort in the URL.
-- Each container has a detail page with its runtime state, security settings, lifecycle, mounts, dependencies and run history.
-- The machine overview has a Containers card with the containers counted by health.
+To create a host pool, set `features.kubernetes` to `FEATURE_STATE_DISABLED` on the `Cluster` resource and omit \
+the Kubernetes version. In a cluster that runs Kubernetes, you can disable it for a group of workers or a single \
+worker. Set `kubernetes` to `FEATURE_STATE_DISABLED` on the worker `MachineSet` or `MachineSetNode`.
+
+You can only disable Kubernetes when you create the resource. You cannot enable it again. Cluster templates and \
+the cluster creation page do not support this setting yet.
+
+A host pool has no kubeconfig, Kubernetes upgrades, manifest sync, workload proxy or etcd backups. You cannot \
+import a host pool or export it to a cluster template.
+"""
+
+[notes.etcd-ca-rotation]
+title = "etcd CA Rotation"
+description = """\
+Run `omnictl cluster secret rotate etcd-ca` or create a `RotateEtcdCA` resource to rotate a cluster's etcd CA. \
+The cluster must run Kubernetes and use a Talos config contract of 1.15 or newer.
+
+Omni rotates the CA on one control plane machine at a time. Before each machine, it checks that all etcd members \
+are healthy. On imported clusters that meet these requirements, you must also rotate the etcd CA to clear the \
+imported secrets taint.
+
+The default `--wait-timeout` for all `omnictl cluster secret rotate` commands increased from 5 to 15 minutes.
 """
 
 [notes.virtual-machines]
 title = "Talos Virtual Machines"
 description = """\
-For machines running Talos 1.15+, the machine page has a Virtual Machines tab. It lists the virtual machines of the machine \
-with their state, CPU, memory and addresses, and allows starting, rebooting, shutting down and force stopping them. \
-The serial log of a virtual machine can be opened from the tab, and Admins can use its serial console and VNC through Omni.
+On Talos 1.15 or newer, the Virtual Machines tab on the machine page lists each virtual machine's state, CPU, \
+memory and addresses. You can start, reboot, shut down or force stop a virtual machine and open its serial log. \
+Users with the `Admin` role can also access the serial console and VNC through Omni.
 
-The machine overview has a Virtual Machines card with the virtual machines counted by state.
+The machine overview shows how many virtual machines are in each state.
+"""
+
+[notes.containers]
+title = "Talos Containers"
+description = """\
+On Talos 1.15 or newer, the Containers tab shows CPU and memory usage and links to container logs. The URL \
+includes the search, filters and sort order.
+
+Open a container to see its runtime state, security settings, lifecycle, mounts, dependencies and run history. \
+The machine overview shows container counts by health.
+"""
+
+[notes.kubernetes-pre-release]
+title = "Pre-release Kubernetes Versions"
+description = """\
+To offer alpha, beta and release candidate versions of the latest Kubernetes minor release, set \
+`features.enableKubernetesPreReleaseVersions` to `true` or start Omni with `--enable-kubernetes-pre-release-versions`. \
+You can then select these versions when creating or upgrading clusters. This setting is off by default.
 """
 
 [notes.audit-log]
-title = "Audit Log Additions"
+title = "Audit Log"
 description = """\
-The audit log now records:
+Omni now records the following in the audit log.
 
-- kubeconfig and talosconfig issuance, including refused requests and the kind of config issued;
-- OIDC logins, including refused ones;
-- `exec`, `attach` and `portforward` requests to the Kubernetes API through Omni.
+- Requests for kubeconfigs and talosconfigs, including refused requests and the type of config issued.
+- Successful and refused OIDC logins.
+- Kubernetes API requests for `exec`, `attach` and `portforward` through Omni.
 """
 
 [notes.config-try]
-title = "Config Tries as Machine Operations"
+title = "Talos Config Try Mode"
 description = """\
-When Omni applies a config in Talos try mode, the machine now reports a `TRYING_CONFIG` machine operation with the attempt \
-number, until Omni confirms the config or Talos rolls it back.
+When Omni applies a config in Talos try mode, the machine reports the `TRYING_CONFIG` operation and the attempt \
+number. The operation ends when Omni confirms the config or Talos rolls it back.
 """
 
 [notes.siderolink-psk]
 title = "SideroLink Pre-Shared Keys"
 description = """\
-Omni now sets a WireGuard pre-shared key on the SideroLink connection of machines running Talos 1.15+.
+Omni now sets a WireGuard pre-shared key for each SideroLink connection to a machine running Talos 1.15 or newer.
 """
 
 [notes.machine-details]
 title = "Machine Details"
 description = """\
-The machine status card shows the machine uptime. On Talos 1.15+, the memory shown in the UI is the memory the Linux kernel \
-sees, as SMBIOS often reports 0 bytes for virtual machines. The `mem` label still uses SMBIOS, so machine classes match as before.
+The machine status card now shows uptime.
 
-The machine page now works on phones: tabs that don't fit go into a More menu, sub-pages show as a select, and the \
-machine actions go into a menu.
+On Talos 1.15 or newer, the UI shows the memory the Linux kernel sees. SMBIOS often reports zero bytes for virtual \
+machines. The `mem` label still uses SMBIOS, so machine classes match the same machines as before.
+
+On phones, the machine page moves tabs that do not fit into the More menu. You can select subpages from a \
+dropdown and open machine actions from a menu.
 """
