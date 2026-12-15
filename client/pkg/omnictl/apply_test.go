@@ -5,14 +5,300 @@
 package omnictl //nolint:testpackage
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"testing"
+	"time"
 
+	"github.com/cosi-project/runtime/pkg/resource"
+	"github.com/cosi-project/runtime/pkg/resource/protobuf"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.yaml.in/yaml/v4"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/known/durationpb"
+
+	"github.com/siderolabs/omni/client/api/omni/specs"
+	"github.com/siderolabs/omni/client/pkg/omni/resources/common"
+	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
+	"github.com/siderolabs/omni/client/pkg/omnictl/output"
 )
+
+func TestDecodeSpecFormats(t *testing.T) {
+	t.Parallel()
+
+	cluster := omni.NewCluster("cluster-1")
+	cluster.TypedSpec().Value.KubernetesVersion = "1.35.0"
+	cluster.TypedSpec().Value.Features = &specs.ClusterSpec_Features{EnableWorkloadProxy: true}
+	cluster.TypedSpec().Value.BackupConfiguration = &specs.EtcdBackupConf{Interval: durationpb.New(time.Hour), Enabled: true}
+
+	machineStatus := omni.NewMachineStatus("machine-1")
+	machineStatus.TypedSpec().Value.Role = specs.MachineStatusSpec_CONTROL_PLANE
+	machineStatus.TypedSpec().Value.ImageLabels = map[string]string{"Region": "eu"}
+	machineStatus.TypedSpec().Value.Hardware = &specs.MachineStatusSpec_HardwareStatus{MemoryTotalBytes: 8589934592}
+
+	configPatch := omni.NewConfigPatch("patch-1")
+	require.NoError(t, configPatch.TypedSpec().Value.SetUncompressedData([]byte("machine:\n  network: {}\n")))
+
+	for _, res := range []resource.Resource{cluster, machineStatus, configPatch} {
+		want, err := marshalResourceCanonical(res)
+		require.NoError(t, err)
+
+		for _, prettySpec := range []bool{false, true} {
+			// ProtoReflect writes to the spec, so parallel subtests cannot share it
+			resCopy := res.DeepCopy()
+
+			t.Run(res.Metadata().Type()+"/pretty spec "+strconv.FormatBool(prettySpec), func(t *testing.T) {
+				t.Parallel()
+
+				yamlRes, err := output.MarshalYAML(resCopy, prettySpec)
+				require.NoError(t, err)
+
+				data, err := yaml.Marshal(yamlRes)
+				require.NoError(t, err)
+
+				decoded, err := decodeEditedResources(data, prettySpec)
+				require.NoError(t, err)
+				require.Len(t, decoded, 1)
+
+				got, err := marshalResourceCanonical(decoded[0])
+				require.NoError(t, err)
+
+				assert.Equal(t, string(want), string(got))
+			})
+		}
+	}
+}
+
+func TestDecodeSpecUserManagedTypes(t *testing.T) {
+	t.Parallel()
+
+	for _, resType := range common.UserManagedResourceTypes {
+		res, err := protobuf.CreateResource(resType)
+		require.NoError(t, err)
+
+		*res.Metadata() = resource.NewMetadata("default", resType, "id-1", resource.VersionUndefined)
+
+		require.NoError(t, json.Unmarshal([]byte("{}"), res.Spec()))
+
+		msg, ok, err := output.ProtoSpec(res)
+		require.NoError(t, err)
+
+		// specs with a hand-written YAML format are covered by TestDecodeSpecFormats
+		if ok {
+			fillMessage(msg.ProtoReflect(), 0)
+		}
+
+		want, err := marshalResourceCanonical(res)
+		require.NoError(t, err)
+
+		fromAPI, err := protobuf.FromResource(res)
+		require.NoError(t, err)
+
+		for _, prettySpec := range []bool{false, true} {
+			t.Run(resType+"/pretty spec "+strconv.FormatBool(prettySpec), func(t *testing.T) {
+				t.Parallel()
+
+				yamlRes, err := output.MarshalYAML(fromAPI, prettySpec)
+				require.NoError(t, err)
+
+				data, err := yaml.Marshal(yamlRes)
+				require.NoError(t, err)
+
+				decoded, err := decodeEditedResources(data, prettySpec)
+				require.NoError(t, err)
+				require.Len(t, decoded, 1)
+
+				got, err := marshalResourceCanonical(decoded[0])
+				require.NoError(t, err)
+
+				assert.Equal(t, string(want), string(got))
+			})
+		}
+	}
+}
+
+// fillMessage sets every field to a non-zero value, the first member of each oneof, and nested messages up to a depth of three.
+func fillMessage(msg protoreflect.Message, depth int) {
+	fields := msg.Descriptor().Fields()
+
+	for i := range fields.Len() {
+		field := fields.Get(i)
+
+		if oneof := field.ContainingOneof(); oneof != nil && msg.WhichOneof(oneof) != nil {
+			continue
+		}
+
+		if field.Message() != nil && !field.IsMap() && depth >= 3 {
+			continue
+		}
+
+		switch {
+		case field.IsList():
+			list := msg.Mutable(field).List()
+			list.Append(fillValue(field, list.NewElement(), depth))
+		case field.IsMap():
+			mapValue := msg.Mutable(field).Map()
+			mapValue.Set(fillValue(field.MapKey(), protoreflect.Value{}, depth).MapKey(), fillValue(field.MapValue(), mapValue.NewValue(), depth))
+		default:
+			msg.Set(field, fillValue(field, msg.NewField(field), depth))
+		}
+	}
+}
+
+func fillValue(field protoreflect.FieldDescriptor, empty protoreflect.Value, depth int) protoreflect.Value {
+	switch field.Kind() { //nolint:exhaustive
+	case protoreflect.MessageKind, protoreflect.GroupKind:
+		if depth < 3 {
+			fillMessage(empty.Message(), depth+1)
+		}
+
+		return empty
+	case protoreflect.BoolKind:
+		return protoreflect.ValueOfBool(true)
+	case protoreflect.EnumKind:
+		values := field.Enum().Values()
+
+		return protoreflect.ValueOfEnum(values.Get(values.Len() - 1).Number())
+	case protoreflect.Int32Kind, protoreflect.Sint32Kind, protoreflect.Sfixed32Kind:
+		return protoreflect.ValueOfInt32(7)
+	case protoreflect.Int64Kind, protoreflect.Sint64Kind, protoreflect.Sfixed64Kind:
+		return protoreflect.ValueOfInt64(7)
+	case protoreflect.Uint32Kind, protoreflect.Fixed32Kind:
+		return protoreflect.ValueOfUint32(7)
+	case protoreflect.Uint64Kind, protoreflect.Fixed64Kind:
+		return protoreflect.ValueOfUint64(7)
+	case protoreflect.FloatKind:
+		return protoreflect.ValueOfFloat32(1.5)
+	case protoreflect.DoubleKind:
+		return protoreflect.ValueOfFloat64(1.5)
+	case protoreflect.BytesKind:
+		return protoreflect.ValueOfBytes([]byte("value"))
+	default:
+		return protoreflect.ValueOfString("value")
+	}
+}
+
+const clusterMetadataYAML = `metadata:
+    namespace: default
+    type: Clusters.omni.sidero.dev
+    id: cluster-1
+    version: 1
+    owner:
+    phase: running
+`
+
+func TestDecodeSpecErrors(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		name        string
+		spec        string
+		errContains string
+		prettySpec  bool
+	}{
+		{
+			name:        "misspelled pretty field",
+			spec:        "spec:\n    kubernetesVersio: 1.35.0\n    talosVersion: 1.13.0\n",
+			errContains: `unknown field "kubernetesVersio" (a spec in the default format needs --pretty-spec=false)`,
+			prettySpec:  true,
+		},
+		{
+			name:        "misspelled default field",
+			spec:        "spec:\n    kubernetesversio: 1.35.0\n    talosversion: 1.13.0\n",
+			errContains: "field kubernetesversio not found",
+		},
+		{
+			name:        "pretty spec without the flag",
+			spec:        "spec:\n    kubernetesVersion: 1.35.0\n",
+			errContains: "field kubernetesVersion not found in type specs.ClusterSpec (a spec in the pretty format needs --pretty-spec)",
+		},
+		{
+			name:        "default spec with the flag",
+			spec:        "spec:\n    kubernetesversion: 1.35.0\n",
+			errContains: `unknown field "kubernetesversion" (a spec in the default format needs --pretty-spec=false)`,
+			prettySpec:  true,
+		},
+		{
+			name:        "mixed spec with the flag",
+			spec:        "spec:\n    kubernetesVersion: 1.35.0\n    talosversion: 1.13.0\n",
+			errContains: `unknown field "talosversion"`,
+			prettySpec:  true,
+		},
+		{
+			name:        "mixed spec without the flag",
+			spec:        "spec:\n    kubernetesVersion: 1.35.0\n    talosversion: 1.13.0\n",
+			errContains: "field kubernetesVersion not found",
+		},
+		{
+			name:        "misspelled spec key",
+			spec:        "spe:\n    kubernetesVersion: 1.35.0\n",
+			errContains: "expected a mapping with only metadata and spec",
+		},
+		{
+			name:        "empty spec",
+			spec:        "spec:\n",
+			errContains: "expected a mapping with only metadata and spec",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := decodeEditedResources([]byte(clusterMetadataYAML+tt.spec), tt.prettySpec)
+			require.ErrorContains(t, err, tt.errContains)
+
+			assert.NotContains(t, err.Error(), "\u00a0")
+		})
+	}
+}
+
+func TestDecodeSpecNumericMapKey(t *testing.T) {
+	t.Parallel()
+
+	decoded, err := decodeEditedResources([]byte(`metadata:
+    namespace: default
+    type: MachineStatuses.omni.sidero.dev
+    id: machine-1
+    version: 1
+    owner:
+    phase: running
+spec:
+    imageLabels:
+        100: eu
+`), true)
+	require.NoError(t, err)
+	require.Len(t, decoded, 1)
+
+	machineStatus, ok := decoded[0].(*omni.MachineStatus)
+	require.True(t, ok)
+
+	assert.Equal(t, map[string]string{"100": "eu"}, machineStatus.TypedSpec().Value.ImageLabels)
+}
+
+func TestDecodeEmptyDocument(t *testing.T) {
+	t.Parallel()
+
+	decoded, err := decodeEditedResources([]byte(clusterMetadataYAML+"spec:\n    kubernetesversion: 1.35.0\n---\n"), false)
+	require.NoError(t, err)
+	require.Len(t, decoded, 1)
+	require.NotNil(t, decoded[0])
+}
+
+func TestDecodeSpecDateString(t *testing.T) {
+	t.Parallel()
+
+	decoded, err := decodeEditedResources([]byte(clusterMetadataYAML+"spec:\n    kubernetesVersion: 2024-01-01\n"), true)
+	require.NoError(t, err)
+	require.Len(t, decoded, 1)
+
+	cluster, ok := decoded[0].(*omni.Cluster)
+	require.True(t, ok)
+
+	assert.Equal(t, "2024-01-01", cluster.TypedSpec().Value.KubernetesVersion)
+}
 
 func TestDiscoverFiles(t *testing.T) {
 	t.Parallel()
