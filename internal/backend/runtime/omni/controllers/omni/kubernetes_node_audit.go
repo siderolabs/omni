@@ -78,6 +78,10 @@ func NewKubernetesNodeAuditController(getKubernetesClientFunc GetKubernetesClien
 				}
 
 				if clusterRes != nil {
+					if _, locked := clusterRes.Metadata().Annotations().Get(omni.ClusterLocked); locked {
+						return xerrors.NewTaggedf[qtransform.SkipReconcileTag]("cluster is locked")
+					}
+
 					honorSkipAudit = clusterRes.TypedSpec().Value.GetFeatures().GetEnableNodeAuditSkip()
 				}
 

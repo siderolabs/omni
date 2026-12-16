@@ -7,9 +7,11 @@ package omni_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
+	"github.com/cosi-project/runtime/pkg/resource/rtestutils"
 	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/siderolabs/go-retry/retry"
 	"github.com/siderolabs/talos/pkg/machinery/api/machine"
@@ -17,6 +19,8 @@ import (
 	talosruntime "github.com/siderolabs/talos/pkg/machinery/resources/runtime"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/siderolabs/omni/client/api/omni/specs"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
@@ -105,6 +109,7 @@ func addClusterMachine(
 	rmock.Mock[*omni.ClusterMachineStatus](ctx, t, st, options.WithID(id))
 }
 
+//nolint:gocognit,maintidx
 func TestMachineSetEtcdAudit(t *testing.T) {
 	t.Parallel()
 
@@ -211,6 +216,130 @@ func TestMachineSetEtcdAudit(t *testing.T) {
 					}
 
 					return err
+				}))
+			},
+		)
+	})
+
+	t.Run("locked", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+		t.Cleanup(cancel)
+
+		logCore, observedLogs := observer.New(zap.InfoLevel)
+
+		testutils.WithRuntime(
+			ctx, t, testutils.TestOptions{LogCore: logCore}, registerControllers(t),
+			func(ctx context.Context, tc testutils.TestContext) {
+				clusterName := "etcd_audit/locked"
+
+				rmock.Mock[*omni.ClusterStatus](ctx, t, tc.State, options.WithID(clusterName), options.Modify(func(res *omni.ClusterStatus) error {
+					res.Metadata().Annotations().Set(omni.ClusterLocked, "")
+
+					return nil
+				}))
+
+				machineServices := testutils.NewMachineServices(t, tc.State)
+				setupEtcdAuditCluster(ctx, t, tc.State, machineServices, clusterName, machines)
+
+				etcdResp := &machine.EtcdMemberListResponse{
+					Messages: []*machine.EtcdMembers{{
+						Members: []*machine.EtcdMember{
+							{Id: 1, Hostname: "n1"},
+							{Id: 2, Hostname: "n2"},
+							{Id: 3, Hostname: "n3"},
+							{Id: 4, Hostname: "n4"},
+						},
+					}},
+				}
+
+				setupTalosState(ctx, t, machineServices, machines, etcdResp)
+
+				skipReason := zap.String("reason", fmt.Sprintf("cluster %q is locked", clusterName))
+
+				require.Eventually(t, func() bool {
+					return observedLogs.FilterMessage("reconcile skipped").FilterField(skipReason).Len() > 0
+				}, 20*time.Second, 100*time.Millisecond)
+
+				for _, m := range machines {
+					assert.Equal(t, 4, machineServices.Get(m).GetEtcdMemberCount())
+				}
+
+				rmock.Mock[*omni.ClusterStatus](ctx, t, tc.State, options.WithID(clusterName), options.Modify(func(res *omni.ClusterStatus) error {
+					res.Metadata().Annotations().Delete(omni.ClusterLocked)
+
+					return nil
+				}))
+
+				assert.NoError(t, retry.Constant(20*time.Second, retry.WithUnits(100*time.Millisecond)).Retry(func() error {
+					for _, m := range machines {
+						if machineServices.Get(m).GetEtcdMemberCount() == 3 {
+							return nil
+						}
+					}
+
+					return retry.ExpectedErrorf("expected the orphaned etcd member to be removed")
+				}))
+			},
+		)
+	})
+
+	t.Run("machineSetNodeWithoutClusterMachine", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+		t.Cleanup(cancel)
+
+		logCore, observedLogs := observer.New(zap.InfoLevel)
+
+		testutils.WithRuntime(
+			ctx, t, testutils.TestOptions{LogCore: logCore}, registerControllers(t),
+			func(ctx context.Context, tc testutils.TestContext) {
+				machineServices := testutils.NewMachineServices(t, tc.State)
+				cluster, machineSet := setupEtcdAuditCluster(ctx, t, tc.State, machineServices, "etcd_audit/machineSetNodeWithoutClusterMachine", machines)
+
+				rmock.Mock[*omni.MachineSetNode](
+					ctx, t, tc.State,
+					options.WithID("not-connected"),
+					options.LabelCluster(cluster),
+					options.LabelMachineSet(machineSet),
+					options.EmptyLabel(omni.LabelControlPlaneRole),
+				)
+
+				etcdResp := &machine.EtcdMemberListResponse{
+					Messages: []*machine.EtcdMembers{{
+						Members: []*machine.EtcdMember{
+							{Id: 1, Hostname: "n1"},
+							{Id: 2, Hostname: "n2"},
+							{Id: 3, Hostname: "n3"},
+							{Id: 4, Hostname: "not-connected"},
+						},
+					}},
+				}
+
+				setupTalosState(ctx, t, machineServices, machines, etcdResp)
+
+				holdReason := zap.String("reason", fmt.Sprintf("hold back orphan removal, machine set nodes %q have no cluster machines yet", []string{"not-connected"}))
+
+				require.Eventually(t, func() bool {
+					return observedLogs.FilterMessage("reconcile skipped").FilterField(holdReason).Len() > 0
+				}, 20*time.Second, 100*time.Millisecond)
+
+				for _, m := range machines {
+					assert.Equal(t, 4, machineServices.Get(m).GetEtcdMemberCount())
+				}
+
+				rtestutils.Destroy[*omni.MachineSetNode](ctx, t, tc.State, []string{"not-connected"})
+
+				assert.NoError(t, retry.Constant(20*time.Second, retry.WithUnits(100*time.Millisecond)).Retry(func() error {
+					for _, m := range machines {
+						if machineServices.Get(m).GetEtcdMemberCount() == 3 {
+							return nil
+						}
+					}
+
+					return retry.ExpectedErrorf("expected the orphaned etcd member to be removed")
 				}))
 			},
 		)

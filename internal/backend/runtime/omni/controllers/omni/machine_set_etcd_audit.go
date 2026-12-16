@@ -58,6 +58,10 @@ func NewMachineSetEtcdAuditController(talosClientFactory *talos.ClientFactory, m
 		}
 	)
 
+	mapClusterToControlPlanes := func(_ context.Context, _ *zap.Logger, _ controller.QRuntime, cluster controller.ReducedResourceMetadata) ([]resource.Pointer, error) {
+		return []resource.Pointer{omni.NewMachineSet(omni.ControlPlanesResourceID(cluster.ID())).Metadata()}, nil
+	}
+
 	return qtransform.NewQController(
 		qtransform.Settings[*omni.MachineSet, *omni.EtcdAuditResult]{
 			Name: "MachineSetEtcdAuditController",
@@ -106,7 +110,7 @@ func NewMachineSetEtcdAuditController(talosClientFactory *talos.ClientFactory, m
 
 				defer talosCli.Close() //nolint:errcheck
 
-				orphanMemberSet, err := auditor.auditEtcd(ctx, r, talosCli, cluster, machineSet, logger)
+				orphanMemberSet, clusterMachines, err := auditor.auditEtcd(ctx, r, talosCli, cluster, machineSet, logger)
 				if err != nil {
 					return err
 				}
@@ -119,10 +123,8 @@ func NewMachineSetEtcdAuditController(talosClientFactory *talos.ClientFactory, m
 					return xerrors.NewTaggedf[qtransform.SkipReconcileTag]("no orphaned etcd members")
 				}
 
-				// there are orphans, but none of them are ready to be removed yet, requeue
-				if len(membersToRemove) == 0 {
-					// return an error here instead of a simple Requeue request, so that the etcdAuditResult stays unchanged
-					return controller.NewRequeueErrorf(requeueAfterDuration, "no orphaned etcd members ready to be removed, requeue")
+				if err = auditor.checkOrphansRemovable(ctx, r, machineSet, clusterMachines, membersToRemove); err != nil {
+					return err
 				}
 
 				removedMembers := make([]uint64, 0, len(membersToRemove))
@@ -159,15 +161,7 @@ func NewMachineSetEtcdAuditController(talosClientFactory *talos.ClientFactory, m
 				return nil
 			},
 		},
-		qtransform.WithExtraMappedInput[*omni.ClusterStatus](
-			// Map the cluster ID to the control planes machine set resource ID:
-			// Example: my-cluster -> my-cluster-control-planes
-			func(_ context.Context, _ *zap.Logger, _ controller.QRuntime, cs controller.ReducedResourceMetadata) ([]resource.Pointer, error) {
-				id := omni.ControlPlanesResourceID(cs.ID())
-
-				return []resource.Pointer{omni.NewMachineSet(id).Metadata()}, nil
-			},
-		),
+		qtransform.WithExtraMappedInput[*omni.ClusterStatus](mapClusterToControlPlanes),
 		qtransform.WithExtraMappedInput[*omni.MachineSetNode](
 			mappers.MapByMachineSetLabel[*omni.MachineSet](),
 		),
@@ -180,22 +174,18 @@ func NewMachineSetEtcdAuditController(talosClientFactory *talos.ClientFactory, m
 		qtransform.WithExtraMappedDestroyReadyInput[*omni.ClusterMachine](
 			mappers.MapByMachineSetLabel[*omni.MachineSet](),
 		),
-		qtransform.WithExtraMappedInput[*omni.TalosConfig](
-			// Map the cluster ID to the control planes machine set resource ID:
-			// Example: my-cluster -> my-cluster-control-planes
-			func(_ context.Context, _ *zap.Logger, _ controller.QRuntime, tc controller.ReducedResourceMetadata) ([]resource.Pointer, error) {
-				id := omni.ControlPlanesResourceID(tc.ID())
-
-				return []resource.Pointer{omni.NewMachineSet(id).Metadata()}, nil
-			},
-		),
+		qtransform.WithExtraMappedInput[*omni.TalosConfig](mapClusterToControlPlanes),
 		qtransform.WithConcurrency(4),
 	)
 }
 
-// checkEtcdAuditable returns a SkipReconcile error if the etcd of the machine set can't be audited: either none of its
-// machines is connected, or none of them runs etcd.
+// checkEtcdAuditable returns a SkipReconcile error if the etcd of the machine set can't be audited: either the cluster
+// is locked, none of its machines is connected, or none of them runs etcd.
 func checkEtcdAuditable(ctx context.Context, r controller.Reader, clusterStatus *omni.ClusterStatus, machineSet *omni.MachineSet) error {
+	if _, locked := clusterStatus.Metadata().Annotations().Get(omni.ClusterLocked); locked {
+		return xerrors.NewTaggedf[qtransform.SkipReconcileTag]("cluster %q is locked", clusterStatus.Metadata().ID())
+	}
+
 	if !clusterStatus.TypedSpec().Value.HasConnectedControlPlanes {
 		return xerrors.NewTaggedf[qtransform.SkipReconcileTag]("machine set %q has no connected control planes", machineSet.Metadata().ID())
 	}
@@ -227,6 +217,49 @@ type etcdAuditor struct {
 
 	memberRemoveTimeout  time.Duration
 	requeueAfterDuration time.Duration
+}
+
+// checkOrphansRemovable returns an error if the orphaned members can't be removed yet: either none of them is orphaned
+// long enough, or a MachineSetNode of the machine set has no ClusterMachine in the audited clusterMachines.
+//
+// The etcd member of a machine without a ClusterMachine can't be identified, so it can't be told apart from the orphans.
+// No requeue is needed in that case: both the MachineSetNode and the ClusterMachineStatus of a new ClusterMachine are inputs.
+func (auditor *etcdAuditor) checkOrphansRemovable(ctx context.Context, r controller.Reader, machineSet *omni.MachineSet,
+	clusterMachines safe.List[*omni.ClusterMachine], membersToRemove []uint64,
+) error {
+	// return an error instead of a simple Requeue request, so that the etcdAuditResult stays unchanged
+	if len(membersToRemove) == 0 {
+		return controller.NewRequeueErrorf(auditor.requeueAfterDuration, "no orphaned etcd members ready to be removed, requeue")
+	}
+
+	machineSetNodes, err := safe.ReaderListAll[*omni.MachineSetNode](
+		ctx,
+		r,
+		state.WithLabelQuery(resource.LabelEqual(omni.LabelMachineSet, machineSet.Metadata().ID())),
+	)
+	if err != nil {
+		return fmt.Errorf("error listing machine set nodes of the machine set %q: %w", machineSet.Metadata().ID(), err)
+	}
+
+	var withoutClusterMachine []string
+
+	for machineSetNode := range machineSetNodes.All() {
+		if machineSetNode.Metadata().Phase() != resource.PhaseRunning {
+			continue
+		}
+
+		if _, ok := clusterMachines.Find(func(cm *omni.ClusterMachine) bool { return cm.Metadata().ID() == machineSetNode.Metadata().ID() }); !ok {
+			withoutClusterMachine = append(withoutClusterMachine, machineSetNode.Metadata().ID())
+		}
+	}
+
+	if len(withoutClusterMachine) == 0 {
+		return nil
+	}
+
+	slices.Sort(withoutClusterMachine)
+
+	return xerrors.NewTaggedf[qtransform.SkipReconcileTag]("hold back orphan removal, machine set nodes %q have no cluster machines yet", withoutClusterMachine)
 }
 
 func (auditor *etcdAuditor) updateOrphanMembers(cluster string, currentOrphanedMembers map[uint64]struct{}, logger *zap.Logger) (membersToRemove []uint64) {
@@ -289,8 +322,10 @@ func (auditor *etcdAuditor) updateOrphanMembers(cluster string, currentOrphanedM
 	return membersToRemove
 }
 
-// auditEtcd returns the set of orphaned members.
-func (auditor *etcdAuditor) auditEtcd(ctx context.Context, r controller.Reader, cli *talos.Client, cluster string, machineSet *omni.MachineSet, logger *zap.Logger) (map[uint64]struct{}, error) {
+// auditEtcd returns the set of orphaned members and the cluster machines they were checked against.
+func (auditor *etcdAuditor) auditEtcd(ctx context.Context, r controller.Reader, cli *talos.Client, cluster string, machineSet *omni.MachineSet,
+	logger *zap.Logger,
+) (map[uint64]struct{}, safe.List[*omni.ClusterMachine], error) {
 	members := map[uint64]struct{}{}
 
 	listCtx, cancel := context.WithTimeout(ctx, time.Second*10)
@@ -298,7 +333,7 @@ func (auditor *etcdAuditor) auditEtcd(ctx context.Context, r controller.Reader, 
 
 	response, err := cli.EtcdMemberList(listCtx, &machine.EtcdMemberListRequest{})
 	if err != nil {
-		return nil, fmt.Errorf("error listing etcd members for cluster %q: %w", cluster, err)
+		return nil, safe.List[*omni.ClusterMachine]{}, fmt.Errorf("error listing etcd members for cluster %q: %w", cluster, err)
 	}
 
 	for _, memberList := range response.Messages {
@@ -313,16 +348,16 @@ func (auditor *etcdAuditor) auditEtcd(ctx context.Context, r controller.Reader, 
 		state.WithLabelQuery(resource.LabelEqual(omni.LabelMachineSet, machineSet.Metadata().ID())),
 	)
 	if err != nil {
-		return nil, fmt.Errorf("error listing cluster machines for cluster %q: %w", cluster, err)
+		return nil, safe.List[*omni.ClusterMachine]{}, fmt.Errorf("error listing cluster machines for cluster %q: %w", cluster, err)
 	}
 
 	// skip etcd audit if no cluster machines were found
 	if list.Len() == 0 {
-		return nil, nil //nolint:nilnil
+		return nil, list, nil
 	}
 
 	if err = auditor.ensureSupportedVersion(ctx, cli, cluster); err != nil {
-		return nil, err
+		return nil, list, err
 	}
 
 	filteredMembers := maps.Clone(members)
@@ -338,7 +373,7 @@ func (auditor *etcdAuditor) auditEtcd(ctx context.Context, r controller.Reader, 
 
 		memberID, err := auditor.auditMember(ctx, r, machineID, cluster)
 		if err != nil {
-			return nil, err
+			return nil, list, err
 		}
 
 		if memberID != 0 {
@@ -365,7 +400,7 @@ func (auditor *etcdAuditor) auditEtcd(ctx context.Context, r controller.Reader, 
 		)
 	}
 
-	return filteredMembers, nil
+	return filteredMembers, list, nil
 }
 
 // auditMember audits the etcd member in the given machine. It returns the member ID if it is ok (not an orphan).
