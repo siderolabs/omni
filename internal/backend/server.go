@@ -808,27 +808,27 @@ func makeMux(
 		))
 	}
 
-	frontendHandler := compress.Handler(
-		frontend.NewStaticHandler(7200),
-		gzip.BestCompression,
-	)
+	staticHandler, err := frontend.NewStaticHandler()
+	if err != nil {
+		return nil, fmt.Errorf("failed to create the frontend handler: %w", err)
+	}
+
+	frontendHandler := compress.Handler(staticHandler, gzip.BestCompression)
 
 	// Development: when a frontend dev server is configured, serve it through
 	// the main listener instead of the embedded frontend. The UI is then
 	// developed on the same origin the API and auth flows use, so login and
 	// browser storage behave exactly as in production, with hot reload.
 	if cfg.Services.DevServerProxy.GetProxyTo() != "" {
-		devServerProxyHandler, err := services.NewFrontendHandler(cfg.Services.DevServerProxy, logger)
+		frontendHandler, err = services.NewFrontendHandler(cfg.Services.DevServerProxy, logger)
 		if err != nil {
 			return nil, fmt.Errorf("failed to create the frontend dev server handler: %w", err)
 		}
-
-		frontendHandler = devServerProxyHandler
 	}
 
 	muxHandle("/", frontendHandler, "static")
 
-	if err := registerAuthHandlers(mux, samlHandler, oidcProvider, logger, cfg); err != nil {
+	if err = registerAuthHandlers(mux, samlHandler, oidcProvider, logger, cfg); err != nil {
 		return nil, err
 	}
 

@@ -24,6 +24,7 @@ export const workloadProxyPublicKeyIdSignatureBase64Cookie = "publicKeyIdSignatu
 export const DefaultKubernetesVersion = "1.37.4";
 export const MaxJoinTokenNameLength = 16;
 export const authPublicKeyIDQueryParam = "public-key-id";
+export const DevServerNonce = "omni-dev-server";
 export const SecureBoot = "secureboot";
 export const DefaultTalosVersion = "1.14.8";
 export const MinTalosVersion = "1.10.0";
