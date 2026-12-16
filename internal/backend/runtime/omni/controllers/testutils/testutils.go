@@ -65,6 +65,10 @@ func (b *DynamicStateBuilder) Set(ns resource.Namespace, state state.CoreState) 
 type TestOptions struct {
 	StateBuilder namespaced.StateBuilder
 	LogLevel     *zapcore.Level
+
+	// LogCore receives the logs of the runtime in addition to the test log, e.g., an observer core.
+	LogCore zapcore.Core
+
 	DisableCache bool
 }
 
@@ -97,6 +101,12 @@ func WithRuntime(ctx context.Context, t *testing.T, testOptions TestOptions, bef
 	var loggerOpts []zaptest.LoggerOption
 	if testOptions.LogLevel != nil {
 		loggerOpts = append(loggerOpts, zaptest.Level(*testOptions.LogLevel))
+	}
+
+	if testOptions.LogCore != nil {
+		loggerOpts = append(loggerOpts, zaptest.WrapOptions(zap.WrapCore(func(core zapcore.Core) zapcore.Core {
+			return zapcore.NewTee(core, testOptions.LogCore)
+		})))
 	}
 
 	logger := zaptest.NewLogger(t, loggerOpts...).With(zap.String("test", t.Name()))

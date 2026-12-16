@@ -432,6 +432,53 @@ func TestClusterStatusKubernetesDisabled(t *testing.T) {
 	)
 }
 
+func TestClusterStatusLocked(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	t.Cleanup(cancel)
+
+	testutils.WithRuntime(
+		ctx,
+		t,
+		testutils.TestOptions{},
+		func(_ context.Context, testContext testutils.TestContext) {
+			require.NoError(t, testContext.Runtime.RegisterQController(omnictrl.NewClusterStatusController(false)))
+		},
+		func(ctx context.Context, testContext testutils.TestContext) {
+			st := testContext.State
+			clusterName := "locked"
+
+			setLocked := func(locked bool) {
+				rmock.Mock[*omni.Cluster](ctx, t, st, options.WithID(clusterName), options.Modify(func(res *omni.Cluster) error {
+					if locked {
+						res.Metadata().Annotations().Set(omni.ClusterLocked, "")
+					} else {
+						res.Metadata().Annotations().Delete(omni.ClusterLocked)
+					}
+
+					return nil
+				}))
+			}
+
+			setLocked(true)
+			rmock.Mock[*omni.ClusterConfigVersion](ctx, t, st, options.WithID(clusterName))
+
+			rtestutils.AssertResources(ctx, t, st, []resource.ID{clusterName}, func(status *omni.ClusterStatus, a *assert.Assertions) {
+				_, locked := status.Metadata().Annotations().Get(omni.ClusterLocked)
+				a.True(locked)
+			})
+
+			setLocked(false)
+
+			rtestutils.AssertResources(ctx, t, st, []resource.ID{clusterName}, func(status *omni.ClusterStatus, a *assert.Assertions) {
+				_, locked := status.Metadata().Annotations().Get(omni.ClusterLocked)
+				a.False(locked)
+			})
+		},
+	)
+}
+
 func TestClusterStatusDiscoveryServices(t *testing.T) {
 	t.Parallel()
 

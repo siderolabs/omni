@@ -12,14 +12,18 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cosi-project/runtime/pkg/resource/rtestutils"
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/siderolabs/omni/client/api/omni/specs"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	omnictrl "github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni"
+	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/testutils"
 )
 
 type KubernetesNodeAuditSuite struct {
@@ -253,4 +257,62 @@ func TestKubernetesNodeAuditSuite(t *testing.T) {
 	t.Parallel()
 
 	suite.Run(t, new(KubernetesNodeAuditSuite))
+}
+
+func TestKubernetesNodeAuditLocked(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	t.Cleanup(cancel)
+
+	kubernetesClient := &kubernetesClientMock{}
+	logCore, observedLogs := observer.New(zap.InfoLevel)
+
+	clusterID := "locked-cluster"
+
+	cluster := omni.NewCluster(clusterID)
+	cluster.Metadata().Annotations().Set(omni.ClusterLocked, "")
+
+	testutils.WithRuntime(ctx, t, testutils.TestOptions{LogCore: logCore},
+		func(ctx context.Context, tc testutils.TestContext) {
+			getKubernetesClient := func(context.Context, string) (omnictrl.KubernetesClient, error) {
+				return kubernetesClient, nil
+			}
+
+			require.NoError(t, tc.Runtime.RegisterQController(omnictrl.NewKubernetesNodeAuditController(getKubernetesClient, 500*time.Millisecond)))
+
+			clusterKubernetesNodes := omni.NewClusterKubernetesNodes(clusterID)
+			clusterKubernetesNodes.TypedSpec().Value.Nodes = []string{"node1"}
+
+			clusterKubernetesStatus := omni.NewKubernetesStatus(clusterID)
+			clusterKubernetesStatus.TypedSpec().Value.Nodes = []*specs.KubernetesStatusSpec_NodeStatus{
+				{Nodename: "node1"},
+				{Nodename: "orphan-node"},
+			}
+
+			require.NoError(t, tc.State.Create(ctx, cluster))
+			require.NoError(t, tc.State.Create(ctx, clusterKubernetesNodes))
+			require.NoError(t, tc.State.Create(ctx, clusterKubernetesStatus))
+		},
+		func(ctx context.Context, tc testutils.TestContext) {
+			skipReason := zap.String("reason", "cluster is locked")
+
+			require.Eventually(t, func() bool {
+				return observedLogs.FilterMessage("reconcile skipped").FilterField(skipReason).Len() > 0
+			}, 20*time.Second, 100*time.Millisecond)
+
+			require.Empty(t, kubernetesClient.getDeleted())
+
+			_, err := safe.StateUpdateWithConflicts[*omni.Cluster](ctx, tc.State, cluster.Metadata(), func(res *omni.Cluster) error {
+				res.Metadata().Annotations().Delete(omni.ClusterLocked)
+
+				return nil
+			})
+			require.NoError(t, err)
+
+			rtestutils.AssertResource(ctx, t, tc.State, clusterID, func(res *omni.KubernetesNodeAuditResult, assertion *assert.Assertions) {
+				assertion.Equal([]string{"orphan-node"}, res.TypedSpec().Value.DeletedNodes)
+			})
+		},
+	)
 }
