@@ -34,6 +34,7 @@ resources:
       - MachineSetNodes.omni.sidero.dev # all calls allowed
       - MachineSets.omni.sidero.dev # all calls allowed
       - NodeForceDestroyRequests.omni.sidero.dev # all calls allowed
+      - RoleBindings.omni.sidero.dev # all calls allowed
       - Roles.omni.sidero.dev # all calls allowed
       - RotateEtcdCAs.omni.sidero.dev # all calls allowed
       - RotateKubernetesCAs.omni.sidero.dev # all calls allowed

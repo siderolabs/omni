@@ -70,6 +70,20 @@ func roleResourceValidationOptions() []validated.StateOption {
 	}
 }
 
+// roleBindingValidationOptions returns the validation options for the RoleBinding resource.
+//
+// It does not check whether the referenced role exists: a binding to a missing role grants nothing.
+func roleBindingValidationOptions() []validated.StateOption {
+	return []validated.StateOption{
+		validated.WithCreateValidations(validated.NewCreateValidationForType(func(_ context.Context, res *authres.RoleBinding, _ ...state.CreateOption) error {
+			return authz.ValidateRoleBinding(res.Metadata().ID(), res.TypedSpec().Value)
+		})),
+		validated.WithUpdateValidations(validated.NewUpdateValidationForType(func(_ context.Context, _ *authres.RoleBinding, newRes *authres.RoleBinding, _ ...state.UpdateOption) error {
+			return authz.ValidateRoleBinding(newRes.Metadata().ID(), newRes.TypedSpec().Value)
+		})),
+	}
+}
+
 // roleValidationOptions returns the validation options for the user and public key resources, ensuring that their roles are valid.
 //
 // The InfraProvider role belongs to infra provider service accounts only and never changes after creation.

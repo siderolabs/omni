@@ -228,6 +228,41 @@ message RoleSpec {
   repeated Rule rules = 2;
 }
 
+// RoleBindingSpec assigns a role to accounts in a scope.
+message RoleBindingSpec {
+  // Subject matches accounts which get the role. Exactly one of its fields is set.
+  message Subject {
+    // User is the ID (usually the email) of a user. It can be a Go path.Match pattern, e.g., "*@example.org".
+    string user = 1;
+
+    // ServiceAccount is the name of a service account without the "@serviceaccount.omni.sidero.dev" suffix.
+    // It can be a Go path.Match pattern, e.g., "ci-*".
+    string service_account = 2;
+
+    // LabelSelectors match accounts by the labels on their Identity resource. An account must match all of them.
+    repeated string label_selectors = 3;
+  }
+
+  // Scope defines where the role applies. Exactly one of its fields is set.
+  message Scope {
+    // Global is set when the binding applies to the whole instance.
+    bool global = 1;
+
+    // Clusters lists the IDs of the clusters which the binding applies to. Each entry can be a Go path.Match pattern, e.g., "dev-*".
+    // A wildcard such as "*" matches all clusters, but does not cover instance-wide resources or machines not in a cluster. Use global for those.
+    repeated string clusters = 2;
+  }
+
+  // Role is the name of the role which the binding assigns.
+  string role = 1;
+
+  // Subjects lists the accounts which get the role.
+  repeated Subject subjects = 2;
+
+  // Scope defines where the role applies.
+  Scope scope = 3;
+}
+
 // IdentityLastActiveSpec tracks the last time a user or service account was active.
 message IdentityLastActiveSpec {
   google.protobuf.Timestamp last_active = 1;

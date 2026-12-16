@@ -21,5 +21,6 @@ func init() {
 	registry.MustRegisterResource(SAMLLabelRuleType, &SAMLLabelRule{})
 	registry.MustRegisterResource(IdentityLabelRuleType, &IdentityLabelRule{})
 	registry.MustRegisterResource(RoleType, &Role{})
+	registry.MustRegisterResource(RoleBindingType, &RoleBinding{})
 	registry.MustRegisterResource(ServiceAccountStatusType, &ServiceAccountStatus{})
 }

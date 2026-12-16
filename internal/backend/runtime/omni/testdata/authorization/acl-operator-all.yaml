@@ -53,6 +53,7 @@ resources:
       - PendingMachines.omni.sidero.dev # all calls denied
       - PublicKeyLastActives.omni.sidero.dev # all calls denied
       - PublicKeys.omni.sidero.dev # all calls denied
+      - RoleBindings.omni.sidero.dev # all calls denied
       - SAMLAssertions.omni.sidero.dev # all calls denied
       - SAMLLabelRules.omni.sidero.dev # all calls denied
       - SecretRotations.omni.sidero.dev # all calls denied

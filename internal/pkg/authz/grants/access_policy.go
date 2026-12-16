@@ -165,14 +165,14 @@ func clusterPatterns(policy *specs.AccessPolicySpec, rule *specs.AccessPolicyRul
 	for _, cluster := range rule.GetClusters() {
 		groupName, isGroup := strings.CutPrefix(cluster, groupPrefix)
 		if !isGroup {
-			patterns = append(patterns, authz.ExactCluster(cluster))
+			patterns = append(patterns, authz.ExactPattern(cluster))
 
 			continue
 		}
 
 		for _, groupCluster := range policy.GetClusterGroups()[groupName].GetClusters() {
 			if groupCluster.GetName() != "" {
-				patterns = append(patterns, authz.ExactCluster(groupCluster.GetName()))
+				patterns = append(patterns, authz.ExactPattern(groupCluster.GetName()))
 			}
 
 			if groupCluster.GetMatch() != "" {

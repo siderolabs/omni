@@ -166,6 +166,7 @@ var resourceTypes = map[resource.Type]ResourceType{
 	authres.EulaAcceptanceType:                       {Verbs: Read, Access: RequiresAuthentication},
 	authres.IdentityLabelRuleType:                    {Verbs: AllVerbs, Group: AccessControl},
 	authres.RoleType:                                 {Verbs: AllVerbs, Group: AccessControl, Access: RequiresAuthentication},
+	authres.RoleBindingType:                          {Verbs: AllVerbs, Group: AccessControl},
 	authres.IdentityLastActiveType:                   {Verbs: Read, Group: AccessControl},
 	authres.IdentityStatusType:                       {Verbs: Read, Group: AccessControl},
 	authres.IdentityType:                             {Verbs: Read, Group: AccessControl},

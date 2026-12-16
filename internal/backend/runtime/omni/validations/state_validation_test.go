@@ -4524,3 +4524,48 @@ func TestRoleResourceValidation(t *testing.T) {
 	})
 	require.NoError(t, err)
 }
+
+// TestRoleBindingValidation checks that Omni validates role bindings on create and update through validations.Options.
+func TestRoleBindingValidation(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	t.Cleanup(cancel)
+
+	baseState := state.WrapCore(inmem.NewState())
+	st := state.WrapCore(validated.NewState(baseState, validations.Options(baseState, nil, config.Default())...))
+
+	newRoleBinding := func(id, user string, scope *specs.RoleBindingSpec_Scope) *auth.RoleBinding {
+		res := auth.NewRoleBinding(id)
+		res.TypedSpec().Value = &specs.RoleBindingSpec{
+			Role:     "reader",
+			Subjects: []*specs.RoleBindingSpec_Subject{{User: user}},
+			Scope:    scope,
+		}
+
+		return res
+	}
+
+	global := &specs.RoleBindingSpec_Scope{Global: true}
+
+	require.NoError(t, st.Create(ctx, newRoleBinding("readers", "*@example.org", global)))
+	require.NoError(t, st.Create(ctx, newRoleBinding("user:alice@example.org", "alice@example.org", global)))
+
+	require.ErrorContains(t, st.Create(ctx, newRoleBinding("Bad_ID", "alice@example.org", global)), "invalid role binding name")
+	require.ErrorContains(t, st.Create(ctx, newRoleBinding("no-scope", "alice@example.org", nil)), "needs a scope")
+	require.ErrorContains(t, st.Create(ctx, newRoleBinding("user:bob@example.org", "alice@example.org", global)), "must be its only subject")
+
+	_, err := safe.StateUpdateWithConflicts(ctx, st, auth.NewRoleBinding("user:alice@example.org").Metadata(), func(res *auth.RoleBinding) error {
+		res.TypedSpec().Value.Scope = &specs.RoleBindingSpec_Scope{Clusters: []string{"dev-*"}}
+
+		return nil
+	})
+	require.ErrorContains(t, err, "scope must be global")
+
+	_, err = safe.StateUpdateWithConflicts(ctx, st, auth.NewRoleBinding("readers").Metadata(), func(res *auth.RoleBinding) error {
+		res.TypedSpec().Value.Scope = &specs.RoleBindingSpec_Scope{Clusters: []string{"dev-*"}}
+
+		return nil
+	})
+	require.NoError(t, err)
+}

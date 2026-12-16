@@ -172,6 +172,23 @@ export type RoleSpec = {
   rules?: RoleSpecRule[]
 }
 
+export type RoleBindingSpecSubject = {
+  user?: string
+  service_account?: string
+  label_selectors?: string[]
+}
+
+export type RoleBindingSpecScope = {
+  global?: boolean
+  clusters?: string[]
+}
+
+export type RoleBindingSpec = {
+  role?: string
+  subjects?: RoleBindingSpecSubject[]
+  scope?: RoleBindingSpecScope
+}
+
 export type IdentityLastActiveSpec = {
   last_active?: GoogleProtobufTimestamp.Timestamp
 }

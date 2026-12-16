@@ -300,6 +300,7 @@ export const LabelIdentityTypeServiceAccount = "type-service-account";
 export const PublicKeyType = "PublicKeys.omni.sidero.dev";
 export const PublicKeyLastActiveType = "PublicKeyLastActives.omni.sidero.dev";
 export const RoleType = "Roles.omni.sidero.dev";
+export const RoleBindingType = "RoleBindings.omni.sidero.dev";
 export const ServiceAccountStatusType = "ServiceAccountStatuses.omni.sidero.dev";
 export const UserType = "Users.omni.sidero.dev";
 export const BMCConfigType = "BMCConfigs.omni.sidero.dev";

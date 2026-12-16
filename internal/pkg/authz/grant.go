@@ -6,7 +6,7 @@
 package authz
 
 import (
-	"path/filepath"
+	"path"
 	"slices"
 	"strings"
 )
@@ -18,18 +18,17 @@ const AllClustersPattern = "*"
 //
 // Only one of the two is set. When Global is set, Clusters is not looked at.
 type Scope struct {
-	// Clusters are the patterns of the cluster IDs, in the syntax of filepath.Match.
+	// Clusters are the patterns of the cluster IDs, in the syntax of path.Match.
 	Clusters []string
 	// Global is set for the grants which apply everywhere: to every cluster, to the machines in no cluster and to the resources of the instance.
 	Global bool
 }
 
-// ExactCluster returns the pattern which matches only the given cluster ID.
+// ExactPattern returns a pattern which matches only the given text literally.
 //
-// A scope holds patterns, but some sources give a plain cluster ID, e.g., a cluster listed in a rule of an access policy.
-// Such an ID is escaped here, so that a character like "*" in it is not treated as a part of a pattern.
-func ExactCluster(id string) string {
-	return strings.NewReplacer(`\`, `\\`, `*`, `\*`, `?`, `\?`, `[`, `\[`).Replace(id)
+// Special pattern characters such as "*" are escaped so they match themselves instead of acting as wildcards.
+func ExactPattern(text string) string {
+	return strings.NewReplacer(`\`, `\\`, `*`, `\*`, `?`, `\?`, `[`, `\[`).Replace(text)
 }
 
 // covers reports whether the scope includes the target.
@@ -47,7 +46,7 @@ func (s Scope) covers(target Target) bool {
 	}
 
 	return slices.ContainsFunc(s.Clusters, func(pattern string) bool {
-		matches, err := filepath.Match(pattern, target.Cluster)
+		matches, err := path.Match(pattern, target.Cluster)
 
 		return err == nil && matches
 	})

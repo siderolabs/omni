@@ -118,6 +118,7 @@ resources:
       - PublicKeyLastActives.omni.sidero.dev # all calls denied
       - PublicKeys.omni.sidero.dev # all calls denied
       - RedactedClusterMachineConfigs.omni.sidero.dev # all calls denied
+      - RoleBindings.omni.sidero.dev # all calls denied
       - RotateEtcdCAs.omni.sidero.dev # all calls denied
       - RotateKubernetesCAs.omni.sidero.dev # all calls denied
       - RotateTalosCAs.omni.sidero.dev # all calls denied

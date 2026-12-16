@@ -28,6 +28,7 @@ func Options(st state.State, etcdBackupStoreFactory store.Factory, cfg *config.P
 		accessPolicyValidationOptions(),
 		roleValidationOptions(),
 		roleResourceValidationOptions(),
+		roleBindingValidationOptions(),
 		machineSetNodeValidationOptions(st),
 		machineSetValidationOptions(st, etcdBackupStoreFactory),
 		machineClassValidationOptions(st),

@@ -132,6 +132,7 @@ resources:
       - PublicKeys.omni.sidero.dev # all calls unauthenticated
       - RedactedClusterMachineConfigs.omni.sidero.dev # all calls unauthenticated
       - ResourceDefinitions.meta.cosi.dev # all calls unauthenticated
+      - RoleBindings.omni.sidero.dev # all calls unauthenticated
       - Roles.omni.sidero.dev # all calls unauthenticated
       - RotateEtcdCAs.omni.sidero.dev # all calls unauthenticated
       - RotateKubernetesCAs.omni.sidero.dev # all calls unauthenticated

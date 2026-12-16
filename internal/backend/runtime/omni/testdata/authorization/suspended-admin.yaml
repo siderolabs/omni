@@ -113,6 +113,7 @@ resources:
       - PublicKeyLastActives.omni.sidero.dev # reads allowed, writes denied
       - RedactedClusterMachineConfigs.omni.sidero.dev # reads allowed, writes denied
       - ResourceDefinitions.meta.cosi.dev # reads allowed, writes denied
+      - RoleBindings.omni.sidero.dev # reads allowed, writes denied
       - Roles.omni.sidero.dev # reads allowed, writes denied
       - RotateEtcdCAs.omni.sidero.dev # reads allowed, writes denied
       - RotateKubernetesCAs.omni.sidero.dev # reads allowed, writes denied

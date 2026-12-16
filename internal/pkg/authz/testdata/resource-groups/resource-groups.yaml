@@ -34,6 +34,8 @@ groups:
           verbs: read and destroy
         - type: PublicKeyLastActives.omni.sidero.dev
           verbs: read
+        - type: RoleBindings.omni.sidero.dev
+          verbs: read, create, update and destroy
         - type: Roles.omni.sidero.dev
           verbs: create, update and destroy
         - type: ServiceAccountStatuses.omni.sidero.dev

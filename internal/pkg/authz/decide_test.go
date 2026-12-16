@@ -108,7 +108,7 @@ func TestCheckResource(t *testing.T) {
 		},
 		{
 			name:    "exact cluster is not a pattern",
-			subject: authenticated(on(authz.ClusterViewer, authz.ExactCluster("prod-*"))),
+			subject: authenticated(on(authz.ClusterViewer, authz.ExactPattern("prod-*"))),
 			target:  authz.Target{Type: omni.ClusterType, Verb: state.Get, Cluster: "prod-1"},
 			code:    codes.PermissionDenied,
 		},
