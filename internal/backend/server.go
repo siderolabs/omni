@@ -7,7 +7,6 @@
 package backend
 
 import (
-	"compress/gzip"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -82,7 +81,6 @@ import (
 	"github.com/siderolabs/omni/internal/pkg/auth/interceptor"
 	oidcauth "github.com/siderolabs/omni/internal/pkg/auth/oidc"
 	serviceaccountmgmt "github.com/siderolabs/omni/internal/pkg/auth/serviceaccount"
-	"github.com/siderolabs/omni/internal/pkg/compress"
 	"github.com/siderolabs/omni/internal/pkg/config"
 	"github.com/siderolabs/omni/internal/pkg/errgroup"
 	"github.com/siderolabs/omni/internal/pkg/grpcutil"
@@ -813,7 +811,7 @@ func makeMux(
 		return nil, fmt.Errorf("failed to create the frontend handler: %w", err)
 	}
 
-	frontendHandler := compress.Handler(staticHandler, gzip.BestCompression)
+	var frontendHandler http.Handler = staticHandler
 
 	// Development: when a frontend dev server is configured, serve it through
 	// the main listener instead of the embedded frontend. The UI is then

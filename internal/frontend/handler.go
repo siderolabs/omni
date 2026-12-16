@@ -7,12 +7,14 @@
 package frontend
 
 import (
+	"compress/gzip"
 	"crypto/rand"
 	"errors"
 	"fmt"
 	"html/template"
 	"io"
 	"io/fs"
+	"mime"
 	"net/http"
 	"path"
 	"strings"
@@ -92,6 +94,11 @@ func (handler *StaticHandler) serveFile(w http.ResponseWriter, r *http.Request) 
 	if name != index {
 		file := path.Join("dist", name)
 
+		// Most built files are only embedded gzipped.
+		if isAsset(name) && isFile(handler.dist, file+".gz") {
+			file += ".gz"
+		}
+
 		switch info, err := fs.Stat(handler.dist, file); {
 		case err == nil && info.Mode().IsRegular():
 			handler.serveStatic(w, r, name, file)
@@ -123,7 +130,41 @@ func (handler *StaticHandler) serveStatic(w http.ResponseWriter, r *http.Request
 		w.Header().Set("ETag", `"`+version.Tag+`"`)
 	}
 
+	if path.Ext(file) == ".gz" {
+		w.Header().Set("Content-Type", mime.TypeByExtension(path.Ext(name)))
+		w.Header().Set("Vary", "Accept-Encoding")
+
+		if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			handler.serveUncompressed(w, file)
+
+			return
+		}
+
+		w.Header().Set("Content-Encoding", "gzip")
+	}
+
 	http.ServeFileFS(w, r, handler.dist, file)
+}
+
+// serveUncompressed decompresses a gzipped file for the rare client without gzip.
+func (handler *StaticHandler) serveUncompressed(w http.ResponseWriter, file string) {
+	f, err := handler.dist.Open(file)
+	if err != nil {
+		http.Error(w, "500 Internal Server Error", http.StatusInternalServerError)
+
+		return
+	}
+
+	defer f.Close() //nolint:errcheck
+
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		http.Error(w, "500 Internal Server Error", http.StatusInternalServerError)
+
+		return
+	}
+
+	io.Copy(w, gz) //nolint:errcheck
 }
 
 // serveIndex serves index.html with a new nonce.
@@ -138,6 +179,12 @@ func (handler *StaticHandler) serveIndex(w http.ResponseWriter, r *http.Request)
 
 	// Checked at startup, so this only fails if the client is gone.
 	handler.index.Execute(w, indexData{Nonce: nonce}) //nolint:errcheck
+}
+
+func isFile(fsys fs.FS, name string) bool {
+	info, err := fs.Stat(fsys, name)
+
+	return err == nil && info.Mode().IsRegular()
 }
 
 func isAsset(name string) bool {

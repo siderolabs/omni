@@ -6,6 +6,9 @@
 package frontend_test
 
 import (
+	"bytes"
+	"compress/gzip"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -22,12 +25,12 @@ func TestStaticHandler(t *testing.T) {
 	t.Parallel()
 
 	handler, err := frontend.NewStaticHandlerFS(fstest.MapFS{
-		"dist/index.html":                    {Data: []byte(`<script nonce="{{.Nonce}}" src="/assets/oindex-abc123.js"></script>`)},
-		"dist/favicon.ico":                   {Data: []byte("icon")},
-		"dist/assets/oindex-abc123.js":       {Data: []byte("entry")},
-		"dist/assets/o_machine_-def456.js":   {Data: []byte("chunk")},
-		"dist/assets/oFont-ghi789.woff2":     {Data: []byte("font")},
-		"dist/assets/nested/oThing-jkl0.css": {Data: []byte("css")},
+		"dist/index.html":                       {Data: []byte(`<script nonce="{{.Nonce}}" src="/assets/oindex-abc123.js"></script>`)},
+		"dist/favicon.ico":                      {Data: []byte("icon")},
+		"dist/assets/oindex-abc123.js.gz":       {Data: gzipped(t, "entry")},
+		"dist/assets/o_machine_-def456.js.gz":   {Data: gzipped(t, "chunk")},
+		"dist/assets/oFont-ghi789.woff2":        {Data: []byte("font")},
+		"dist/assets/nested/oThing-jkl0.css.gz": {Data: gzipped(t, "css")},
 	})
 	require.NoError(t, err)
 
@@ -63,7 +66,6 @@ func TestStaticHandler(t *testing.T) {
 
 			require.Equal(t, tt.wantStatus, w.Code)
 			assert.Equal(t, "nosniff", w.Header().Get("X-Content-Type-Options"))
-			assert.Empty(t, w.Header().Get("Vary"), "Vary is left to the compression handler")
 
 			switch {
 			case tt.wantNotFound:
@@ -84,6 +86,72 @@ func TestStaticHandler(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestStaticHandlerGzip(t *testing.T) {
+	t.Parallel()
+
+	handler, err := frontend.NewStaticHandlerFS(fstest.MapFS{
+		"dist/index.html":                 {Data: []byte("index")},
+		"dist/assets/oindex-abc123.js.gz": {Data: gzipped(t, "entry")},
+	})
+	require.NoError(t, err)
+
+	for _, tt := range []struct {
+		name           string
+		acceptEncoding string
+		wantBody       string
+		wantGzip       bool
+	}{
+		{name: "gzip", acceptEncoding: "gzip, deflate, br", wantGzip: true, wantBody: "entry"},
+		{name: "no encoding", wantBody: "entry"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/assets/oindex-abc123.js", nil)
+			r.Header.Set("Accept-Encoding", tt.acceptEncoding)
+
+			w := httptest.NewRecorder()
+
+			handler.ServeHTTP(w, r)
+
+			require.Equal(t, http.StatusOK, w.Code)
+			assert.Equal(t, "text/javascript; charset=utf-8", w.Header().Get("Content-Type"))
+			assert.Equal(t, "Accept-Encoding", w.Header().Get("Vary"))
+			assert.Equal(t, "public, max-age=31536000, immutable", w.Header().Get("Cache-Control"))
+
+			body := w.Body.Bytes()
+
+			if tt.wantGzip {
+				assert.Equal(t, "gzip", w.Header().Get("Content-Encoding"))
+
+				gz, err := gzip.NewReader(bytes.NewReader(body))
+				require.NoError(t, err)
+
+				body, err = io.ReadAll(gz)
+				require.NoError(t, err)
+			} else {
+				assert.Empty(t, w.Header().Get("Content-Encoding"))
+			}
+
+			assert.Equal(t, tt.wantBody, string(body))
+		})
+	}
+}
+
+func gzipped(t *testing.T, content string) []byte {
+	t.Helper()
+
+	var b bytes.Buffer
+
+	gz := gzip.NewWriter(&b)
+
+	_, err := gz.Write([]byte(content))
+	require.NoError(t, err)
+	require.NoError(t, gz.Close())
+
+	return b.Bytes()
 }
 
 func TestStaticHandlerRevalidatesPublicFiles(t *testing.T) {

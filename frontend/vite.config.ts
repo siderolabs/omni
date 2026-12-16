@@ -13,6 +13,7 @@ import { configDefaults } from 'vitest/config'
 import VueRouter from 'vue-router/vite'
 
 import { DevServerNonce } from './src/api/resources.ts'
+import { precompress } from './vite-precompress.ts'
 import { themeInit } from './vite-theme-init.ts'
 
 dotenv.config({ quiet: true })
@@ -22,7 +23,7 @@ export default defineConfig(({ command }) => {
   const isTest = process.env.NODE_ENV === 'test' || process.env.VITEST
 
   const config: UserConfig = {
-    plugins: [VueRouter(), Vue(), tailwindcss(), themeInit()],
+    plugins: [VueRouter(), Vue(), tailwindcss(), themeInit(), precompress()],
     build: {
       rolldownOptions: {
         output: {

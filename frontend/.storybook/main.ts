@@ -17,6 +17,11 @@ const config: StorybookConfig = {
   async viteFinal(config) {
     const { mergeConfig } = await import('vite')
 
+    // Storybook's static build is served as it is, so keep its files uncompressed.
+    config.plugins = config.plugins
+      ?.flat()
+      .filter((plugin) => !(plugin && 'name' in plugin && plugin.name === 'precompress'))
+
     return mergeConfig(config, {
       resolve: {
         alias: {

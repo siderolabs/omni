@@ -6,7 +6,8 @@
     "eslint.config.*",
     "prettier.config.*",
     "e2e/**/*",
-    "vite-theme-init.ts"
+    "vite-theme-init.ts",
+    "vite-precompress.ts"
   ],
   "compilerOptions": {
     "noEmit": true,
