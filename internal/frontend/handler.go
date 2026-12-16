@@ -14,29 +14,55 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
-	"os"
 	"path"
-	"path/filepath"
 	"strings"
-	"time"
 
-	"github.com/jxskiss/base62"
+	"github.com/siderolabs/omni/internal/version"
 )
 
-const index = "/index.html"
+const (
+	index = "/index.html"
+
+	// assetsDir holds the hashed files Vite builds.
+	assetsDir = "/assets"
+)
+
+// indexData is filled into index.html.
+type indexData struct {
+	Nonce string
+}
 
 // StaticHandler serves embedded frontend files.
 type StaticHandler struct {
-	modTime   time.Time
-	maxAgeSec int
+	dist  fs.FS
+	index *template.Template
 }
 
 // NewStaticHandler creates new static handler.
-func NewStaticHandler(maxAgeSec int) *StaticHandler {
-	return &StaticHandler{
-		modTime:   time.Now(),
-		maxAgeSec: maxAgeSec,
+func NewStaticHandler() (*StaticHandler, error) {
+	return newStaticHandler(Dist)
+}
+
+func newStaticHandler(dist fs.FS) (*StaticHandler, error) {
+	content, err := fs.ReadFile(dist, path.Join("dist", index))
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the frontend index.html: %w", err)
 	}
+
+	tmpl, err := template.New("index.html").Parse(string(content))
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse the frontend index.html: %w", err)
+	}
+
+	// Catch unknown fields at startup.
+	if err = tmpl.Execute(io.Discard, indexData{}); err != nil {
+		return nil, fmt.Errorf("failed to render the frontend index.html: %w", err)
+	}
+
+	return &StaticHandler{
+		dist:  dist,
+		index: tmpl,
+	}, nil
 }
 
 // ServeHTTP implements http.Handler.
@@ -45,11 +71,7 @@ func (handler *StaticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
-		if !strings.HasPrefix(r.URL.Path, "/") {
-			r.URL.Path = "/" + r.URL.Path
-		}
-
-		handler.serveFile(w, r, r.URL.Path)
+		handler.serveFile(w, r)
 
 	case http.MethodOptions:
 		w.Header().Set("Allow", options)
@@ -60,162 +82,119 @@ func (handler *StaticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
-type fileInfo struct {
-	io.ReadSeekCloser
-	fs.FileInfo
-}
+func (handler *StaticHandler) serveFile(w http.ResponseWriter, r *http.Request) {
+	name := path.Clean("/" + r.URL.Path)
 
-func (handler *StaticHandler) openFile(name string) (*fileInfo, error) {
-	f, err := Dist.Open(path.Clean(filepath.Join("dist", name)))
-	if err != nil {
-		return nil, err
-	}
+	w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 
-	d, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
+	// index.html is a template, never served raw.
+	if name != index {
+		file := path.Join("dist", name)
 
-	if !d.Mode().IsRegular() {
-		f.Close() //nolint:errcheck
+		switch info, err := fs.Stat(handler.dist, file); {
+		case err == nil && info.Mode().IsRegular():
+			handler.serveStatic(w, r, name, file)
 
-		return nil, os.ErrNotExist
-	}
+			return
+		case err != nil && !errors.Is(err, fs.ErrNotExist):
+			http.Error(w, "500 Internal Server Error", http.StatusInternalServerError)
 
-	file, ok := f.(io.ReadSeekCloser)
-	if !ok {
-		return nil, fmt.Errorf("file %s is not io.ReadSeekCloser", d.Name())
-	}
-
-	return &fileInfo{
-		FileInfo:       d,
-		ReadSeekCloser: file,
-	}, nil
-}
-
-func (handler *StaticHandler) serveFile(w http.ResponseWriter, r *http.Request, name string) {
-	for _, path := range []string{name, index} {
-		file, err := handler.openFile(path)
-		if err != nil {
-			if os.IsNotExist(err) {
-				continue
-			}
-
-			writeHTTPError(w, err)
+			return
+		case isAsset(name):
+			// Removed by an upgrade: a 404 makes lazy-loaded chunks fail, and the frontend reloads.
+			http.NotFound(w, r)
 
 			return
 		}
+	}
 
-		defer file.Close() //nolint:errcheck
+	// Anything else is a frontend route.
+	handler.serveIndex(w, r)
+}
 
-		w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
+// serveStatic serves a file of the build: name is its URL path, file its path in dist.
+func (handler *StaticHandler) serveStatic(w http.ResponseWriter, r *http.Request, name, file string) {
+	if isAsset(name) {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		// Files from frontend/public keep their names, so revalidate them once per release.
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("ETag", `"`+version.Tag+`"`)
+	}
 
-		if path != index {
-			w.Header().Set("Vary", "Accept-Encoding, User-Agent")
-			w.Header().Set("Cache-Control", fmt.Sprintf("public, max-age=%d, immutable", handler.maxAgeSec))
-			http.ServeContent(w, r, file.Name(), handler.modTime, file)
-		} else {
-			w.Header().Set("Cache-Control", "no-cache")
-			w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+	http.ServeFileFS(w, r, handler.dist, file)
+}
 
-			b := make([]byte, 10)
-			if _, err := rand.Read(b); err != nil {
-				writeHTTPError(w, fmt.Errorf("failed to read random bytes: %w", err))
+// serveIndex serves index.html with a new nonce.
+func (handler *StaticHandler) serveIndex(w http.ResponseWriter, r *http.Request) {
+	nonce := rand.Text()
 
-				return
-			}
+	SetIndexHeaders(w.Header(), nonce)
 
-			nonce := base62.EncodeToString(b)
-
-			// If at all possible, when updating the CSP, please also update it for the dev server.
-			// This can be done in frontend/vite.config.ts and will ensure CSP issues are reproducible
-			// on both dev and prod.
-			w.Header().Set(
-				"Content-Security-Policy",
-				"upgrade-insecure-requests"+
-					";default-src 'self'"+
-					fmt.Sprintf(";script-src 'self' 'nonce-%s' https://*.userpilot.io https://*.posthog.com", nonce)+
-					";media-src 'self' https://js.userpilot.io"+
-					";img-src * data:"+
-					";connect-src 'self' https://*.auth0.com https://*.userpilot.io wss://*.userpilot.io https://*.posthog.com"+
-					";font-src 'self' data: https://fonts.googleapis.com https://fonts.gstatic.com https://fonts.userpilot.io"+
-					// We are forced to use unsafe-inline for style-src due to monaco-editor https://github.com/microsoft/monaco-editor/issues/271
-					";style-src 'self' 'unsafe-inline' data: https://fonts.googleapis.com"+
-					";frame-src https://www.youtube.com/embed/ https://*.auth0.com",
-			)
-
-			w.Header().Set("X-Frame-Options", "SAMEORIGIN")
-			w.Header().Set(
-				"Permissions-Policy", strings.Join([]string{
-					"accelerometer=()",
-					"autoplay=()",
-					"bluetooth=()",
-					"camera=()",
-					"clipboard-read=(self)",
-					"clipboard-write=(self)",
-					"cross-origin-isolated=()",
-					"display-capture=()",
-					"encrypted-media=()",
-					"fullscreen=()",
-					"geolocation=()",
-					"gyroscope=()",
-					"hid=()",
-					"idle-detection=()",
-					"magnetometer=()",
-					"microphone=()",
-					"midi=()",
-					"payment=()",
-					"picture-in-picture=()",
-					"publickey-credentials-create=()",
-					"publickey-credentials-get=()",
-					"screen-wake-lock=()",
-					"serial=()",
-					"sync-xhr=()",
-					"usb=()",
-					"web-share=()",
-					"window-management=()",
-					"xr-spatial-tracking=()",
-				}, ", "),
-			)
-
-			// Read index.html content
-			content, err := io.ReadAll(file)
-			if err != nil {
-				writeHTTPError(w, err)
-
-				return
-			}
-
-			tmpl, err := template.New("index.html").Parse(string(content))
-			if err != nil {
-				writeHTTPError(w, err)
-
-				return
-			}
-
-			// Inject nonce into index.html
-			err = tmpl.Execute(w, struct{ Nonce string }{Nonce: nonce})
-			if err != nil {
-				writeHTTPError(w, err)
-
-				return
-			}
-		}
-
+	if r.Method == http.MethodHead {
 		return
 	}
 
-	writeHTTPError(w, os.ErrNotExist)
+	// Checked at startup, so this only fails if the client is gone.
+	handler.index.Execute(w, indexData{Nonce: nonce}) //nolint:errcheck
 }
 
-func writeHTTPError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		http.Error(w, "404 Page Not Found", http.StatusNotFound)
-	case errors.Is(err, fs.ErrPermission):
-		http.Error(w, "403 Forbidden", http.StatusForbidden)
-	default:
-		http.Error(w, "500 Internal Server Error", http.StatusInternalServerError)
-	}
+func isAsset(name string) bool {
+	return name == assetsDir || strings.HasPrefix(name, assetsDir+"/")
+}
+
+// SetIndexHeaders sets the headers of index.html, embedded or from the dev server.
+func SetIndexHeaders(header http.Header, nonce string) {
+	header.Set("Content-Type", "text/html; charset=utf-8")
+	header.Set("Cache-Control", "no-cache")
+	header.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+
+	header.Set(
+		"Content-Security-Policy",
+		"upgrade-insecure-requests"+
+			";default-src 'self'"+
+			fmt.Sprintf(";script-src 'self' 'nonce-%s' https://*.userpilot.io https://*.posthog.com", nonce)+
+			";media-src 'self' https://js.userpilot.io"+
+			";img-src * data:"+
+			";connect-src 'self' https://*.auth0.com https://*.userpilot.io wss://*.userpilot.io https://*.posthog.com"+
+			";font-src 'self' data: https://fonts.googleapis.com https://fonts.gstatic.com https://fonts.userpilot.io"+
+			// We are forced to use unsafe-inline for style-src due to monaco-editor https://github.com/microsoft/monaco-editor/issues/271
+			";style-src 'self' 'unsafe-inline' data: https://fonts.googleapis.com"+
+			";frame-src https://www.youtube.com/embed/ https://*.auth0.com",
+	)
+
+	header.Set("X-Frame-Options", "SAMEORIGIN")
+	header.Set(
+		"Permissions-Policy", strings.Join([]string{
+			"accelerometer=()",
+			"autoplay=()",
+			"bluetooth=()",
+			"camera=()",
+			"clipboard-read=(self)",
+			"clipboard-write=(self)",
+			"cross-origin-isolated=()",
+			"display-capture=()",
+			"encrypted-media=()",
+			"fullscreen=()",
+			"geolocation=()",
+			"gyroscope=()",
+			"hid=()",
+			"idle-detection=()",
+			"magnetometer=()",
+			"microphone=()",
+			"midi=()",
+			"payment=()",
+			"picture-in-picture=()",
+			"publickey-credentials-create=()",
+			"publickey-credentials-get=()",
+			"screen-wake-lock=()",
+			"serial=()",
+			"sync-xhr=()",
+			"usb=()",
+			"web-share=()",
+			"window-management=()",
+			"xr-spatial-tracking=()",
+		}, ", "),
+	)
 }

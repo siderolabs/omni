@@ -4,7 +4,6 @@
 // included in the LICENSE file.
 import { fileURLToPath, URL } from 'node:url'
 
-import { faker } from '@faker-js/faker'
 import tailwindcss from '@tailwindcss/vite'
 import Vue from '@vitejs/plugin-vue'
 import dotenv from 'dotenv'
@@ -13,6 +12,7 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 import { configDefaults } from 'vitest/config'
 import VueRouter from 'vue-router/vite'
 
+import { DevServerNonce } from './src/api/resources.ts'
 import { themeInit } from './vite-theme-init.ts'
 
 dotenv.config({ quiet: true })
@@ -26,12 +26,11 @@ export default defineConfig(({ command }) => {
     build: {
       rolldownOptions: {
         output: {
-          // Go's //go:embed skips files starting with '_'.
-          // Rolldown chunks may begin with '_'.
-          // Prefix those names to avoid the embed exclusion.
-          chunkFileNames: 'o[name]-[hash].js',
+          // The backend caches /assets/ as immutable.
+          // The 'o' prefix: go:embed skips files starting with '_', which rolldown chunks may.
+          chunkFileNames: 'assets/o[name]-[hash].js',
           assetFileNames: 'assets/o[name]-[hash][extname]',
-          entryFileNames: 'o[name]-[hash].js',
+          entryFileNames: 'assets/o[name]-[hash].js',
         },
       },
     },
@@ -73,69 +72,16 @@ export default defineConfig(({ command }) => {
     config.plugins?.push(vueDevTools())
   }
 
+  // Omni proxies the dev server and sets its CSP with this fixed nonce.
   if (command === 'serve') {
-    const cspNonce = faker.string.alphanumeric(14)
-
-    // Inject CSP for dev server for testing.
-    // Actual CSP in production is set in ../internal/frontend/handler.go
-    // Ideally these sources should match.
-    config.server ||= {}
-    config.server.headers ||= {}
-    config.server.headers['content-security-policy'] = [
-      'upgrade-insecure-requests',
-      "default-src 'self'",
-      `script-src 'self' 'nonce-${cspNonce}' https://*.userpilot.io https://*.posthog.com`,
-      "media-src 'self' https://js.userpilot.io",
-      'img-src * data:',
-      "connect-src 'self' https://*.auth0.com https://*.userpilot.io wss://*.userpilot.io https://*.posthog.com",
-      "font-src 'self' data: https://fonts.googleapis.com https://fonts.gstatic.com https://fonts.userpilot.io",
-      "style-src 'self' 'unsafe-inline' data: https://fonts.googleapis.com",
-      'frame-src https://www.youtube.com/embed/ https://*.auth0.com',
-    ].join(';')
-
-    config.server.headers['Permissions-Policy'] = [
-      'accelerometer=()',
-      'autoplay=()',
-      'bluetooth=()',
-      'camera=()',
-      'clipboard-read=(self)',
-      'clipboard-write=(self)',
-      'cross-origin-isolated=()',
-      'display-capture=()',
-      'encrypted-media=()',
-      'fullscreen=()',
-      'geolocation=()',
-      'gyroscope=()',
-      'hid=()',
-      'idle-detection=()',
-      'magnetometer=()',
-      'microphone=()',
-      'midi=()',
-      'payment=()',
-      'picture-in-picture=()',
-      'publickey-credentials-create=()',
-      'publickey-credentials-get=()',
-      'screen-wake-lock=()',
-      'serial=()',
-      'sync-xhr=()',
-      'usb=()',
-      'web-share=()',
-      'window-management=()',
-      'xr-spatial-tracking=()',
-    ].join(', ')
-
-    // Adds nonce for dev server inline scripts.
-    // Note that it also adds an extra meta tag,
-    // but we should only rely on the one present in index.html
-    // as it is the only one present in production.
     config.html ||= {}
-    config.html.cspNonce = cspNonce
+    config.html.cspNonce = DevServerNonce
 
     config.plugins ||= []
     config.plugins.push({
       // Injects nonce into the placeholder as the backend handler usually would.
       name: 'transformIndexHtml',
-      transformIndexHtml: (html) => html.replaceAll(/{{.Nonce}}/g, cspNonce),
+      transformIndexHtml: (html) => html.replaceAll('{{.Nonce}}', DevServerNonce),
     })
   }
 

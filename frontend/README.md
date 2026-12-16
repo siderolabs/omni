@@ -16,6 +16,8 @@ npm install
 npm run serve
 ```
 
+Open the UI through Omni (`services.devServerProxy.proxyTo`, set up by `hack/compose`), not on the dev server's own port: Omni sets the CSP and other headers.
+
 #### Customizing the dev server
 
 The dev server can be configured with a `.env` file in the frontend root.
