@@ -416,6 +416,8 @@ roles:
     kubernetes-user:
         operations:
             - kubernetes-access
+        kubernetesGroups:
+            - system:authenticated
     machine-manager:
         verbs:
             machine-management: read, create, update and destroy

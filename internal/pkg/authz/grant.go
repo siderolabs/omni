@@ -70,9 +70,20 @@ func PresetGrants(preset Preset) []Grant {
 	return []Grant{{Role: r, Scope: Scope{Global: true}}}
 }
 
+// AuthenticatedKubernetesGroup is the group Kubernetes adds to every authenticated user.
+//
+// Omni puts it in a token when a caller has kubernetes-access on a cluster without any other Kubernetes groups,
+// because the Kubernetes proxy refuses a token whose group list is empty.
+const AuthenticatedKubernetesGroup = "system:authenticated"
+
 // KubernetesGroups returns the Kubernetes groups which the grants give on the cluster, sorted and without duplicates.
+//
+// When the grants allow kubernetes-access on the cluster without any groups of their own, it returns AuthenticatedKubernetesGroup.
 func KubernetesGroups(grants []Grant, cluster string) []string {
-	var groups []string
+	var (
+		groups  []string
+		allowed bool
+	)
 
 	for _, grant := range grants {
 		if !grant.Scope.covers(Target{Cluster: cluster}) {
@@ -82,9 +93,15 @@ func KubernetesGroups(grants []Grant, cluster string) []string {
 		for _, rule := range grant.Role.Rules {
 			// groups on a rule without the kubernetes-access operation give nothing
 			if slices.Contains(rule.Operations, KubernetesAccess) {
+				allowed = true
+
 				groups = append(groups, rule.KubernetesGroups...)
 			}
 		}
+	}
+
+	if allowed && len(groups) == 0 {
+		return []string{AuthenticatedKubernetesGroup}
 	}
 
 	slices.Sort(groups)

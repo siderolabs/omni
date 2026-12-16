@@ -330,12 +330,18 @@ func (s *managementServer) generateServiceAccountJWT(ctx context.Context, req *m
 	// the token carries the expiration in seconds
 	expiration := now.Add(req.GetServiceAccountTtl().AsDuration()).Truncate(time.Second)
 
+	groups := req.GetServiceAccountGroups()
+	if len(groups) == 0 {
+		// The proxy requires at least one group. Kubernetes already adds system:authenticated to every non-anonymous impersonated user.
+		groups = []string{authz.AuthenticatedKubernetesGroup}
+	}
+
 	token := jwt.NewWithClaims(signingMethod, jwt.MapClaims{
 		"iat":          now.Unix(),
 		"iss":          fmt.Sprintf("omni-%s-service-account-issuer", s.cfg.Account.GetName()),
 		"exp":          expiration.Unix(),
 		"sub":          req.GetServiceAccountUser(),
-		"groups":       req.GetServiceAccountGroups(),
+		"groups":       groups,
 		"cluster":      clusterName,
 		"cluster_uuid": clusterUUID,
 	})

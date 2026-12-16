@@ -13,6 +13,7 @@ import (
 
 	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/go-jose/go-jose/v4"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/siderolabs/go-api-signature/pkg/message"
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/oidc/v3/pkg/op"
@@ -21,6 +22,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/durationpb"
+	"k8s.io/client-go/tools/clientcmd"
 
 	"github.com/siderolabs/omni/client/api/omni/management"
 	"github.com/siderolabs/omni/client/pkg/access/role"
@@ -29,6 +31,7 @@ import (
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/audit/auditlog"
 	omnictrl "github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni"
 	"github.com/siderolabs/omni/internal/pkg/auth/actor"
+	"github.com/siderolabs/omni/internal/pkg/authz"
 )
 
 const (
@@ -353,4 +356,38 @@ func TestInvalidConfigRequestIsNotAuditedAsDenied(t *testing.T) {
 
 	require.Empty(t, auditor.kubeconfigIssuances)
 	require.Empty(t, auditor.talosconfigIssuances)
+}
+
+// TestServiceAccountKubeconfigWithoutGroups checks that a service account kubeconfig requested with no groups
+// carries system:authenticated in its JWT so the Kubernetes proxy accepts it.
+func TestServiceAccountKubeconfigWithoutGroups(t *testing.T) {
+	auditor := &capturingAuditLogger{}
+	server := grpcomni.NewManagementServer(configIssuanceTestState(t), nil, zaptest.NewLogger(t), true, noBackend{}, noBackend{},
+		grpcomni.WithAuditLogger(auditor), grpcomni.WithJWTSigningKeyProvider(testSigningKeyProvider{}))
+
+	resp, err := server.Kubeconfig(configIssuanceTestContext(t.Context(), role.Admin), &management.KubeconfigRequest{
+		ServiceAccount:     true,
+		ServiceAccountUser: "robot",
+		ServiceAccountTtl:  durationpb.New(time.Hour),
+	})
+	require.NoError(t, err)
+	require.Len(t, auditor.kubeconfigIssuances, 1)
+	require.Empty(t, auditor.kubeconfigIssuances[0].ServiceAccountGroups)
+
+	cfg, err := clientcmd.Load(resp.GetKubeconfig())
+	require.NoError(t, err)
+	require.Len(t, cfg.AuthInfos, 1)
+
+	var rawToken string
+	for _, authInfo := range cfg.AuthInfos {
+		rawToken = authInfo.Token
+	}
+
+	claims := jwt.MapClaims{}
+
+	_, err = jwt.ParseWithClaims(rawToken, claims, func(*jwt.Token) (any, error) {
+		return testSigningKey{}.Key(), nil
+	})
+	require.NoError(t, err)
+	require.Equal(t, []any{authz.AuthenticatedKubernetesGroup}, claims["groups"])
 }

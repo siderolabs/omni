@@ -290,11 +290,13 @@ func TestKubernetesGroupsOfUserWrittenRoles(t *testing.T) {
 		on(kubernetesRole("developers"), "cluster-b"),
 		// access with no groups
 		on(kubernetesRole(), "cluster-b"),
+		on(kubernetesRole(), "cluster-d"),
 	}
 
 	assert.Equal(t, []string{"deployers", "developers", "sre"}, authz.KubernetesGroups(grants, "cluster-a"))
 	assert.Equal(t, []string{"developers"}, authz.KubernetesGroups(grants, "cluster-b"))
 	assert.Empty(t, authz.KubernetesGroups(grants, "cluster-c"))
+	assert.Equal(t, []string{authz.AuthenticatedKubernetesGroup}, authz.KubernetesGroups(grants, "cluster-d"))
 }
 
 // TestCheckKubernetesGroups checks that a subject can issue a token only with Kubernetes groups it has on the cluster itself.
@@ -304,6 +306,7 @@ func TestCheckKubernetesGroups(t *testing.T) {
 	// roles written by a user: the check reads only their rules
 	developerOnA := authenticated(on(kubernetesRole("developers", "deployers"), "a"))
 	adminOnA := authenticated(on(kubernetesRole(constants.DefaultAccessGroup), "a"))
+	userWithoutGroupsOnA := authenticated(on(authz.KubernetesUser, "a"))
 
 	for _, tt := range []struct {
 		name    string
@@ -315,9 +318,26 @@ func TestCheckKubernetesGroups(t *testing.T) {
 		{name: "not signed in", cluster: "a", code: codes.Unauthenticated},
 		{name: "no access to the Kubernetes API", cluster: "a", subject: authenticated(on(authz.ClusterManager, "a")), code: codes.PermissionDenied},
 		{name: "no access to the Kubernetes API, no groups asked", cluster: "a", subject: authenticated(on(authz.ClusterViewer, "a")), code: codes.PermissionDenied},
+		{
+			name:    "no access to the Kubernetes API, system:authenticated asked",
+			cluster: "a",
+			subject: authenticated(on(authz.ClusterViewer, "a")),
+			groups:  []string{authz.AuthenticatedKubernetesGroup},
+			code:    codes.PermissionDenied,
+		},
 		{name: "own groups", cluster: "a", subject: developerOnA, groups: []string{"deployers", "developers"}},
 		{name: "one of its own groups", cluster: "a", subject: developerOnA, groups: []string{"developers"}},
 		{name: "no groups", cluster: "a", subject: developerOnA},
+		{name: "kubernetes-user with no groups", cluster: "a", subject: userWithoutGroupsOnA},
+		{name: "kubernetes-user with system:authenticated", cluster: "a", subject: userWithoutGroupsOnA, groups: []string{authz.AuthenticatedKubernetesGroup}},
+		{name: "kubernetes-user with another group", cluster: "a", subject: userWithoutGroupsOnA, groups: []string{"developers"}, code: codes.PermissionDenied},
+		{
+			name:    "kubernetes-user with system:authenticated and another group",
+			cluster: "a",
+			subject: userWithoutGroupsOnA,
+			groups:  []string{authz.AuthenticatedKubernetesGroup, "developers"},
+			code:    codes.PermissionDenied,
+		},
 		{name: "a group it does not have", cluster: "a", subject: developerOnA, groups: []string{"developers", "viewers"}, code: codes.PermissionDenied},
 		{name: "system:masters without having it", cluster: "a", subject: developerOnA, groups: []string{constants.DefaultAccessGroup}, code: codes.PermissionDenied},
 		{name: "own groups on another cluster", cluster: "b", subject: developerOnA, groups: []string{"developers"}, code: codes.PermissionDenied},

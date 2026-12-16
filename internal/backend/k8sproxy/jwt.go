@@ -42,6 +42,8 @@ func (claims *claims) Validate() error {
 		return errors.New("subject is empty")
 	}
 
+	// Omni puts no groups in a token when the user has no Kubernetes access on the cluster,
+	// and system:authenticated when the user has Kubernetes access without extra groups.
 	if len(claims.Groups) == 0 {
 		return errors.New("groups is empty")
 	}
