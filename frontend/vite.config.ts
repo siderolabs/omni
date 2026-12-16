@@ -44,6 +44,11 @@ export default defineConfig(({ command }) => {
     resolve: {
       alias: [
         { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+        // @pierre/diffs loads grammars from shiki/langs, which would bundle every grammar Shiki has.
+        {
+          find: /^shiki\/langs$/,
+          replacement: fileURLToPath(new URL('./src/lib/shiki-grammars.ts', import.meta.url)),
+        },
         // The lightweight package can't get resolved in tests
         ...(isTest ? [{ find: 'openpgp/lightweight', replacement: 'openpgp' }] : []),
         // monaco-editor 0.56+ only exposes `monaco-editor/*` (mapped to `esm/vs/*`) through its exports map, but

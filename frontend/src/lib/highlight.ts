@@ -7,15 +7,9 @@ import { createHighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 
 import { createOmniShikiTheme, OMNI_CODE_THEME } from '@/lib/code-theme'
+import { bundledLanguages } from '@/lib/shiki-grammars'
 
-/** Grammars loaded on demand; add one here before using it in a code block. */
-const GRAMMARS = {
-  shellscript: () => import('@shikijs/langs/shellscript'),
-  yaml: () => import('@shikijs/langs/yaml'),
-  json: () => import('@shikijs/langs/json'),
-} as const
-
-export type CodeLanguage = keyof typeof GRAMMARS
+export type CodeLanguage = keyof typeof bundledLanguages
 
 let highlighter: Promise<HighlighterCore> | undefined
 
@@ -83,7 +77,7 @@ export async function highlight(code: string, lang: CodeLanguage, search = '') {
   let grammar = loaded.get(lang)
 
   if (!grammar) {
-    const module = await GRAMMARS[lang]()
+    const module = await bundledLanguages[lang]()
     grammar = shiki.loadLanguage(module)
     loaded.set(lang, grammar)
   }
