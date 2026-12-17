@@ -19,6 +19,7 @@ import { type RouteLocationRaw, RouterLink } from 'vue-router'
 import TActionsBox from '@/components/ActionsBox/TActionsBox.vue'
 import TActionsBoxItem from '@/components/ActionsBox/TActionsBoxItem.vue'
 import TIcon from '@/components/Icon/TIcon.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { cn } from '@/methods/utils'
 
 import TabItem from './primitives/TabItem.vue'
@@ -36,6 +37,7 @@ const props = defineProps<{
     count?: number
     to: RouteLocationRaw
     disabled?: boolean
+    disabledReason?: string
     // Marks a tab as current when the page is one of several it stands for, not just
     // the one it links to. Defaults to whether the link's own route is the current one,
     // but only a tab marked current is kept out of More.
@@ -79,7 +81,21 @@ const linkClass =
             on the page itself, "true" on a tab standing for it. A disabled tab can still be
             current, when its page is open by URL.
           -->
-          <TabItem :class="linkClass">
+          <Tooltip v-if="item.disabled && item.disabledReason" :description="item.disabledReason">
+            <TabItem :class="linkClass">
+              <span
+                role="link"
+                aria-disabled="true"
+                data-disabled
+                :aria-current="isExactActive ? 'page' : item.current ? 'true' : undefined"
+                :data-state="(item.current ?? isExactActive) ? 'active' : 'inactive'"
+              >
+                <TabLabel :label="item.label" :count="item.count" />
+              </span>
+            </TabItem>
+          </Tooltip>
+
+          <TabItem v-else :class="linkClass">
             <span
               v-if="item.disabled"
               role="link"
@@ -129,6 +145,7 @@ const linkClass =
             v-for="item in overflowItems"
             :key="item.label"
             :disabled="item.disabled"
+            :disabled-reason="item.disabledReason"
             v-bind="item.disabled ? {} : { as: RouterLink, to: item.to }"
           >
             <TabLabel :label="item.label" :count="item.count" />

@@ -176,24 +176,32 @@ useTitle(['Machines', 'Installation Media', 'Create'])
       </div>
 
       <div class="flex items-center gap-tight max-md:self-end">
-        <TButton
-          is="router-link"
+        <Tooltip
           v-if="currentFlowSteps && !isFirstStep"
-          :disabled="isSaved"
-          :to="{ name: prevStep }"
+          :disabled="!isSaved"
+          description="Preset is already saved."
         >
-          Back
-        </TButton>
+          <TButton is="router-link" :disabled="isSaved" :to="{ name: prevStep }">Back</TButton>
+        </Tooltip>
 
-        <TButton
-          is="router-link"
+        <Tooltip
           v-if="!isLastStep"
-          variant="highlighted"
-          :disabled="!nextStep || !isStepValid"
-          :to="{ name: nextStep }"
+          :disabled="!!nextStep && isStepValid"
+          :description="
+            !isStepValid
+              ? 'Complete the current step before continuing.'
+              : 'No next step available.'
+          "
         >
-          Next
-        </TButton>
+          <TButton
+            is="router-link"
+            variant="highlighted"
+            :disabled="!nextStep || !isStepValid"
+            :to="{ name: nextStep }"
+          >
+            Next
+          </TButton>
+        </Tooltip>
 
         <TButton
           is="router-link"
@@ -204,14 +212,19 @@ useTitle(['Machines', 'Installation Media', 'Create'])
           Finished
         </TButton>
 
-        <TButton
+        <Tooltip
           v-else
-          variant="highlighted"
-          :disabled="!canManageInstallationMedia"
-          @click="savePresetModalOpen = true"
+          :disabled="canManageInstallationMedia"
+          description="You do not have permission to manage installation media."
         >
-          Save
-        </TButton>
+          <TButton
+            variant="highlighted"
+            :disabled="!canManageInstallationMedia"
+            @click="savePresetModalOpen = true"
+          >
+            Save
+          </TButton>
+        </Tooltip>
       </div>
     </div>
 

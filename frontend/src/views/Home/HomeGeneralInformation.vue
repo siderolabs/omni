@@ -25,6 +25,7 @@ import TButton from '@/components/Button/TButton.vue'
 import Card from '@/components/Card/Card.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
 import TAlert from '@/components/TAlert.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import {
   downloadMachineJoinConfig,
   downloadOmniconfig,
@@ -124,33 +125,48 @@ const {
     <section class="flex flex-col gap-tight" aria-labelledby="add-machines-header">
       <h3 id="add-machines-header" class="text-sm font-medium">Add Machines</h3>
 
-      <TButton
-        v-if="canReadInstallationMedia"
-        is="router-link"
-        icon="long-arrow-down"
-        icon-position="left"
-        :to="{ name: 'InstallationMedia' }"
+      <Tooltip
+        :disabled="canReadInstallationMedia"
+        description="You do not have permission to view installation media."
       >
-        Download Installation Media
-      </TButton>
+        <TButton
+          is="router-link"
+          icon="long-arrow-down"
+          icon-position="left"
+          :disabled="!canReadInstallationMedia"
+          :to="{ name: 'InstallationMedia' }"
+        >
+          Download Installation Media
+        </TButton>
+      </Tooltip>
 
-      <TButton
-        v-if="canReadJoinTokens"
-        icon="long-arrow-down"
-        icon-position="left"
-        @click="downloadMachineJoinConfig()"
+      <Tooltip
+        :disabled="canReadJoinTokens"
+        description="You do not have permission to view join tokens."
       >
-        Download Machine Join Config
-      </TButton>
+        <TButton
+          icon="long-arrow-down"
+          icon-position="left"
+          :disabled="!canReadJoinTokens"
+          @click="downloadMachineJoinConfig()"
+        >
+          Download Machine Join Config
+        </TButton>
+      </Tooltip>
 
-      <TButton
-        v-if="canReadJoinTokens"
-        :icon="copied ? 'check' : 'copy'"
-        icon-position="left"
-        @click="copyKernelArgs"
+      <Tooltip
+        :disabled="canReadJoinTokens"
+        description="You do not have permission to view join tokens."
       >
-        Copy Kernel Parameters
-      </TButton>
+        <TButton
+          :icon="copied ? 'check' : 'copy'"
+          icon-position="left"
+          :disabled="!canReadJoinTokens"
+          @click="copyKernelArgs"
+        >
+          Copy Kernel Parameters
+        </TButton>
+      </Tooltip>
     </section>
 
     <section class="flex flex-col gap-tight">

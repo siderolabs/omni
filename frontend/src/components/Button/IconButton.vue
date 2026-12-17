@@ -57,6 +57,15 @@ const {
 } = defineProps<Props & (ButtonProps | AnchorProps | RLink)>()
 const attrs = useAttrs()
 
+// Browsers drop real clicks on a disabled <button>, but not synthetic ones or, in some
+// browsers, clicks on its children: stop those from reaching click handlers and parent rows.
+const stopWhenDisabled = (event: MouseEvent) => {
+  if (!disabled) return
+
+  event.preventDefault()
+  event.stopImmediatePropagation()
+}
+
 const dynamicProps = computed(() => {
   // <a> does not support disabled, so we force <button> in that case
   if (!disabled) {
@@ -74,14 +83,15 @@ const dynamicProps = computed(() => {
     v-bind="dynamicProps"
     :class="
       cn(
-        'rounded p-micro leading-none text-content-secondary transition-all duration-100 hover:bg-surface-inert hover:text-content-default disabled:pointer-events-none disabled:cursor-not-allowed disabled:text-content-muted',
-        { 'text-status-danger-text': danger },
+        'rounded p-micro leading-none text-content-secondary transition-all duration-100 enabled:hover:bg-surface-inert enabled:hover:text-content-default disabled:cursor-not-allowed disabled:text-content-disabled',
+        { 'enabled:text-status-danger-text': danger },
         className,
       )
     "
+    @click.capture="stopWhenDisabled"
   >
     <slot>
-      <TIcon class="size-4 cursor-pointer" :class="iconClasses" :icon="icon" />
+      <TIcon class="size-4" :class="iconClasses" :icon="icon" />
     </slot>
   </component>
 </template>

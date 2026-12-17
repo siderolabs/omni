@@ -41,6 +41,7 @@ const tabs = computed<MachinePageTab[]>(() => [
         route: 'MachineConfigPatches',
         alsoOn: ['MachinePatchEdit'],
         disabled: !canReadMachineConfigPatches.value,
+        disabledReason: 'You do not have permission to view machine config patches.',
       },
     ],
   },

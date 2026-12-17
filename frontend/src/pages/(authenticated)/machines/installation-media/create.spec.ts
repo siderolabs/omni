@@ -110,7 +110,7 @@ describe('InstallationMediaCreate', () => {
           TIcon: true,
           TButton: true,
           Stepper: true,
-          Tooltip: true,
+          Tooltip: { template: '<slot />' },
         },
       },
     })
@@ -132,7 +132,7 @@ describe('InstallationMediaCreate', () => {
           TIcon: true,
           TButton: true,
           Stepper: true,
-          Tooltip: true,
+          Tooltip: { template: '<slot />' },
         },
       },
     })
@@ -158,7 +158,7 @@ describe('InstallationMediaCreate', () => {
           TIcon: true,
           TButton: true,
           Stepper: true,
-          Tooltip: true,
+          Tooltip: { template: '<slot />' },
         },
       },
     })
@@ -193,7 +193,7 @@ describe('InstallationMediaCreate', () => {
             props: ['modelValue', 'stepCount'],
             emits: ['update:modelValue'],
           },
-          Tooltip: true,
+          Tooltip: { template: '<slot />' },
         },
       },
     })
@@ -225,7 +225,7 @@ describe('InstallationMediaCreate', () => {
           TIcon: true,
           TButton: true,
           Stepper: true,
-          Tooltip: true,
+          Tooltip: { template: '<slot />' },
         },
       },
     })
@@ -248,7 +248,7 @@ describe('InstallationMediaCreate', () => {
           TIcon: true,
           TButton: { template: '<button v-bind="$attrs"><slot /></button>' },
           Stepper: { template: '<div class="stepper">Stepper</div>' },
-          Tooltip: true,
+          Tooltip: { template: '<slot />' },
         },
       },
     })
@@ -275,7 +275,7 @@ describe('InstallationMediaCreate', () => {
           TIcon: true,
           TButton: { template: '<button v-bind="$attrs"><slot /></button>' },
           Stepper: { template: '<div class="stepper">Stepper</div>' },
-          Tooltip: true,
+          Tooltip: { template: '<slot />' },
         },
       },
     })
@@ -298,7 +298,7 @@ describe('InstallationMediaCreate', () => {
           TIcon: true,
           TButton: true,
           Stepper: true,
-          Tooltip: true,
+          Tooltip: { template: '<slot />' },
         },
       },
     })
@@ -359,7 +359,7 @@ describe('InstallationMediaCreate', () => {
           TIcon: true,
           TButton: { template: '<button v-bind="$attrs"><slot /></button>' },
           Stepper: true,
-          Tooltip: true,
+          Tooltip: { template: '<slot />' },
         },
       },
     })
@@ -386,7 +386,7 @@ describe('InstallationMediaCreate', () => {
           TIcon: true,
           TButton: { template: '<button v-bind="$attrs"><slot /></button>' },
           Stepper: true,
-          Tooltip: true,
+          Tooltip: { template: '<slot />' },
         },
       },
     })
@@ -414,7 +414,7 @@ describe('InstallationMediaCreate', () => {
           TIcon: true,
           TButton: { template: '<button v-bind="$attrs"><slot /></button>' },
           Stepper: true,
-          Tooltip: true,
+          Tooltip: { template: '<slot />' },
         },
       },
     })

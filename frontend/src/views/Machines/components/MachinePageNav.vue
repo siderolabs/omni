@@ -19,6 +19,7 @@ export interface MachinePageTab {
     name: string
     route: MachinePageRoute
     disabled?: boolean
+    disabledReason?: string
     /** Routes without a tab of their own that belong to this page, e.g. editing a patch. */
     alsoOn?: MachinePageRoute[]
   }[]
@@ -64,6 +65,7 @@ const tabItems = computed(() =>
       count: tab.count,
       to: to(page?.route ?? tab.pages[0].route),
       disabled: !page,
+      disabledReason: !page ? tab.pages[0]?.disabledReason : undefined,
       current: tab === activeTab.value,
     }
   }),
@@ -79,6 +81,7 @@ const subNav = computed(() => {
       label: p.name,
       to: to(p.route),
       disabled: p.disabled,
+      disabledReason: p.disabledReason,
     })),
   }
 })

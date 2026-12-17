@@ -16,6 +16,7 @@ import IconButton from '@/components/Button/IconButton.vue'
 import TButton from '@/components/Button/TButton.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { setupBackupStatus } from '@/methods'
 import { useClusterPermissions } from '@/methods/auth'
 import { triggerEtcdBackup } from '@/methods/cluster'
@@ -44,6 +45,10 @@ const { data } = useResourceGet<ClusterUUID>(() => ({
 
 const clusterUUID = computed(() => data.value?.spec.uuid || 'loading...')
 
+const backupDisabled = computed(
+  () => !canManageClusterFeatures.value || startingEtcdBackup.value || !backupStatus.value.enabled,
+)
+
 const runEtcdBackup = async () => {
   startingEtcdBackup.value = true
 
@@ -67,14 +72,25 @@ useTitle('Backups')
         Cluster UUID:
         <div>{{ clusterUUID }}</div>
         <IconButton icon="copy" @click="() => copy(clusterUUID)" />
-        <TButton
-          variant="highlighted"
-          class="ml-tight"
-          :disabled="!canManageClusterFeatures || startingEtcdBackup || !backupStatus.enabled"
-          @click="runEtcdBackup"
+        <Tooltip
+          :disabled="!backupDisabled"
+          :description="
+            !canManageClusterFeatures
+              ? 'You do not have permission to trigger etcd backups.'
+              : !backupStatus.enabled
+                ? 'Etcd backups are not enabled for this cluster.'
+                : 'Starting etcd backup...'
+          "
         >
-          Trigger Etcd Backup
-        </TButton>
+          <TButton
+            variant="highlighted"
+            class="ml-tight"
+            :disabled="backupDisabled"
+            @click="runEtcdBackup"
+          >
+            Trigger Etcd Backup
+          </TButton>
+        </Tooltip>
       </div>
     </div>
     <BackupsList :cluster-id="$route.params.cluster" class="mb-base" />

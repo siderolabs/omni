@@ -10,6 +10,7 @@ import { useRoute } from 'vue-router'
 import { RedirectQueryParam, SignedRedirect } from '@/api/resources'
 import TButton from '@/components/Button/TButton.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { type AuthProvider, redirectToURL } from '@/methods/useAuthProvider'
 import AuthenticateUser from '@/views/Authenticate/components/AuthenticateUser.vue'
 import { useIssueBrowserKeys } from '@/views/Authenticate/lib/usePublicKeys'
@@ -37,9 +38,11 @@ async function logIn() {
   </p>
 
   <AuthenticateUser v-else-if="provider.user.value" :user="provider.user.value">
-    <TButton variant="highlighted" :disabled="issuing" @click="logIn">
-      <TSpinner v-if="issuing" class="size-4" />
-      <template v-else>Log In</template>
-    </TButton>
+    <Tooltip :disabled="!issuing" description="Authentication in progress...">
+      <TButton variant="highlighted" :disabled="issuing" @click="logIn">
+        <TSpinner v-if="issuing" class="size-4" />
+        <template v-else>Log In</template>
+      </TButton>
+    </Tooltip>
   </AuthenticateUser>
 </template>

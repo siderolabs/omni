@@ -59,6 +59,7 @@ const handleCreate = async () => {
     title="Create Join Token"
     action-label="Create Join Token"
     :action-disabled="!canManageJoinTokens"
+    action-disabled-reason="You do not have permission to manage join tokens."
     @confirm="handleCreate"
   >
     <div class="flex flex-col gap-tight">

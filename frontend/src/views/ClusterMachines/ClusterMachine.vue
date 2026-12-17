@@ -202,7 +202,9 @@ const onLockClick = () => {
         :description="
           clusterLocked
             ? 'The machine is locked on its own.\nUnlocking the cluster does not unlock it.'
-            : 'Lock machine config.\nPause Kubernetes and Talos updates on the machine.'
+            : !canManageMachineConfig
+              ? 'You do not have permission to lock or unlock machine configuration.'
+              : 'Lock machine config.\nPause Kubernetes and Talos updates on the machine.'
         "
       >
         <!-- a disabled button gets no pointer events, so the wrapper opens the tooltip -->

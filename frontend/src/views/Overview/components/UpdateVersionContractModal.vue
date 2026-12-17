@@ -166,6 +166,13 @@ const confirm = async () => {
     title="Update Talos Config Contract"
     :action-label="actionLabel"
     :action-disabled="!selectedContract || isCurrent(selectedContract) || lockChoiceUnknown"
+    :action-disabled-reason="
+      lockChoiceUnknown
+        ? 'Checking pending machine updates...'
+        : !selectedContract || isCurrent(selectedContract)
+          ? 'Select a config contract different from the current contract.'
+          : undefined
+    "
     :loading="updating"
     content-class="flex max-w-xl flex-col gap-tight text-xs text-content-default"
     @confirm="confirm"

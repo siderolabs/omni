@@ -10,6 +10,7 @@ import { computed } from 'vue'
 
 import TButton from '@/components/Button/TButton.vue'
 import StatusGlyph from '@/components/Status/StatusGlyph.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 
 const { controlPlanes, workers } = defineProps<{
   action: string
@@ -20,6 +21,7 @@ const { controlPlanes, workers } = defineProps<{
   warning?: string
   loading?: boolean
   disabled?: boolean
+  disabledReason?: string
 }>()
 
 const controlPlaneCount = computed(() => {
@@ -59,9 +61,11 @@ const workersCount = computed(() => {
 
     <div class="flex shrink-0 items-center gap-tight">
       <TButton v-if="onReset" variant="secondary" @click="onReset">Cancel</TButton>
-      <TButton icon-position="left" variant="highlighted" :disabled="disabled" @click="onSubmit">
-        {{ action }}
-      </TButton>
+      <Tooltip :disabled="!disabled" :description="disabledReason">
+        <TButton icon-position="left" variant="highlighted" :disabled="disabled" @click="onSubmit">
+          {{ action }}
+        </TButton>
+      </Tooltip>
     </div>
   </div>
 </template>

@@ -19,6 +19,7 @@ import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import Tag from '@/components/Tag/Tag.vue'
 import TAlert from '@/components/TAlert.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { usePermissions } from '@/methods/auth'
 import { useTitle } from '@/methods/title'
 import MachineClassDestroyModal from '@/views/MachineClasses/components/MachineClassDestroyModal.vue'
@@ -37,14 +38,19 @@ useTitle('Machine Classes')
   <PageContainer class="flex h-full flex-col">
     <div class="flex items-start gap-micro">
       <PageHeader title="Machine Classes" class="flex-1" />
-      <TButton
-        is="router-link"
-        :disabled="!canManageMachineConfigPatches"
-        variant="highlighted"
-        :to="{ name: 'MachineClassCreate' }"
+      <Tooltip
+        :disabled="canManageMachineConfigPatches"
+        description="You do not have permission to manage machine classes."
       >
-        Create Machine Class
-      </TButton>
+        <TButton
+          is="router-link"
+          :disabled="!canManageMachineConfigPatches"
+          variant="highlighted"
+          :to="{ name: 'MachineClassCreate' }"
+        >
+          Create Machine Class
+        </TButton>
+      </Tooltip>
     </div>
 
     <TList
@@ -81,18 +87,26 @@ useTitle('Machine Classes')
         </div>
         <TListItem v-for="item in items" :key="item.metadata.id!">
           <div class="relative px-snug text-content-default">
-            <IconButton
-              icon="delete"
-              aria-label="delete"
-              :disabled="!canManageMachineConfigPatches"
-              class="absolute top-0 right-0 bottom-0 my-auto"
-              @click="
-                () => {
-                  machineClassDestroyModalOpen = true
-                  machineClassDestroyModalClassId = item.metadata.id
-                }
+            <Tooltip
+              :description="
+                !canManageMachineConfigPatches
+                  ? 'You do not have permission to manage machine classes.'
+                  : 'Delete'
               "
-            />
+            >
+              <IconButton
+                icon="delete"
+                aria-label="delete"
+                :disabled="!canManageMachineConfigPatches"
+                class="absolute top-0 right-0 bottom-0 my-auto"
+                @click="
+                  () => {
+                    machineClassDestroyModalOpen = true
+                    machineClassDestroyModalClassId = item.metadata.id
+                  }
+                "
+              />
+            </Tooltip>
             <div class="list-grid">
               <div>
                 <RouterLink

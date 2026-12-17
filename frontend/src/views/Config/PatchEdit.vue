@@ -458,14 +458,26 @@ watch(
 
       <Switch v-model="patchEnabled" :disabled="!canManageConfigPatches" label="Enabled" />
 
-      <TButton
-        variant="highlighted"
-        :disabled="!canManageConfigPatches || configPatchLoading || invalidWeight || saving"
-        @click="saveConfig"
+      <Tooltip
+        :description="
+          !canManageConfigPatches
+            ? 'You do not have permission to manage config patches.'
+            : configPatchLoading
+              ? 'Loading config patch...'
+              : invalidWeight
+                ? `Weight must be between ${MIN_WEIGHT} and ${MAX_WEIGHT}.`
+                : undefined
+        "
       >
-        <TSpinner v-if="saving" class="h-5 w-5" />
-        <span v-else>Save</span>
-      </TButton>
+        <TButton
+          variant="highlighted"
+          :disabled="!canManageConfigPatches || configPatchLoading || invalidWeight || saving"
+          @click="saveConfig"
+        >
+          <TSpinner v-if="saving" class="h-5 w-5" />
+          <span v-else>Save</span>
+        </TButton>
+      </Tooltip>
     </div>
   </div>
 </template>

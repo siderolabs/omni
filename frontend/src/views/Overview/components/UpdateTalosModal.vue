@@ -132,6 +132,11 @@ const upgradeClick = async () => {
     title="Update Talos"
     :action-label="action"
     :action-disabled="!status || selectedVersion === currentVersion"
+    :action-disabled-reason="
+      !status
+        ? 'Loading Talos upgrade status...'
+        : 'Select a Talos version different from the current version.'
+    "
     :loading="statusLoading || updating"
     content-class="flex max-w-xl flex-col gap-tight"
     @confirm="upgradeClick"

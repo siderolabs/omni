@@ -111,6 +111,7 @@ async function updateKernelArgs() {
     title="Edit Extra Kernel Args"
     action-label="Save"
     :action-disabled="args === initialArgs"
+    action-disabled-reason="No changes to save."
     @confirm="confirm"
   >
     <ManagedByTemplatesWarning :resource="kernelArgs" />

@@ -8,6 +8,7 @@ included in the LICENSE file.
 import { useLocalStorage } from '@vueuse/core'
 
 import TButton from '@/components/Button/TButton.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { getDocsLink } from '@/methods'
 import { usePermissions } from '@/methods/auth'
 
@@ -48,16 +49,21 @@ const { canReadInstallationMedia } = usePermissions()
         Dismiss
       </TButton>
 
-      <TButton
-        is="router-link"
-        icon="long-arrow-down"
-        icon-position="left"
-        :disabled="!canReadInstallationMedia"
-        :to="{ name: 'InstallationMedia' }"
-        variant="highlighted"
+      <Tooltip
+        :disabled="canReadInstallationMedia"
+        description="You do not have permission to view installation media."
       >
-        Download Installation Media
-      </TButton>
+        <TButton
+          is="router-link"
+          icon="long-arrow-down"
+          icon-position="left"
+          :disabled="!canReadInstallationMedia"
+          :to="{ name: 'InstallationMedia' }"
+          variant="highlighted"
+        >
+          Download Installation Media
+        </TButton>
+      </Tooltip>
     </div>
   </section>
 </template>

@@ -200,6 +200,17 @@ const upgradeClick = async () => {
     runningPrechecks.value = false
   }
 }
+
+const actionDisabledReason = computed(() => {
+  if (!status.value) return 'Loading Kubernetes upgrade status...'
+  if (runningPrechecks.value) return 'Running upgrade pre-checks...'
+
+  if (selectedVersion.value === status.value.spec?.last_upgrade_version) {
+    return 'Select a Kubernetes version different from the current version.'
+  }
+
+  return undefined
+})
 </script>
 
 <template>
@@ -207,9 +218,8 @@ const upgradeClick = async () => {
     v-model:open="open"
     title="Update Kubernetes"
     :action-label="action"
-    :action-disabled="
-      !status || runningPrechecks || selectedVersion === status?.spec?.last_upgrade_version
-    "
+    :action-disabled="!!actionDisabledReason"
+    :action-disabled-reason="actionDisabledReason"
     :loading="statusLoading || runningPrechecks"
     content-class="flex max-w-xl flex-col gap-tight"
     @confirm="upgradeClick"

@@ -85,18 +85,34 @@ const labelId = useId()
       </div>
 
       <div class="flex items-center justify-self-end">
-        <TActionsBox v-if="canManageUsers" aria-label="service account actions">
-          <TActionsBoxItem icon="arrow-path" @select="emit('rotate')">Renew Key</TActionsBoxItem>
+        <TActionsBox aria-label="service account actions">
+          <TActionsBoxItem
+            icon="arrow-path"
+            :disabled="!canManageUsers"
+            disabled-reason="You do not have permission to manage service accounts."
+            @select="emit('rotate')"
+          >
+            Renew Key
+          </TActionsBoxItem>
 
           <TActionsBoxItem
             v-if="item.spec.role !== RoleInfraProvider"
             icon="edit"
+            :disabled="!canManageUsers"
+            disabled-reason="You do not have permission to manage service accounts."
             @select="emit('edit')"
           >
             Edit Service Account
           </TActionsBoxItem>
 
-          <TActionsBoxItem icon="delete" danger aria-haspopup="dialog" @select="emit('delete')">
+          <TActionsBoxItem
+            icon="delete"
+            danger
+            aria-haspopup="dialog"
+            :disabled="!canManageUsers"
+            disabled-reason="You do not have permission to manage service accounts."
+            @select="emit('delete')"
+          >
             Delete Service Account
           </TActionsBoxItem>
         </TActionsBox>

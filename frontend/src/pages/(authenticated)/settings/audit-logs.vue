@@ -59,6 +59,7 @@ import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TAlert from '@/components/TAlert.vue'
 import TInput from '@/components/TInput/TInput.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { downloadFile } from '@/methods'
 import { useTitle } from '@/methods/title'
 import { useReadAuditLog } from '@/views/Settings/useReadAuditLog'
@@ -158,9 +159,11 @@ useTitle('Audit Logs')
   <PageContainer class="flex h-full flex-col">
     <div class="flex items-start justify-between gap-micro">
       <PageHeader title="Audit logs" />
-      <TButton variant="highlighted" :disabled="loading" @click="downloadLogs">
-        Download audit logs
-      </TButton>
+      <Tooltip :disabled="!loading" description="Downloading audit logs...">
+        <TButton variant="highlighted" :disabled="loading" @click="downloadLogs">
+          Download audit logs
+        </TButton>
+      </Tooltip>
     </div>
 
     <TAlert v-if="error" type="error" title="Error" class="mb-compact">{{ error.message }}</TAlert>

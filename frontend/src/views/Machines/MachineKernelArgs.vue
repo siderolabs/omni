@@ -77,7 +77,13 @@ const currentCmdline = computed(() => status.value?.spec.current_cmdline ?? '')
           {{ currentArgs || 'none' }}
         </code>
 
-        <Tooltip description="Edit Extra Kernel Args">
+        <Tooltip
+          :description="
+            canManageKernelArgs
+              ? 'Edit Extra Kernel Args'
+              : 'You do not have permission to manage kernel arguments.'
+          "
+        >
           <IconButton
             aria-label="Edit Extra Kernel Args"
             icon="edit"

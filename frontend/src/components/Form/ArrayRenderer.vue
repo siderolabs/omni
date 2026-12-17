@@ -13,6 +13,7 @@ import { computed } from 'vue'
 
 import IconButton from '../Button/IconButton.vue'
 import TButton from '../Button/TButton.vue'
+import Tooltip from '../Tooltip/Tooltip.vue'
 
 const props = defineProps<RendererProps<ControlElement>>()
 
@@ -92,16 +93,23 @@ const moveDownClicked = (index: string | number) => {
       <div class="absolute -top-2 left-1 bg-surface-card px-micro text-content-default">
         {{ control.label }}
       </div>
-      <TButton
-        variant="subtle"
-        size="xxs"
-        class="mx-compact mb-snug text-xs"
-        icon="plus"
-        :disabled="!control.enabled || maxItemsReached"
-        @click="addButtonClicked"
+      <Tooltip
+        :disabled="control.enabled && !maxItemsReached"
+        :description="
+          !control.enabled ? 'This field is disabled.' : 'Maximum number of items reached.'
+        "
       >
-        Add
-      </TButton>
+        <TButton
+          variant="subtle"
+          size="xxs"
+          class="mx-compact mb-snug text-xs"
+          icon="plus"
+          :disabled="!control.enabled || maxItemsReached"
+          @click="addButtonClicked"
+        >
+          Add
+        </TButton>
+      </Tooltip>
       <div
         v-if="control.data?.length"
         class="flex flex-col divide-y divide-border-default border-t border-border-default"
@@ -111,18 +119,23 @@ const moveDownClicked = (index: string | number) => {
           :key="`${control.path}-${index}`"
           class="flex items-center px-snug py-micro"
         >
-          <IconButton
-            v-if="p.moveUp"
-            icon="chevron-up"
-            :disabled="index === 0"
-            @click="() => moveUpClicked(index)"
-          />
-          <IconButton
+          <Tooltip v-if="p.moveUp" :description="index === 0 ? 'Already first item.' : 'Move up'">
+            <IconButton
+              icon="chevron-up"
+              :disabled="index === 0"
+              @click="() => moveUpClicked(index)"
+            />
+          </Tooltip>
+          <Tooltip
             v-if="p.moveDown"
-            icon="chevron-down"
-            :disabled="index === control.data.length - 1"
-            @click="() => moveDownClicked(index)"
-          />
+            :description="index === control.data.length - 1 ? 'Already last item.' : 'Move down'"
+          >
+            <IconButton
+              icon="chevron-down"
+              :disabled="index === control.data.length - 1"
+              @click="() => moveDownClicked(index)"
+            />
+          </Tooltip>
           <DispatchRenderer
             class="flex-1"
             :schema="control.schema"

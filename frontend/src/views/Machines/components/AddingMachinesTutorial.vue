@@ -16,6 +16,7 @@ import {
 } from '@/api/resources'
 import TButton from '@/components/Button/TButton.vue'
 import CodeBlock from '@/components/CodeBlock/CodeBlock.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { getDocsLink } from '@/methods'
 import { usePermissions } from '@/methods/auth'
 import { useIsEnterprise } from '@/methods/features'
@@ -110,16 +111,21 @@ omnictl media download iso-amd64`
         Dismiss
       </TButton>
 
-      <TButton
-        is="router-link"
-        icon="long-arrow-down"
-        icon-position="left"
-        :disabled="!canReadInstallationMedia"
-        :to="{ name: 'InstallationMedia' }"
-        variant="highlighted"
+      <Tooltip
+        :disabled="canReadInstallationMedia"
+        description="You do not have permission to view installation media."
       >
-        Download Installation Media
-      </TButton>
+        <TButton
+          is="router-link"
+          icon="long-arrow-down"
+          icon-position="left"
+          :disabled="!canReadInstallationMedia"
+          :to="{ name: 'InstallationMedia' }"
+          variant="highlighted"
+        >
+          Download Installation Media
+        </TButton>
+      </Tooltip>
     </div>
   </section>
 </template>

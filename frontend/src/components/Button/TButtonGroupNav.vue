@@ -17,6 +17,7 @@ import { computed, useTemplateRef } from 'vue'
 import { type RouteLocationRaw, RouterLink, useRoute, useRouter } from 'vue-router'
 
 import TSelectList from '@/components/SelectList/TSelectList.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { cn } from '@/methods/utils'
 
 import TButtonGroupItem from './primitives/TButtonGroupItem.vue'
@@ -31,6 +32,7 @@ const props = defineProps<{
     label: string
     to: RouteLocationRaw
     disabled?: boolean
+    disabledReason?: string
   }[]
 }>()
 
@@ -64,7 +66,14 @@ const select = (label: string) => {
         v-if="!fits"
         :title="label"
         :model-value="current"
-        :values="items.map((i) => ({ label: i.label, value: i.label, disabled: i.disabled }))"
+        :values="
+          items.map((i) => ({
+            label: i.label,
+            value: i.label,
+            disabled: i.disabled,
+            tooltip: i.disabled ? i.disabledReason : undefined,
+          }))
+        "
         @checked-value="select"
       />
 
@@ -76,7 +85,24 @@ const select = (label: string) => {
               <NavigationMenuItem v-for="item in items" :key="item.label" class="flex">
                 <RouterLink v-slot="{ href, navigate, isExactActive }" :to="item.to" custom>
                   <!-- A disabled item can still be current, when its page is open by URL -->
-                  <TButtonGroupItem class="px-tight py-micro">
+                  <Tooltip
+                    v-if="item.disabled && item.disabledReason"
+                    :description="item.disabledReason"
+                  >
+                    <TButtonGroupItem class="px-tight py-micro">
+                      <span
+                        role="link"
+                        aria-disabled="true"
+                        data-disabled
+                        :aria-current="isExactActive ? 'page' : undefined"
+                        :data-state="isExactActive ? 'checked' : 'unchecked'"
+                      >
+                        {{ item.label }}
+                      </span>
+                    </TButtonGroupItem>
+                  </Tooltip>
+
+                  <TButtonGroupItem v-else class="px-tight py-micro">
                     <span
                       v-if="item.disabled"
                       role="link"

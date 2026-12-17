@@ -40,6 +40,7 @@ import ManagedByTemplatesWarning from '@/components/ManagedByTemplatesWarning.vu
 import ConfirmModal from '@/components/Modals/ConfirmModal.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import TAlert from '@/components/TAlert.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { getDocsLink } from '@/methods'
 import { useClusterPermissions } from '@/methods/auth'
 import { getPatch } from '@/methods/getPatch'
@@ -142,6 +143,10 @@ const { data: existingKubeSpanPatch } = useResourceWatch<ConfigPatchSpec>(() => 
 }))
 
 const requested = computed(() => !!existingKubeSpanPatch.value)
+
+const enableDisabled = computed(
+  () => !kubeSpanPatch.value || !canManageConfigPatches.value || requested.value,
+)
 
 const confirmOpen = ref(false)
 const enabling = ref(false)
@@ -255,14 +260,25 @@ async function enableKubeSpan() {
           <CodeBlock v-if="kubeSpanPatch" lang="yaml" :code="kubeSpanPatch" />
 
           <div class="flex flex-wrap items-center gap-snug">
-            <TButton
-              variant="highlighted"
-              icon="cloud-connection"
-              :disabled="!kubeSpanPatch || !canManageConfigPatches || requested"
-              @click="confirmOpen = true"
+            <Tooltip
+              :disabled="!enableDisabled"
+              :description="
+                !canManageConfigPatches
+                  ? 'You do not have permission to manage config patches for this cluster.'
+                  : requested
+                    ? 'KubeSpan is already being enabled.'
+                    : 'Generating KubeSpan config patch...'
+              "
             >
-              {{ requested ? 'KubeSpan enabling…' : 'Enable KubeSpan' }}
-            </TButton>
+              <TButton
+                variant="highlighted"
+                icon="cloud-connection"
+                :disabled="enableDisabled"
+                @click="confirmOpen = true"
+              >
+                {{ requested ? 'KubeSpan enabling…' : 'Enable KubeSpan' }}
+              </TButton>
+            </Tooltip>
 
             <span v-if="!canManageConfigPatches" class="text-xs text-content-muted">
               You do not have permission to manage config patches for this cluster.
@@ -281,6 +297,7 @@ async function enableKubeSpan() {
       action-label="Enable KubeSpan"
       :loading="enabling"
       :disabled="!canManageConfigPatches"
+      disabled-reason="You do not have permission to manage config patches for this cluster."
       content-class="max-w-xl"
       @confirm="enableKubeSpan"
     >

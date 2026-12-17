@@ -57,6 +57,7 @@ const handleRenew = async () => {
     :cancel-label="key ? 'Close' : 'Cancel'"
     :action-label="key ? undefined : 'Generate New Key'"
     :action-disabled="!canManageUsers && authType !== AuthType.SAML"
+    action-disabled-reason="You do not have permission to manage service accounts."
     :loading="isRenewing"
     content-class="max-w-xl"
     @confirm="handleRenew"

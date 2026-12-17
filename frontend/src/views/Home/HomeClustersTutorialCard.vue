@@ -8,6 +8,7 @@ included in the LICENSE file.
 import { useLocalStorage } from '@vueuse/core'
 
 import TButton from '@/components/Button/TButton.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { getDocsLink } from '@/methods'
 import { usePermissions } from '@/methods/auth'
 
@@ -57,16 +58,21 @@ const { canCreateClusters } = usePermissions()
         Dismiss
       </TButton>
 
-      <TButton
-        is="router-link"
-        icon="plus"
-        icon-position="left"
-        :disabled="!canCreateClusters"
-        :to="{ name: 'ClusterCreate' }"
-        variant="highlighted"
+      <Tooltip
+        :disabled="canCreateClusters"
+        description="You do not have permission to create clusters."
       >
-        Create Cluster
-      </TButton>
+        <TButton
+          is="router-link"
+          icon="plus"
+          icon-position="left"
+          :disabled="!canCreateClusters"
+          :to="{ name: 'ClusterCreate' }"
+          variant="highlighted"
+        >
+          Create Cluster
+        </TButton>
+      </Tooltip>
     </div>
   </section>
 </template>

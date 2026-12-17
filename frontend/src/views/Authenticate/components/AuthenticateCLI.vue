@@ -12,6 +12,7 @@ import { authPublicKeyIDQueryParam } from '@/api/resources'
 import TButton from '@/components/Button/TButton.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
 import TAlert from '@/components/TAlert.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import type { AuthProvider } from '@/methods/useAuthProvider'
 import AuthenticateUser from '@/views/Authenticate/components/AuthenticateUser.vue'
 import { useConfirmPublicKey } from '@/views/Authenticate/lib/usePublicKeys'
@@ -37,10 +38,16 @@ const { confirmPublicKey, confirming, confirmed } = useConfirmPublicKey(() => pr
     </TAlert>
 
     <AuthenticateUser :user="provider.user.value">
-      <TButton variant="highlighted" :disabled="confirming" @click="confirmPublicKey(publicKeyId)">
-        <TSpinner v-if="confirming" class="size-4" />
-        <template v-else>Grant Access</template>
-      </TButton>
+      <Tooltip :disabled="!confirming" description="Authentication in progress...">
+        <TButton
+          variant="highlighted"
+          :disabled="confirming"
+          @click="confirmPublicKey(publicKeyId)"
+        >
+          <TSpinner v-if="confirming" class="size-4" />
+          <template v-else>Grant Access</template>
+        </TButton>
+      </Tooltip>
     </AuthenticateUser>
   </div>
 </template>

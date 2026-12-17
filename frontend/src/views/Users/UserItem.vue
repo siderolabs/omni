@@ -67,9 +67,11 @@ const labels = computed(() => {
           </div>
         </div>
         <div class="flex justify-between">
-          <TActionsBox v-if="canManageUsers">
+          <TActionsBox>
             <TActionsBoxItem
               icon="edit"
+              :disabled="!canManageUsers"
+              disabled-reason="You do not have permission to manage users."
               @select="
                 roleEditModal = {
                   open: true,
@@ -83,6 +85,8 @@ const labels = computed(() => {
             <TActionsBoxItem
               icon="delete"
               danger
+              :disabled="!canManageUsers"
+              disabled-reason="You do not have permission to manage users."
               @select="userDestroyModal = { open: true, identity: item.metadata.id }"
             >
               Delete User

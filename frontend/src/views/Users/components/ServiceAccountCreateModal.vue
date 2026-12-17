@@ -73,6 +73,11 @@ const handleCreate = async () => {
     :cancel-label="key ? 'Close' : 'Cancel'"
     :action-label="key ? undefined : 'Create Service Account'"
     :action-disabled="!name || (!canManageUsers && authType !== AuthType.SAML)"
+    :action-disabled-reason="
+      !canManageUsers && authType !== AuthType.SAML
+        ? 'You do not have permission to manage service accounts.'
+        : 'Enter a service account ID.'
+    "
     content-class="max-w-xl"
     :loading="isCreating"
     @confirm="handleCreate"

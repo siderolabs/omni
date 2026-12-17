@@ -26,6 +26,7 @@ import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
 import TAlert from '@/components/TAlert.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { useClusterPermissions } from '@/methods/auth'
 import { useTitle } from '@/methods/title'
 import { showSuccess } from '@/notification'
@@ -171,9 +172,22 @@ useTitle('Bootstrap Manifests')
   <PageContainer class="flex flex-col gap-tight">
     <div class="flex items-start">
       <PageHeader class="flex-1" :title="title" />
-      <TButton variant="highlighted" :disabled="applyChangesDisabled" @click="applyChanges">
-        Apply Changes ({{ numChanges }})
-      </TButton>
+      <Tooltip
+        :disabled="!applyChangesDisabled"
+        :description="
+          !canSyncKubernetesManifests
+            ? 'You do not have permission to sync bootstrap manifests.'
+            : loading || !loaded
+              ? 'Checking manifest differences...'
+              : !syncParams.dry_run
+                ? 'Applying manifest changes...'
+                : 'No manifest changes to apply.'
+        "
+      >
+        <TButton variant="highlighted" :disabled="applyChangesDisabled" @click="applyChanges">
+          Apply Changes ({{ numChanges }})
+        </TButton>
+      </Tooltip>
     </div>
     <TAlert v-if="error" title="Manifest Sync Error" type="error">{{ error }}.</TAlert>
     <div ref="resultsComponent" class="font-sm flex-1 overflow-y-auto">

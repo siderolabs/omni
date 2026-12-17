@@ -36,6 +36,7 @@ import TSpinner from '@/components/Spinner/TSpinner.vue'
 import TStatus from '@/components/Status/TStatus.vue'
 import TAlert from '@/components/TAlert.vue'
 import TInput from '@/components/TInput/TInput.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { TCommonStatuses } from '@/constants'
 import { isConfigPatchDisabled, setConfigPatchDisabled } from '@/methods/config-patch'
 import {
@@ -227,6 +228,13 @@ const routes = computed(() => {
   return result
 })
 
+const createPatchDisabledReason = computed(() => {
+  if (!canRead) return 'You do not have permission to read these config patches.'
+  if (!canManage) return 'You do not have permission to manage config patches.'
+
+  return undefined
+})
+
 const togglingPatchId = ref<string>()
 
 const toggleDisabled = async (item: RouteItem) => {
@@ -251,14 +259,16 @@ const toggleDisabled = async (item: RouteItem) => {
 
     <div class="flex gap-compact">
       <TInput v-model="filter" class="flex-1" placeholder="Search..." icon="search" />
-      <TButton
-        is="router-link"
-        variant="highlighted"
-        :disabled="!canManage || !canRead"
-        :to="patchRoute(`500-${uuidv4()}`)"
-      >
-        Create Patch
-      </TButton>
+      <Tooltip :description="createPatchDisabledReason">
+        <TButton
+          is="router-link"
+          variant="highlighted"
+          :disabled="!!createPatchDisabledReason"
+          :to="patchRoute(`500-${uuidv4()}`)"
+        >
+          Create Patch
+        </TButton>
+      </Tooltip>
     </div>
     <div class="font-sm flex-1">
       <div v-if="loading" class="flex h-full w-full items-center justify-center">
@@ -341,9 +351,11 @@ const toggleDisabled = async (item: RouteItem) => {
                   {{ item.description }}
                 </div>
 
-                <TActionsBox v-if="canManage" aria-label="patch actions">
+                <TActionsBox aria-label="patch actions">
                   <TActionsBoxItem
                     :icon="item.disabled ? 'check-circle' : 'no-symbol'"
+                    :disabled="!canManage"
+                    disabled-reason="You do not have permission to manage config patches."
                     @select="toggleDisabled(item)"
                   >
                     {{ item.disabled ? 'Enable' : 'Disable' }}
@@ -352,6 +364,8 @@ const toggleDisabled = async (item: RouteItem) => {
                   <TActionsBoxItem
                     danger
                     icon="delete"
+                    :disabled="!canManage"
+                    disabled-reason="You do not have permission to manage config patches."
                     @select="
                       () => {
                         configPatchDestroyModalOpen = true

@@ -138,15 +138,20 @@ useTitle(['Machines', 'Installation Media'])
 
     <div class="flex items-start justify-between gap-micro">
       <PageHeader title="Installation Media" />
-      <TButton
-        is="router-link"
-        variant="highlighted"
-        :disabled="!canManageInstallationMedia"
-        :to="{ name: 'InstallationMediaCreate' }"
-        @click="formState = {}"
+      <Tooltip
+        :disabled="canManageInstallationMedia"
+        description="You do not have permission to manage installation media."
       >
-        Create New
-      </TButton>
+        <TButton
+          is="router-link"
+          variant="highlighted"
+          :disabled="!canManageInstallationMedia"
+          :to="{ name: 'InstallationMediaCreate' }"
+          @click="formState = {}"
+        >
+          Create New
+        </TButton>
+      </Tooltip>
     </div>
 
     <TableRoot class="w-full">
@@ -218,7 +223,13 @@ useTitle(['Machines', 'Installation Media'])
 
           <TableCell class="w-0">
             <div class="flex gap-micro">
-              <Tooltip description="Review">
+              <Tooltip
+                :description="
+                  canManageInstallationMedia
+                    ? 'Review'
+                    : 'You do not have permission to manage installation media.'
+                "
+              >
                 <IconButton
                   is="router-link"
                   aria-label="review"
@@ -231,7 +242,13 @@ useTitle(['Machines', 'Installation Media'])
                 />
               </Tooltip>
 
-              <Tooltip description="Clone">
+              <Tooltip
+                :description="
+                  canManageInstallationMedia
+                    ? 'Clone'
+                    : 'You do not have permission to manage installation media.'
+                "
+              >
                 <IconButton
                   aria-label="clone"
                   icon="arrow-up-on-square-stack"
@@ -240,7 +257,13 @@ useTitle(['Machines', 'Installation Media'])
                 />
               </Tooltip>
 
-              <Tooltip description="Download">
+              <Tooltip
+                :description="
+                  canManageInstallationMedia
+                    ? 'Download'
+                    : 'You do not have permission to manage installation media.'
+                "
+              >
                 <IconButton
                   aria-label="download"
                   icon="arrow-down-tray"
@@ -249,13 +272,20 @@ useTitle(['Machines', 'Installation Media'])
                 />
               </Tooltip>
 
-              <Tooltip description="Delete">
+              <Tooltip
+                :description="
+                  canManageInstallationMedia
+                    ? 'Delete'
+                    : 'You do not have permission to manage installation media.'
+                "
+              >
                 <IconButton
                   aria-label="delete"
                   aria-haspopup="dialog"
                   icon="delete"
+                  danger
                   :disabled="!canManageInstallationMedia"
-                  class="ml-compact text-status-danger-text"
+                  class="ml-compact"
                   @click="() => openConfirmDeleteModal(preset.metadata.id!)"
                 />
               </Tooltip>

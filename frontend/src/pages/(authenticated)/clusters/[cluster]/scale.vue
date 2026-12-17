@@ -80,6 +80,16 @@ const existingResources = computedAsync(() => populateExisting(currentCluster.me
   evaluating: loadingResources,
 })
 
+const updateDisabledReason = computed(() => {
+  if (!canAddClusterMachines.value || !canManageClusterFeatures.value) {
+    return 'You do not have permission to scale this cluster.'
+  }
+
+  if (!existingResources.value.length) return 'Loading cluster resources...'
+
+  return undefined
+})
+
 const quorumWarning = computed(() => {
   if (loadingResources.value) return
 
@@ -340,7 +350,8 @@ useTitle('Scale')
         :control-planes="state.controlPlanesCount"
         :workers="state.workersCount"
         :on-submit="scaleCluster"
-        :disabled="!canAddClusterMachines || !canManageClusterFeatures || !existingResources.length"
+        :disabled="!!updateDisabledReason"
+        :disabled-reason="updateDisabledReason"
         action="Update"
         :warning="quorumWarning"
       />

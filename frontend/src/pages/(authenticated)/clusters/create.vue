@@ -483,6 +483,11 @@ useTitle(['Clusters', 'Create'])
         :on-submit="createCluster"
         :on-reset="() => reset++"
         :disabled="!canCreateClusters || !state.controlPlanesCount"
+        :disabled-reason="
+          !canCreateClusters
+            ? 'You do not have permission to create clusters.'
+            : 'Select at least one control plane machine.'
+        "
         action="Create Cluster"
       />
     </div>

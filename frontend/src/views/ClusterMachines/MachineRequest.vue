@@ -18,7 +18,6 @@ import TActionsBox from '@/components/ActionsBox/TActionsBox.vue'
 import TActionsBoxItem from '@/components/ActionsBox/TActionsBoxItem.vue'
 import TIcon from '@/components/Icon/TIcon.vue'
 import TStatus from '@/components/Status/TStatus.vue'
-import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { TCommonStatuses } from '@/constants'
 import { showError, showSuccess } from '@/notification'
 
@@ -109,16 +108,15 @@ const forceDestroy = async () => {
 
     <div class="flex items-center justify-end">
       <TActionsBox>
-        <Tooltip :description="destroyDisabled" placement="left">
-          <TActionsBoxItem
-            :icon="destroying ? 'loading' : 'delete'"
-            danger
-            :disabled="!!destroyDisabled || destroying"
-            @select="forceDestroy"
-          >
-            {{ destroying ? 'Destroying...' : 'Destroy' }}
-          </TActionsBoxItem>
-        </Tooltip>
+        <TActionsBoxItem
+          :icon="destroying ? 'loading' : 'delete'"
+          danger
+          :disabled="!!destroyDisabled || destroying"
+          :disabled-reason="destroying ? 'Destroying machine request...' : destroyDisabled"
+          @select="forceDestroy"
+        >
+          {{ destroying ? 'Destroying...' : 'Destroy' }}
+        </TActionsBoxItem>
       </TActionsBox>
     </div>
   </div>

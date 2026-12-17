@@ -100,6 +100,14 @@ const upgradeClick = async () => {
     `Machine ${machineId} is being updated to Talos version ${selectedVersion.value}`,
   )
 }
+
+const actionDisabledReason = computed(() => {
+  if (inProgress.value) return 'A Talos install or upgrade is already in progress on this machine.'
+  if (updating.value) return 'Updating Talos...'
+  if (talosVersionsLoading.value) return 'Loading available Talos versions...'
+
+  return undefined
+})
 </script>
 
 <template>
@@ -108,7 +116,8 @@ const upgradeClick = async () => {
     title="Update Talos"
     action-label="Update"
     cancel-label="Close"
-    :action-disabled="!talosVersions || updating || inProgress"
+    :action-disabled="!!actionDisabledReason"
+    :action-disabled-reason="actionDisabledReason"
     :loading="talosVersionsLoading || updating"
     content-class="flex max-w-xl flex-col gap-tight"
     @confirm="upgradeClick"

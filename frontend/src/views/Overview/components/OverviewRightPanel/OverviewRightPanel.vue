@@ -38,6 +38,7 @@ import {
   MetricsNamespace,
   MinTalosVersion,
 } from '@/api/resources'
+import IconButton from '@/components/Button/IconButton.vue'
 import TButton from '@/components/Button/TButton.vue'
 import TIcon from '@/components/Icon/TIcon.vue'
 import ManagedByTemplatesWarning from '@/components/ManagedByTemplatesWarning.vue'
@@ -345,6 +346,23 @@ const {
   canReadConfigPatches,
 } = useClusterPermissions(computed(() => clusterId))
 
+const scaleDisabled = computed(() => !canAddClusterMachines.value || locked.value)
+
+const kubernetesUpdateDisabled = computed(
+  () =>
+    !canUpdateKubernetes.value ||
+    !kubernetesUpgradeAvailable() ||
+    !!kubernetesUpdateDisabledReason.value,
+)
+
+const talosUpdateDisabled = computed(
+  () => !canUpdateTalos.value || !talosUpdateAvailable() || !!talosUpdateDisabledReason.value,
+)
+
+const lockDisabled = computed(() => !canManageClusterFeatures.value || updatingLock.value)
+
+const destroyDisabled = computed(() => !canRemoveClusterMachines.value || locked.value)
+
 const talosMinor = computed(() => parseVersionContract(clusterStatus.value?.spec.talos_version))
 
 const initialVersionContract = computed(() =>
@@ -533,7 +551,9 @@ const exportClusterTemplateModalOpen = ref(false)
           :description="
             withDisabledReason(
               `Newer Talos versions are available: ${newTalosVersionsAvailable.join(', ')}`,
-              talosUpdateDisabledReason,
+              !canUpdateTalos
+                ? 'You do not have permission to update Talos.'
+                : talosUpdateDisabledReason,
             )
           "
         >
@@ -624,7 +644,9 @@ const exportClusterTemplateModalOpen = ref(false)
           :description="
             withDisabledReason(
               `Newer Kubernetes versions are available: ${newKubernetesVersionsAvailable.join(', ')}`,
-              kubernetesUpdateDisabledReason,
+              !canUpdateKubernetes
+                ? 'You do not have permission to update Kubernetes.'
+                : kubernetesUpdateDisabledReason,
             )
           "
         >
@@ -672,12 +694,18 @@ const exportClusterTemplateModalOpen = ref(false)
               </Tooltip>
               {{ backupTime }}
               <Tooltip
-                v-if="etcdBackups?.enabled && canManageClusterFeatures"
-                description="Trigger Etcd Backup"
+                v-if="etcdBackups?.enabled"
+                :description="
+                  !canManageClusterFeatures
+                    ? 'You do not have permission to trigger etcd backups.'
+                    : 'Trigger Etcd Backup'
+                "
               >
-                <TIcon
-                  class="h-4 w-4 cursor-pointer text-status-success-text"
+                <IconButton
                   icon="play-circle"
+                  aria-label="Trigger Etcd Backup"
+                  class="p-0 enabled:text-status-success-text enabled:hover:text-status-success-text"
+                  :disabled="!canManageClusterFeatures"
                   @click="runEtcdBackup"
                 />
               </Tooltip>
@@ -707,72 +735,95 @@ const exportClusterTemplateModalOpen = ref(false)
       </template>
       <div class="my-snug h-px bg-surface-hover" />
       <div class="flex flex-col gap-compact px-compact lg:px-base">
-        <TButton
+        <Tooltip
           v-if="kubernetesEnabled"
-          :disabled="!canDownloadKubeconfig"
-          variant="primary"
-          icon="kube-config"
-          icon-position="left"
-          @click="
-            () => {
-              downloadKubeconfig(clusterStatus!.metadata.id!)
-              showWarning('Note on kubectl', { description: markRaw(OverviewOIDCToast) })
-            }
-          "
+          :disabled="canDownloadKubeconfig"
+          description="You do not have permission to download kubeconfig."
         >
-          Download
-          <code>kubeconfig</code>
-        </TButton>
+          <TButton
+            :disabled="!canDownloadKubeconfig"
+            variant="primary"
+            icon="kube-config"
+            icon-position="left"
+            @click="
+              () => {
+                downloadKubeconfig(clusterStatus!.metadata.id!)
+                showWarning('Note on kubectl', { description: markRaw(OverviewOIDCToast) })
+              }
+            "
+          >
+            Download
+            <code>kubeconfig</code>
+          </TButton>
+        </Tooltip>
 
-        <TButton
-          :disabled="!canDownloadTalosconfig"
-          variant="primary"
-          icon="talos-config"
-          icon-position="left"
-          @click="
-            () => downloadTalosconfig(clusterStatus!.metadata.id!, features?.spec.account?.name)
-          "
+        <Tooltip
+          :disabled="canDownloadTalosconfig"
+          description="You do not have permission to download talosconfig."
         >
-          Download
-          <code>talosconfig</code>
-        </TButton>
+          <TButton
+            :disabled="!canDownloadTalosconfig"
+            variant="primary"
+            icon="talos-config"
+            icon-position="left"
+            @click="
+              () => downloadTalosconfig(clusterStatus!.metadata.id!, features?.spec.account?.name)
+            "
+          >
+            Download
+            <code>talosconfig</code>
+          </TButton>
+        </Tooltip>
 
-        <TButton
-          :disabled="!canDownloadSupportBundle"
-          variant="primary"
-          icon="lifebuoy"
-          icon-position="left"
-          aria-haspopup="dialog"
-          @click="downloadSupportBundleModalOpen = true"
+        <Tooltip
+          :disabled="canDownloadSupportBundle"
+          description="You do not have permission to download support bundles."
         >
-          Download Support Bundle
-        </TButton>
+          <TButton
+            :disabled="!canDownloadSupportBundle"
+            variant="primary"
+            icon="lifebuoy"
+            icon-position="left"
+            aria-haspopup="dialog"
+            @click="downloadSupportBundleModalOpen = true"
+          >
+            Download Support Bundle
+          </TButton>
+        </Tooltip>
 
         <!-- the cluster templates don't support the clusters without Kubernetes yet -->
-        <TButton
+        <Tooltip
           v-if="kubernetesEnabled"
-          variant="primary"
-          icon="kube-config"
-          icon-position="left"
-          :disabled="!canReadConfigPatches"
-          @click="exportClusterTemplateModalOpen = true"
+          :disabled="canReadConfigPatches"
+          description="You do not have permission to view config patches."
         >
-          Export Cluster Template
-        </TButton>
+          <TButton
+            variant="primary"
+            icon="kube-config"
+            icon-position="left"
+            :disabled="!canReadConfigPatches"
+            @click="exportClusterTemplateModalOpen = true"
+          >
+            Export Cluster Template
+          </TButton>
+        </Tooltip>
       </div>
       <div class="my-snug h-px bg-surface-hover" />
       <div class="flex flex-col gap-compact px-compact lg:px-base">
         <Tooltip
-          class="grow"
-          :disabled="!locked"
-          :description="`${kind} scaling is disabled when the ${kind.toLowerCase()} is locked.`"
+          :disabled="!scaleDisabled"
+          :description="
+            !canAddClusterMachines
+              ? `You do not have permission to scale this ${kind.toLowerCase()}.`
+              : `${kind} scaling is disabled when the ${kind.toLowerCase()} is locked.`
+          "
         >
           <TButton
             is="router-link"
             variant="highlighted"
             icon="nodes"
             icon-position="left"
-            :disabled="!canAddClusterMachines || locked"
+            :disabled="scaleDisabled"
             :to="{
               name: 'ClusterScale',
               params: { cluster: clusterId },
@@ -784,19 +835,18 @@ const exportClusterTemplateModalOpen = ref(false)
 
         <Tooltip
           v-if="kubernetesEnabled"
-          class="grow"
-          :disabled="!kubernetesUpdateDisabledReason"
-          :description="kubernetesUpdateDisabledReason"
+          :disabled="!kubernetesUpdateDisabled"
+          :description="
+            !canUpdateKubernetes
+              ? 'You do not have permission to update Kubernetes.'
+              : kubernetesUpdateDisabledReason || 'No Kubernetes updates are available.'
+          "
         >
           <TButton
             variant="primary"
             icon="kubernetes"
             icon-position="left"
-            :disabled="
-              !canUpdateKubernetes ||
-              !kubernetesUpgradeAvailable() ||
-              !!kubernetesUpdateDisabledReason
-            "
+            :disabled="kubernetesUpdateDisabled"
             @click="openClusterUpdate(Update.Kubernetes)"
           >
             Update Kubernetes
@@ -804,15 +854,18 @@ const exportClusterTemplateModalOpen = ref(false)
         </Tooltip>
 
         <Tooltip
-          class="grow"
-          :disabled="!talosUpdateDisabledReason"
-          :description="talosUpdateDisabledReason"
+          :disabled="!talosUpdateDisabled"
+          :description="
+            !canUpdateTalos
+              ? 'You do not have permission to update Talos.'
+              : talosUpdateDisabledReason || 'No Talos updates are available.'
+          "
         >
           <TButton
             variant="primary"
             icon="sidero-monochrome"
             icon-position="left"
-            :disabled="!canUpdateTalos || !talosUpdateAvailable() || !!talosUpdateDisabledReason"
+            :disabled="talosUpdateDisabled"
             @click="openClusterUpdate(Update.Talos)"
           >
             Update Talos
@@ -820,9 +873,12 @@ const exportClusterTemplateModalOpen = ref(false)
         </Tooltip>
 
         <Tooltip
-          class="grow"
-          :disabled="!versionContractDisabledReason"
-          :description="versionContractDisabledReason"
+          :disabled="!versionContractUpdateDisabled"
+          :description="
+            !canManageClusterFeatures
+              ? 'You do not have permission to update cluster configuration.'
+              : versionContractDisabledReason || 'No other Talos config contracts are available.'
+          "
         >
           <TButton
             variant="primary"
@@ -835,41 +891,58 @@ const exportClusterTemplateModalOpen = ref(false)
           </TButton>
         </Tooltip>
 
-        <TButton
-          is="router-link"
-          variant="primary"
-          icon="settings"
-          icon-position="left"
-          :disabled="!canReadConfigPatches"
-          :to="{
-            name: 'ClusterConfigPatches',
-            params: { cluster: clusterId },
-          }"
-        >
-          Config Patches
-        </TButton>
-
-        <TButton
-          variant="primary"
-          :icon="locked ? 'locked' : 'unlocked'"
-          icon-position="left"
-          :disabled="!canManageClusterFeatures || updatingLock"
-          @click="onLockClick"
-        >
-          {{ locked ? `Unlock ${kind}` : `Lock ${kind}` }}
-        </TButton>
-
         <Tooltip
-          class="grow"
-          :disabled="!locked"
-          :description="`${kind} deletion is disabled when the ${kind.toLowerCase()} is locked.`"
+          :disabled="canReadConfigPatches"
+          description="You do not have permission to view config patches."
         >
           <TButton
-            class="text-status-danger-text"
+            is="router-link"
+            variant="primary"
+            icon="settings"
+            icon-position="left"
+            :disabled="!canReadConfigPatches"
+            :to="{
+              name: 'ClusterConfigPatches',
+              params: { cluster: clusterId },
+            }"
+          >
+            Config Patches
+          </TButton>
+        </Tooltip>
+
+        <Tooltip
+          :disabled="!lockDisabled"
+          :description="
+            !canManageClusterFeatures
+              ? `You do not have permission to lock or unlock this ${kind.toLowerCase()}.`
+              : 'Updating lock state.'
+          "
+        >
+          <TButton
+            variant="primary"
+            :icon="locked ? 'locked' : 'unlocked'"
+            icon-position="left"
+            :disabled="lockDisabled"
+            @click="onLockClick"
+          >
+            {{ locked ? `Unlock ${kind}` : `Lock ${kind}` }}
+          </TButton>
+        </Tooltip>
+
+        <Tooltip
+          :disabled="!destroyDisabled"
+          :description="
+            !canRemoveClusterMachines
+              ? `You do not have permission to destroy this ${kind.toLowerCase()}.`
+              : `${kind} deletion is disabled when the ${kind.toLowerCase()} is locked.`
+          "
+        >
+          <TButton
+            class="enabled:text-status-danger-text"
             variant="secondary"
             icon="delete"
             icon-position="left"
-            :disabled="!canRemoveClusterMachines || locked"
+            :disabled="destroyDisabled"
             aria-haspopup="dialog"
             @click="clusterDestroyModalOpen = true"
           >

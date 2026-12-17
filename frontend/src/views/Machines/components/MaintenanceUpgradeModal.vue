@@ -176,6 +176,15 @@ const doUpgrade = async () => {
       selectedVersion === currentVersion ||
       inProgressFromServer
     "
+    :action-disabled-reason="
+      inProgressFromServer
+        ? 'A maintenance operation is already in progress on this machine.'
+        : machineLoading
+          ? 'Loading machine state...'
+          : !selectedVersion
+            ? 'Select a Talos version.'
+            : 'Select a Talos version different from the current version.'
+    "
     :loading="upgrading"
     content-class="flex max-w-xl flex-col gap-tight"
     @confirm="doUpgrade"

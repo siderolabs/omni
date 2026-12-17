@@ -15,6 +15,7 @@ import IconButton from '@/components/Button/IconButton.vue'
 import TButton from '@/components/Button/TButton.vue'
 import TCheckbox from '@/components/Checkbox/TCheckbox.vue'
 import TInput from '@/components/TInput/TInput.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import type { BackupsStatus } from '@/methods'
 import { usePermissions } from '@/methods/auth'
 
@@ -114,11 +115,20 @@ const updateBackupInterval = () => {
       <span>Interval:</span>
       <template v-if="!editingBackupConfig">
         <span class="text-content-default">{{ formatDuration({ hours }) }}</span>
-        <IconButton
-          v-if="!editingBackupConfig && !disabled"
-          icon="edit"
-          @click="startEditingBackupInterval"
-        />
+        <Tooltip
+          :description="
+            disabled
+              ? 'You do not have permission to update cluster configuration.'
+              : 'Edit backup interval'
+          "
+        >
+          <IconButton
+            icon="edit"
+            aria-label="Edit backup interval"
+            :disabled="disabled"
+            @click="startEditingBackupInterval"
+          />
+        </Tooltip>
       </template>
       <template v-else>
         <div class="w-12">

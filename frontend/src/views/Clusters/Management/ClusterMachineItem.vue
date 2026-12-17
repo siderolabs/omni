@@ -253,6 +253,14 @@ const options = computed(() => {
   })
 })
 
+const machineSetActionsDisabledReason = computed(() => {
+  if (machineSetIndex.value === undefined) return 'Assign the machine to a machine set first.'
+
+  const option = options.value?.[machineSetIndex.value]
+
+  return option?.disabled ? option.tooltip : undefined
+})
+
 const { canManageMachineConfigPatches } = usePermissions()
 
 const machinePatchID = computed(() => `cm-${item.metadata.id}`)
@@ -360,28 +368,32 @@ const onSavePatchConfig = (config: string) => {
         <MachineSetPicker v-model="machineSetIndex" :options="options" />
 
         <div class="flex items-center gap-micro">
-          <IconButton
-            :id="
-              machineSetIndex !== undefined
-                ? `extensions-${options?.[machineSetIndex]?.id}`
-                : undefined
-            "
-            class="my-auto text-content-emphasis"
-            :disabled="machineSetIndex === undefined || options?.[machineSetIndex]?.disabled"
-            :icon="systemExtensions ? 'extensions-toggle' : 'extensions'"
-            @click="createExtensionsModalOpen = true"
-          />
-          <IconButton
-            :id="machineSetIndex !== undefined ? options?.[machineSetIndex]?.id : undefined"
-            class="my-auto text-content-emphasis"
-            :disabled="machineSetIndex === undefined || options?.[machineSetIndex]?.disabled"
-            :icon="
-              machineSetNode.patches[machinePatchID] && machineSetIndex !== undefined
-                ? 'settings-toggle'
-                : 'settings'
-            "
-            @click="configPatchEditModalOpen = true"
-          />
+          <Tooltip :description="machineSetActionsDisabledReason || 'Configure extensions'">
+            <IconButton
+              :id="
+                machineSetIndex !== undefined
+                  ? `extensions-${options?.[machineSetIndex]?.id}`
+                  : undefined
+              "
+              class="my-auto text-content-emphasis"
+              :disabled="machineSetIndex === undefined || options?.[machineSetIndex]?.disabled"
+              :icon="systemExtensions ? 'extensions-toggle' : 'extensions'"
+              @click="createExtensionsModalOpen = true"
+            />
+          </Tooltip>
+          <Tooltip :description="machineSetActionsDisabledReason || 'Configure machine patch'">
+            <IconButton
+              :id="machineSetIndex !== undefined ? options?.[machineSetIndex]?.id : undefined"
+              class="my-auto text-content-emphasis"
+              :disabled="machineSetIndex === undefined || options?.[machineSetIndex]?.disabled"
+              :icon="
+                machineSetNode.patches[machinePatchID] && machineSetIndex !== undefined
+                  ? 'settings-toggle'
+                  : 'settings'
+              "
+              @click="configPatchEditModalOpen = true"
+            />
+          </Tooltip>
         </div>
       </div>
 

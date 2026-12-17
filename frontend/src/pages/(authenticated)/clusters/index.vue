@@ -22,6 +22,7 @@ import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatsItem from '@/components/Stats/StatsItem.vue'
 import TAlert from '@/components/TAlert.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { getDocsLink } from '@/methods'
 import { usePermissions } from '@/methods/auth'
 import { addLabel, selectors, useLabelRouteQuery } from '@/methods/labels'
@@ -118,14 +119,19 @@ useTitle('Clusters')
               icon="exclamation-triangle"
             />
           </PageHeader>
-          <TButton
-            is="router-link"
-            :disabled="!canCreateClusters"
-            variant="highlighted"
-            :to="{ name: 'ClusterCreate' }"
+          <Tooltip
+            :disabled="canCreateClusters"
+            description="You do not have permission to create clusters."
           >
-            Create Cluster
-          </TButton>
+            <TButton
+              is="router-link"
+              :disabled="!canCreateClusters"
+              variant="highlighted"
+              :to="{ name: 'ClusterCreate' }"
+            >
+              Create Cluster
+            </TButton>
+          </Tooltip>
         </div>
       </template>
       <template #input>

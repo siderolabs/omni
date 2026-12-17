@@ -65,6 +65,7 @@ const onConfirm = async () => {
     :cancel-label="key ? 'Close' : 'Cancel'"
     :action-label="key ? undefined : 'Next'"
     :action-disabled="!key && !providerId"
+    action-disabled-reason="Enter a provider ID."
     content-class="max-w-md"
     @confirm="onConfirm"
   >

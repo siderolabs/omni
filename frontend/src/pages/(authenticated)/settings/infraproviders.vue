@@ -121,14 +121,19 @@ useTitle('Infra Providers')
 
     <div class="flex grow flex-col gap-tight">
       <div class="flex justify-end">
-        <TButton
-          icon-position="left"
-          variant="highlighted"
-          :disabled="!canManageUsers"
-          @click="infraProviderSetupModalOpen = true"
+        <Tooltip
+          :disabled="canManageUsers"
+          description="You do not have permission to manage infrastructure providers."
         >
-          New Infra Provider Setup
-        </TButton>
+          <TButton
+            icon-position="left"
+            variant="highlighted"
+            :disabled="!canManageUsers"
+            @click="infraProviderSetupModalOpen = true"
+          >
+            New Infra Provider Setup
+          </TButton>
+        </Tooltip>
       </div>
       <TList
         :opts="{
@@ -187,22 +192,38 @@ useTitle('Infra Providers')
               </div>
 
               <div class="justify-self-end">
-                <IconButton
-                  icon="key"
-                  :disabled="!canManageUsers"
-                  @click="() => openRotateSecretKey(item.metadata.id!)"
-                />
-                <IconButton
-                  icon="delete"
-                  danger
-                  :disabled="!canManageUsers"
-                  @click="
-                    () => {
-                      infraProviderDeleteProviderId = item.metadata.id
-                      infraProviderDeleteModalOpen = true
-                    }
+                <Tooltip
+                  :description="
+                    !canManageUsers
+                      ? 'You do not have permission to manage infrastructure providers.'
+                      : 'Rotate key'
                   "
-                />
+                >
+                  <IconButton
+                    icon="key"
+                    :disabled="!canManageUsers"
+                    @click="() => openRotateSecretKey(item.metadata.id!)"
+                  />
+                </Tooltip>
+                <Tooltip
+                  :description="
+                    !canManageUsers
+                      ? 'You do not have permission to manage infrastructure providers.'
+                      : 'Delete'
+                  "
+                >
+                  <IconButton
+                    icon="delete"
+                    danger
+                    :disabled="!canManageUsers"
+                    @click="
+                      () => {
+                        infraProviderDeleteProviderId = item.metadata.id
+                        infraProviderDeleteModalOpen = true
+                      }
+                    "
+                  />
+                </Tooltip>
               </div>
             </div>
           </div>

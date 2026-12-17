@@ -38,6 +38,7 @@ import IconButton from '@/components/Button/IconButton.vue'
 import TButtonGroup from '@/components/Button/TButtonGroup.vue'
 import TCheckbox from '@/components/Checkbox/TCheckbox.vue'
 import TInput from '@/components/TInput/TInput.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { colorScheme, useTheme } from '@/methods/theme'
 
 const { diffs, withSearch } = defineProps<{
@@ -305,18 +306,38 @@ function prevMatch() {
         <TInput v-model.trim="search" title="Search" class="grow" @keydown.enter="nextMatch" />
 
         <div class="flex gap-micro">
-          <IconButton
-            :disabled="!matchedLines.length"
-            icon="chevron-up"
-            aria-label="Previous match"
-            @click="prevMatch"
-          />
-          <IconButton
-            :disabled="!matchedLines.length"
-            icon="chevron-down"
-            aria-label="Next match"
-            @click="nextMatch"
-          />
+          <Tooltip
+            :description="
+              !matchedLines.length
+                ? search
+                  ? 'No matching lines.'
+                  : 'Enter a search query.'
+                : 'Previous match'
+            "
+          >
+            <IconButton
+              :disabled="!matchedLines.length"
+              icon="chevron-up"
+              aria-label="Previous match"
+              @click="prevMatch"
+            />
+          </Tooltip>
+          <Tooltip
+            :description="
+              !matchedLines.length
+                ? search
+                  ? 'No matching lines.'
+                  : 'Enter a search query.'
+                : 'Next match'
+            "
+          >
+            <IconButton
+              :disabled="!matchedLines.length"
+              icon="chevron-down"
+              aria-label="Next match"
+              @click="nextMatch"
+            />
+          </Tooltip>
         </div>
       </template>
 

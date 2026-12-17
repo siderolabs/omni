@@ -38,6 +38,7 @@ const deleteToken = async () => {
     :title="`Delete the token ${token} ?`"
     action-label="Delete"
     :disabled="!isReady"
+    disabled-reason="Checking token usage..."
     @confirm="deleteToken"
   >
     <JoinTokenWarnings :id="token" class="mb-tight flex-1" @ready="isReady = true" />

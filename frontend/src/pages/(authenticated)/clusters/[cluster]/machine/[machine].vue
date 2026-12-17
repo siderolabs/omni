@@ -107,14 +107,30 @@ const tabs = computed<MachinePageTab[]>(() => [
   {
     name: 'Configuration',
     pages: [
-      { name: 'Current', route: 'NodeConfig', disabled: !canReadMachineConfig.value },
-      { name: 'Patches', route: 'NodePatches', disabled: !canReadConfigPatches.value },
+      {
+        name: 'Current',
+        route: 'NodeConfig',
+        disabled: !canReadMachineConfig.value,
+        disabledReason: 'You do not have permission to view machine configuration.',
+      },
+      {
+        name: 'Patches',
+        route: 'NodePatches',
+        disabled: !canReadConfigPatches.value,
+        disabledReason: 'You do not have permission to view config patches.',
+      },
       {
         name: 'Pending Updates',
         route: 'NodePendingUpdates',
         disabled: !canReadMachinePendingUpdates.value,
+        disabledReason: 'You do not have permission to view pending machine updates.',
       },
-      { name: 'Change History', route: 'NodeConfigDiffs', disabled: !canReadMachineConfig.value },
+      {
+        name: 'Change History',
+        route: 'NodeConfigDiffs',
+        disabled: !canReadMachineConfig.value,
+        disabledReason: 'You do not have permission to view machine configuration.',
+      },
     ],
   },
   {

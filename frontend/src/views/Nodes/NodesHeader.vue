@@ -27,6 +27,7 @@ import NodeRebootModal from '@/components/Modals/NodeRebootModal.vue'
 import NodeRemoveCancelModal from '@/components/Modals/NodeRemoveCancelModal.vue'
 import NodeRemoveModal from '@/components/Modals/NodeRemoveModal.vue'
 import NodeShutdownModal from '@/components/Modals/NodeShutdownModal.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { useClusterPermissions } from '@/methods/auth'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 import NodePowerOn from '@/views/Modals/NodePowerOn.vue'
@@ -75,6 +76,7 @@ interface Action {
   label: string
   icon: IconType
   disabled: boolean
+  disabledReason?: string
   danger?: boolean
   run(): void
 }
@@ -93,18 +95,21 @@ const actions = computed(() =>
           label: 'Power on',
           icon: 'power',
           disabled: !canRebootMachines.value,
+          disabledReason: 'You do not have permission to power on machines in this cluster.',
           run: () => (powerOnModalOpen.value = true),
         },
       !isOff.value && {
         label: 'Shut down',
         icon: 'power',
         disabled: !canRebootMachines.value,
+        disabledReason: 'You do not have permission to shut down machines in this cluster.',
         run: () => (nodeShutdownModalOpen.value = true),
       },
       !isOff.value && {
         label: 'Reboot',
         icon: 'arrow-path-circle',
         disabled: !canRebootMachines.value,
+        disabledReason: 'You do not have permission to reboot machines in this cluster.',
         run: () => (nodeRebootModalOpen.value = true),
       },
       machineSetNode.value
@@ -112,6 +117,7 @@ const actions = computed(() =>
             label: 'Remove',
             icon: 'delete',
             disabled: !canRemoveMachines.value,
+            disabledReason: 'You do not have permission to remove machines from this cluster.',
             danger: true,
             run: () => (nodeRemoveModalOpen.value = true),
           }
@@ -119,6 +125,7 @@ const actions = computed(() =>
             label: 'Cancel remove',
             icon: 'rollback',
             disabled: !canAddClusterMachines.value,
+            disabledReason: 'You do not have permission to add machines to this cluster.',
             run: () => (nodeRemoveCancelModalOpen.value = true),
           },
     ] satisfies (Action | false)[]
@@ -141,6 +148,7 @@ const actions = computed(() =>
             :icon="action.icon"
             :danger="action.danger"
             :disabled="action.disabled"
+            :disabled-reason="action.disabledReason"
             @select="action.run"
           >
             {{ action.label }}
@@ -150,22 +158,27 @@ const actions = computed(() =>
     </NodesBreadcrumbs>
 
     <div class="flex max-sm:hidden">
-      <TButton
+      <Tooltip
         v-for="action in actions"
         :key="action.label"
-        class="header-button"
-        :class="[
-          action.danger &&
-            'text-status-danger-text hover:text-status-danger-text active:text-status-danger-text',
-        ]"
-        :icon="action.icon"
-        icon-position="left"
-        variant="secondary"
-        :disabled="action.disabled"
-        @click="action.run"
+        :disabled="!action.disabled"
+        :description="action.disabledReason"
       >
-        {{ action.label }}
-      </TButton>
+        <TButton
+          class="header-button"
+          :class="[
+            action.danger &&
+              'enabled:text-status-danger-text enabled:hover:text-status-danger-text enabled:active:text-status-danger-text',
+          ]"
+          :icon="action.icon"
+          icon-position="left"
+          variant="secondary"
+          :disabled="action.disabled"
+          @click="action.run"
+        >
+          {{ action.label }}
+        </TButton>
+      </Tooltip>
     </div>
 
     <NodePowerOn v-model:open="powerOnModalOpen" :cluster-id="clusterId" :machine-id="machineId" />

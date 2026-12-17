@@ -241,7 +241,7 @@ const canUseLifecycleUpgrade = computed(() => {
           <Tooltip v-if="canAccessMaintenanceNodes" :description="maintenanceUpdateDescription">
             <button
               :disabled="!canDoMaintenanceUpdate"
-              class="flex items-center gap-tight rounded-md px-tight py-micro text-xs font-medium whitespace-nowrap text-content-secondary hover:not-disabled:bg-surface-hover hover:not-disabled:text-content-emphasis disabled:text-content-disabled"
+              class="flex items-center gap-tight rounded-md px-tight py-micro text-xs font-medium whitespace-nowrap text-content-secondary hover:not-disabled:bg-surface-hover hover:not-disabled:text-content-emphasis disabled:cursor-not-allowed disabled:text-content-disabled"
               @click="
                 canUseLifecycleUpgrade
                   ? $emit('openMaintenanceUpgrade', machine.metadata.id!)
@@ -258,6 +258,7 @@ const canUseLifecycleUpgrade = computed(() => {
               v-if="canShowMaintenanceInstall"
               icon="upgrade"
               :disabled="operationInProgress"
+              disabled-reason="A maintenance operation is already in progress on this machine."
               @select="$emit('openMaintenanceInstall', machine.metadata.id!)"
             >
               Install Talos
@@ -266,6 +267,7 @@ const canUseLifecycleUpgrade = computed(() => {
             <TActionsBoxItem
               icon="settings"
               :disabled="!canReadMachineConfigPatches"
+              disabled-reason="You do not have permission to view machine config patches."
               @select="
                 $router.push({
                   name: 'MachineConfigPatches',
@@ -279,6 +281,7 @@ const canUseLifecycleUpgrade = computed(() => {
             <TActionsBoxItem
               icon="settings"
               :disabled="!canManageKernelArgs"
+              disabled-reason="You do not have permission to manage kernel arguments."
               @select="
                 $router.push({
                   name: 'MachineKernelArgs',
@@ -299,6 +302,7 @@ const canUseLifecycleUpgrade = computed(() => {
               icon="delete"
               danger
               :disabled="!canRemoveMachines"
+              disabled-reason="You do not have permission to delete machines."
               @select="
                 $emit(
                   'openMachineDelete',

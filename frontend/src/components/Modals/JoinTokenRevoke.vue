@@ -38,6 +38,7 @@ const revoke = async () => {
     :title="`Revoke the token ${token} ?`"
     action-label="Revoke"
     :disabled="!isReady"
+    disabled-reason="Checking token usage..."
     @confirm="revoke"
   >
     <JoinTokenWarnings :id="token" class="mb-tight flex-1" @ready="isReady = true" />

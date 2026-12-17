@@ -213,6 +213,7 @@ const { canDownloadSupportBundle } = useClusterPermissions(computed(() => cluste
     :cancel-label="closeText"
     :action-label="downloadedURL ? 'Save' : 'Download'"
     :action-disabled="!canDownloadSupportBundle"
+    action-disabled-reason="You do not have permission to download support bundles."
     :loading="downloading"
     @confirm="confirm"
   >

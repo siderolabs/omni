@@ -21,6 +21,7 @@ import {
 
 import TButton from '@/components/Button/TButton.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { cn } from '@/methods/utils'
 
 const props = withDefaults(
@@ -30,6 +31,7 @@ const props = withDefaults(
       actionLabel?: string
       loading?: boolean
       disabled?: boolean
+      disabledReason?: string
       contentClass?: string
     }
   >(),
@@ -47,6 +49,7 @@ const alertDialogRootProps = reactiveOmit(
   'actionLabel',
   'loading',
   'disabled',
+  'disabledReason',
   'contentClass',
 )
 const forwarded = useForwardPropsEmits(alertDialogRootProps, emit)
@@ -78,10 +81,16 @@ const forwarded = useForwardPropsEmits(alertDialogRootProps, emit)
             <TButton variant="secondary">Cancel</TButton>
           </AlertDialogCancel>
 
-          <TButton :disabled="loading || disabled" variant="highlighted" @click="$emit('confirm')">
-            <TSpinner v-if="loading" class="size-5" />
-            <template v-else>{{ actionLabel }}</template>
-          </TButton>
+          <Tooltip :disabled="!disabled" :description="disabledReason">
+            <TButton
+              :disabled="loading || disabled"
+              variant="highlighted"
+              @click="$emit('confirm')"
+            >
+              <TSpinner v-if="loading" class="size-5" />
+              <template v-else>{{ actionLabel }}</template>
+            </TButton>
+          </Tooltip>
         </div>
       </AlertDialogContent>
     </AlertDialogPortal>

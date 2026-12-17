@@ -27,6 +27,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
 import TAlert from '@/components/TAlert.vue'
 import TInput from '@/components/TInput/TInput.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { getDocsLink } from '@/methods'
 import { usePermissions } from '@/methods/auth'
 import { useTitle } from '@/methods/title'
@@ -253,10 +254,24 @@ useTitle('Backup Storage')
             @update:model-value="(value) => (s3Spec.session_token = value)"
           />
           <div class="flex gap-tight place-self-end">
-            <TButton :disabled="!canManageBackupStore" @click="resetConfig">Reset</TButton>
-            <TButton :disabled="!canManageBackupStore" variant="highlighted" @click="updateConfig">
-              Save
-            </TButton>
+            <Tooltip
+              :disabled="canManageBackupStore"
+              description="You do not have permission to manage backup storage."
+            >
+              <TButton :disabled="!canManageBackupStore" @click="resetConfig">Reset</TButton>
+            </Tooltip>
+            <Tooltip
+              :disabled="canManageBackupStore"
+              description="You do not have permission to manage backup storage."
+            >
+              <TButton
+                :disabled="!canManageBackupStore"
+                variant="highlighted"
+                @click="updateConfig"
+              >
+                Save
+              </TButton>
+            </Tooltip>
           </div>
         </template>
       </div>

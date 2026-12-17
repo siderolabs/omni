@@ -61,6 +61,15 @@ const {
 } = defineProps<Props & (ButtonProps | AnchorProps | RLink)>()
 const attrs = useAttrs()
 
+// Browsers drop real clicks on a disabled <button>, but not synthetic ones or, in some
+// browsers, clicks on its children: stop those from reaching click handlers and parent rows.
+const stopWhenDisabled = (event: MouseEvent) => {
+  if (!disabled) return
+
+  event.preventDefault()
+  event.stopImmediatePropagation()
+}
+
 const dynamicProps = computed(() => {
   // <a> does not support disabled, so we force <button> in that case
   if (!disabled) {
@@ -96,6 +105,7 @@ const dynamicProps = computed(() => {
         $props.class,
       )
     "
+    @click.capture="stopWhenDisabled"
   >
     <span v-if="$slots.default" class="truncate">
       <slot />

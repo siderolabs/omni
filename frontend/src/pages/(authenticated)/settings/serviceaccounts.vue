@@ -24,6 +24,7 @@ import TSelectList from '@/components/SelectList/TSelectList.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
 import TAlert from '@/components/TAlert.vue'
 import TInput from '@/components/TInput/TInput.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { usePermissions } from '@/methods/auth'
 import { useResourcePagination } from '@/methods/resource/useResourcePagination'
 import { useResourceSearch } from '@/methods/resource/useResourceSearch'
@@ -125,15 +126,20 @@ const getLastActive = (serviceAcc: Resource<ServiceAccountStatusSpec>) => {
 
     <div class="flex grow flex-col gap-tight">
       <div class="flex justify-end">
-        <TButton
-          icon="plus"
-          icon-position="left"
-          variant="highlighted"
-          :disabled="!canManageUsers"
-          @click="serviceAccCreateModalOpen = true"
+        <Tooltip
+          :disabled="canManageUsers"
+          description="You do not have permission to manage service accounts."
         >
-          Create Service Account
-        </TButton>
+          <TButton
+            icon="plus"
+            icon-position="left"
+            variant="highlighted"
+            :disabled="!canManageUsers"
+            @click="serviceAccCreateModalOpen = true"
+          >
+            Create Service Account
+          </TButton>
+        </Tooltip>
       </div>
 
       <TInput v-model="filterValue" icon="search" />

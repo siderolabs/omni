@@ -88,6 +88,9 @@ const handleRoleUpdate = async () => {
     :title="`Edit ${object}`"
     :action-label="`Update ${object}`"
     :action-disabled="!role || !userId || !canManageUsers"
+    :action-disabled-reason="
+      !canManageUsers ? 'You do not have permission to manage users.' : 'Select a role.'
+    "
     :loading="isEditing"
     @confirm="handleRoleUpdate"
   >

@@ -24,6 +24,7 @@ import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
 import TAlert from '@/components/TAlert.vue'
 import TInput from '@/components/TInput/TInput.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { downloadFile } from '@/methods'
 import { useResourceGet } from '@/methods/useResourceGet'
 import { useResourceList } from '@/methods/useResourceList'
@@ -175,8 +176,12 @@ const tableHeaders = ['ID', 'Phase', 'Version', 'Owner', 'Updated']
         />
       </div>
       <div class="flex gap-tight">
-        <TButton :disabled="!items.length" @click="exportResources('yaml')">Export YAML</TButton>
-        <TButton :disabled="!items.length" @click="exportResources('json')">Export JSON</TButton>
+        <Tooltip :disabled="items.length > 0" description="No resources to export.">
+          <TButton :disabled="!items.length" @click="exportResources('yaml')">Export YAML</TButton>
+        </Tooltip>
+        <Tooltip :disabled="items.length > 0" description="No resources to export.">
+          <TButton :disabled="!items.length" @click="exportResources('json')">Export JSON</TButton>
+        </Tooltip>
       </div>
     </div>
 
@@ -193,15 +198,11 @@ const tableHeaders = ['ID', 'Phase', 'Version', 'Owner', 'Updated']
 
     <div class="mb-compact flex flex-wrap gap-tight">
       <TInput v-model="searchInput" class="grow" icon="search" title="Search" />
-      <TButton
-        v-if="isVirtual"
-        icon="arrow-path"
-        icon-position="left"
-        :disabled="loading"
-        @click="refresh"
-      >
-        Refresh
-      </TButton>
+      <Tooltip v-if="isVirtual" :disabled="!loading" description="Loading resources...">
+        <TButton icon="arrow-path" icon-position="left" :disabled="loading" @click="refresh">
+          Refresh
+        </TButton>
+      </Tooltip>
     </div>
 
     <!-- The side panel only shares space with the table, the header above stays full width -->

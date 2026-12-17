@@ -58,7 +58,10 @@ const {
   canAddClusterMachines,
   canRemoveClusterMachines,
   canManageClusterFeatures,
+  canReadConfigPatches,
 } = useClusterPermissions(computed(() => item.metadata.id))
+
+const kind = computed(() => clusterKind(item))
 
 const kubernetesEnabled = computed(() => clusterRunsKubernetes(item))
 
@@ -149,14 +152,21 @@ const { data: features } = useFeatures()
 
         <TActionsBox aria-label="cluster actions">
           <TActionsBoxItem
-            v-if="canAddClusterMachines"
             icon="nodes"
+            :disabled="!canAddClusterMachines || locked"
+            :disabled-reason="
+              locked
+                ? `${kind} scaling is disabled when the ${kind.toLowerCase()} is locked.`
+                : `You do not have permission to scale this ${kind.toLowerCase()}.`
+            "
             @select="$router.push({ name: 'ClusterScale', params: { cluster: item.metadata.id! } })"
           >
             Cluster Scaling
           </TActionsBoxItem>
           <TActionsBoxItem
             icon="settings"
+            :disabled="!canReadConfigPatches"
+            disabled-reason="You do not have permission to view config patches."
             @select="
               $router.push({
                 name: 'ClusterConfigPatches',
@@ -175,25 +185,33 @@ const { data: features } = useFeatures()
             Open Dashboard
           </TActionsBoxItem>
           <TActionsBoxItem
-            v-if="kubernetesEnabled && canDownloadKubeconfig"
+            v-if="kubernetesEnabled"
             icon="kube-config"
+            :disabled="!canDownloadKubeconfig"
+            disabled-reason="You do not have permission to download kubeconfig."
             @select="downloadKubeconfig(item.metadata.id!)"
           >
             Download
             <code>kubeconfig</code>
           </TActionsBoxItem>
           <TActionsBoxItem
-            v-if="canDownloadTalosconfig"
             icon="talos-config"
+            :disabled="!canDownloadTalosconfig"
+            disabled-reason="You do not have permission to download talosconfig."
             @select="downloadTalosconfig(item.metadata.id, features?.spec.account?.name)"
           >
             Download
             <code>talosconfig</code>
           </TActionsBoxItem>
           <TActionsBoxItem
-            v-if="canRemoveClusterMachines"
             icon="delete"
             danger
+            :disabled="!canRemoveClusterMachines || locked"
+            :disabled-reason="
+              locked
+                ? `${kind} deletion is disabled when the ${kind.toLowerCase()} is locked.`
+                : `You do not have permission to destroy this ${kind.toLowerCase()}.`
+            "
             aria-haspopup="dialog"
             @select="clusterDestroyDialogOpen = true"
           >

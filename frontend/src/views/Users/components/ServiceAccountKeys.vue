@@ -79,22 +79,21 @@ const sortedKeys = computed(() =>
 
       <div class="flex items-center justify-end">
         <Tooltip
-          v-if="canRevoke"
           :description="
-            sortedKeys.length > 1
-              ? 'Revoke key'
-              : 'The last key cannot be revoked, delete the service account instead'
+            !canRevoke
+              ? 'You do not have permission to manage service accounts.'
+              : sortedKeys.length <= 1
+                ? 'The last key cannot be revoked. Delete the service account instead.'
+                : 'Revoke key'
           "
         >
-          <span class="inline-flex">
-            <IconButton
-              icon="delete"
-              class="hover:text-status-danger-text"
-              aria-label="Revoke key"
-              :disabled="sortedKeys.length <= 1"
-              @click="emit('revoke', key.id!)"
-            />
-          </span>
+          <IconButton
+            icon="delete"
+            danger
+            aria-label="Revoke key"
+            :disabled="!canRevoke || sortedKeys.length <= 1"
+            @click="emit('revoke', key.id!)"
+          />
         </Tooltip>
       </div>
     </div>

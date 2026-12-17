@@ -82,6 +82,11 @@ async function onConfirm() {
     action-label="Restore machine"
     :loading="clusterMachineLoading || isRestoring"
     :disabled="!canRestore || isRestoring || !!clusterMachineErr"
+    :disabled-reason="
+      clusterMachineErr
+        ? 'Failed to load machine status.'
+        : 'Restoring the machine is not possible at this stage.'
+    "
     @confirm="onConfirm"
   >
     <template #description>Machine {{ nodeName }}</template>

@@ -11,6 +11,7 @@ import { VulnerabilityReportFormat } from '@/api/omni/imagefactory/imagefactory.
 import { PlatformConfigSpecArch } from '@/api/omni/specs/virtual.pb'
 import TButton from '@/components/Button/TButton.vue'
 import Modal from '@/components/Modals/Modal.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { showError } from '@/notification'
 import SeverityBadges from '@/views/ClusterSecurity/components/SeverityBadges.vue'
 import VulnerabilityList from '@/views/ClusterSecurity/components/VulnerabilityList.vue'
@@ -89,29 +90,33 @@ async function downloadReport(filename: VulnerabilityReportFormat) {
         Supply chain
         <ul class="flex gap-tight">
           <li>
-            <TButton
-              size="sm"
-              class="max-w-max"
-              :icon="isDownloadingSbom ? 'loading' : 'arrow-down-tray'"
-              icon-position="left"
-              :disabled="isDownloadingSbom"
-              @click="downloadSbom"
-            >
-              SBOM
-            </TButton>
+            <Tooltip :disabled="!isDownloadingSbom" description="Download in progress.">
+              <TButton
+                size="sm"
+                class="max-w-max"
+                :icon="isDownloadingSbom ? 'loading' : 'arrow-down-tray'"
+                icon-position="left"
+                :disabled="isDownloadingSbom"
+                @click="downloadSbom"
+              >
+                SBOM
+              </TButton>
+            </Tooltip>
           </li>
 
           <li>
-            <TButton
-              size="sm"
-              class="max-w-max"
-              :icon="isDownloadingVEX ? 'loading' : 'arrow-down-tray'"
-              icon-position="left"
-              :disabled="isDownloadingVEX"
-              @click="downloadVEX"
-            >
-              VEX
-            </TButton>
+            <Tooltip :disabled="!isDownloadingVEX" description="Download in progress.">
+              <TButton
+                size="sm"
+                class="max-w-max"
+                :icon="isDownloadingVEX ? 'loading' : 'arrow-down-tray'"
+                icon-position="left"
+                :disabled="isDownloadingVEX"
+                @click="downloadVEX"
+              >
+                VEX
+              </TButton>
+            </Tooltip>
           </li>
         </ul>
       </div>
@@ -128,15 +133,17 @@ async function downloadReport(filename: VulnerabilityReportFormat) {
             ]"
             :key="label"
           >
-            <TButton
-              size="sm"
-              :icon="isDownloadingReport[filename] ? 'loading' : 'arrow-down-tray'"
-              icon-position="left"
-              :disabled="isDownloadingReport[filename]"
-              @click="downloadReport(filename)"
-            >
-              {{ label }}
-            </TButton>
+            <Tooltip :disabled="!isDownloadingReport[filename]" description="Download in progress.">
+              <TButton
+                size="sm"
+                :icon="isDownloadingReport[filename] ? 'loading' : 'arrow-down-tray'"
+                icon-position="left"
+                :disabled="isDownloadingReport[filename]"
+                @click="downloadReport(filename)"
+              >
+                {{ label }}
+              </TButton>
+            </Tooltip>
           </li>
         </ul>
       </div>

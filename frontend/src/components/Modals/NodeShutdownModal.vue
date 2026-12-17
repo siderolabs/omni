@@ -57,6 +57,7 @@ async function shutdown() {
     action-label="Shut down"
     :loading="isShuttingDown"
     :disabled="!canRebootMachines"
+    disabled-reason="You do not have permission to shut down machines in this cluster."
     @confirm="shutdown"
   >
     <template #description>Machine {{ nodeName }}</template>

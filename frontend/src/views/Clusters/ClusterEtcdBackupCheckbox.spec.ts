@@ -3,7 +3,7 @@
 // Use of this software is governed by the Business Source License
 // included in the LICENSE file.
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { expect, test } from 'vitest'
 
 import ClusterEtcdBackupCheckbox from './ClusterEtcdBackupCheckbox.vue'
@@ -32,7 +32,7 @@ test('lets the interval preview be edited to a different value', async () => {
   expect(input).toHaveValue(5)
 })
 
-test('disables the checkbox and hides the interval edit button when disabled', () => {
+test('disables the checkbox and interval edit button with a reason when disabled', async () => {
   render(ClusterEtcdBackupCheckbox, {
     props: {
       backupStatus,
@@ -42,5 +42,14 @@ test('disables the checkbox and hides the interval edit button when disabled', (
   })
 
   expect(screen.getByRole('checkbox')).toBeDisabled()
-  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+
+  const editButton = screen.getByRole('button', { name: 'Edit backup interval' })
+
+  expect(editButton).toBeDisabled()
+
+  await fireEvent.pointerMove(editButton)
+
+  expect(
+    await screen.findAllByText('You do not have permission to update cluster configuration.'),
+  ).not.toHaveLength(0)
 })

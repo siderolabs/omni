@@ -36,6 +36,7 @@ import type { StatusAppearance } from '@/components/Status/StatusPill.vue'
 import StatusPill from '@/components/Status/StatusPill.vue'
 import TAlert from '@/components/TAlert.vue'
 import TInput from '@/components/TInput/TInput.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { useClusterPermissions } from '@/methods/auth'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 import UpdateExtensionsModal from '@/views/Machines/components/UpdateExtensionsModal.vue'
@@ -218,13 +219,22 @@ const extensionsLevel = computed(() => {
       v-if="!readOnly"
       class="flex h-16 shrink-0 items-center justify-end border-t border-border-strong bg-surface-chrome px-section"
     >
-      <TButton
-        variant="highlighted"
-        :disabled="!canManageMachineConfig || invalidSchematic"
-        @click="updateExtensionsModalOpen = true"
+      <Tooltip
+        :disabled="canManageMachineConfig && !invalidSchematic"
+        :description="
+          !canManageMachineConfig
+            ? 'You do not have permission to update machine configuration.'
+            : 'Extensions cannot be managed on machines that were not provisioned from Image Factory.'
+        "
       >
-        Update Extensions
-      </TButton>
+        <TButton
+          variant="highlighted"
+          :disabled="!canManageMachineConfig || invalidSchematic"
+          @click="updateExtensionsModalOpen = true"
+        >
+          Update Extensions
+        </TButton>
+      </Tooltip>
     </div>
 
     <UpdateExtensionsModal

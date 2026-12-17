@@ -19,6 +19,7 @@ import TButton from '@/components/Button/TButton.vue'
 import TList from '@/components/List/TList.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { AuthType, authType } from '@/methods'
 import { usePermissions } from '@/methods/auth'
 import { relativeISO } from '@/methods/time'
@@ -51,15 +52,24 @@ useTitle('Users')
 
     <div class="flex grow flex-col gap-tight">
       <div class="flex justify-end">
-        <TButton
-          icon="user-plus"
-          icon-position="left"
-          variant="highlighted"
-          :disabled="!canManageUsers || authType === AuthType.SAML"
-          @click="useCreateModalOpen = true"
+        <Tooltip
+          :disabled="canManageUsers && authType !== AuthType.SAML"
+          :description="
+            !canManageUsers
+              ? 'You do not have permission to manage users.'
+              : 'Users cannot be added manually when SAML authentication is enabled.'
+          "
         >
-          Add User
-        </TButton>
+          <TButton
+            icon="user-plus"
+            icon-position="left"
+            variant="highlighted"
+            :disabled="!canManageUsers || authType === AuthType.SAML"
+            @click="useCreateModalOpen = true"
+          >
+            Add User
+          </TButton>
+        </Tooltip>
       </div>
       <TList
         :opts="{

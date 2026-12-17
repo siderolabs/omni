@@ -76,6 +76,7 @@ async function reboot() {
     action-label="Reboot"
     :loading="isRebooting"
     :disabled="!canRebootMachines"
+    disabled-reason="You do not have permission to reboot machines in this cluster."
     @confirm="reboot"
   >
     <template #description>Machine {{ nodeName }}</template>

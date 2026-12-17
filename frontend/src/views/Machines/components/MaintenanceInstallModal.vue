@@ -208,6 +208,17 @@ const doInstall = async () => {
       !Object.keys(installVersions).length ||
       inProgressFromServer
     "
+    :action-disabled-reason="
+      inProgressFromServer
+        ? 'A maintenance operation is already in progress on this machine.'
+        : machineLoading
+          ? 'Loading machine state...'
+          : !Object.keys(installVersions).length
+            ? 'No installable Talos versions found.'
+            : !selectedVersion
+              ? 'Select a Talos version.'
+              : 'Select an install disk.'
+    "
     :loading="installing"
     content-class="flex max-w-xl flex-col gap-tight"
     @confirm="doInstall"

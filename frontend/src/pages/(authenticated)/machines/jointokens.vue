@@ -33,6 +33,7 @@ import JoinTokenRevoke from '@/components/Modals/JoinTokenRevoke.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TStatus from '@/components/Status/TStatus.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { TCommonStatuses } from '@/constants'
 import { downloadMachineJoinConfig, getKernelArgs } from '@/methods'
 import { unrevokeJoinToken, usePermissions } from '@/methods/auth'
@@ -118,15 +119,20 @@ useTitle(['Machines', 'Join Tokens'])
       <PageHeader title="Machine Join Tokens" class="flex-1" />
     </div>
     <div class="flex justify-end">
-      <TButton
-        icon="plus"
-        icon-position="left"
-        variant="highlighted"
-        :disabled="!canManageJoinTokens"
-        @click="createTokenModalOpen = true"
+      <Tooltip
+        :disabled="canManageJoinTokens"
+        description="You do not have permission to manage join tokens."
       >
-        Create Join Token
-      </TButton>
+        <TButton
+          icon="plus"
+          icon-position="left"
+          variant="highlighted"
+          :disabled="!canManageJoinTokens"
+          @click="createTokenModalOpen = true"
+        >
+          Create Join Token
+        </TButton>
+      </Tooltip>
     </div>
     <TList
       :opts="{
@@ -178,6 +184,7 @@ useTitle(['Machines', 'Join Tokens'])
                 <TActionsBoxItem
                   icon="copy"
                   :disabled="!canReadJoinTokens"
+                  disabled-reason="You do not have permission to view join tokens."
                   @select="() => copyValue(item.metadata.id!)"
                 >
                   Copy Token
@@ -185,6 +192,7 @@ useTitle(['Machines', 'Join Tokens'])
                 <TActionsBoxItem
                   icon="copy"
                   :disabled="!canReadJoinTokens"
+                  disabled-reason="You do not have permission to view join tokens."
                   @select="() => copyKernelParams(item.metadata.id!)"
                 >
                   Copy Kernel Params
@@ -192,6 +200,7 @@ useTitle(['Machines', 'Join Tokens'])
                 <TActionsBoxItem
                   icon="long-arrow-down"
                   :disabled="!canReadJoinTokens"
+                  disabled-reason="You do not have permission to view join tokens."
                   @select="() => getMachineJoinConfig(item.metadata.id!)"
                 >
                   Download Machine Join Config
@@ -201,6 +210,7 @@ useTitle(['Machines', 'Join Tokens'])
                   v-if="!item.spec.is_default"
                   icon="check"
                   :disabled="!canManageJoinTokens"
+                  disabled-reason="You do not have permission to manage join tokens."
                   @select="() => makeDefault(item.metadata.id!)"
                 >
                   Make Default
@@ -210,6 +220,7 @@ useTitle(['Machines', 'Join Tokens'])
                   icon="x-circle"
                   danger
                   :disabled="!canManageJoinTokens"
+                  disabled-reason="You do not have permission to manage join tokens."
                   @select="() => openRevokeToken(item.metadata.id!)"
                 >
                   Revoke
@@ -219,6 +230,7 @@ useTitle(['Machines', 'Join Tokens'])
                 <TActionsBoxItem
                   icon="reset"
                   :disabled="!canManageJoinTokens"
+                  disabled-reason="You do not have permission to manage join tokens."
                   @select="unrevokeJoinToken(item.metadata.id!)"
                 >
                   Unrevoke
@@ -227,6 +239,7 @@ useTitle(['Machines', 'Join Tokens'])
                   icon="delete"
                   danger
                   :disabled="!canManageJoinTokens"
+                  disabled-reason="You do not have permission to manage join tokens."
                   @select="() => openDeleteToken(item.metadata.id!)"
                 >
                   Delete

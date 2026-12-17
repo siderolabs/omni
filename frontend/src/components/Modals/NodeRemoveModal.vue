@@ -203,6 +203,7 @@ async function onConfirm() {
     title="Remove machine"
     action-label="Remove"
     :disabled="!!clusterMachineStatusErr || !!machineSetNodesErr"
+    disabled-reason="Cannot remove the machine because its status failed to load."
     :loading="clusterMachineStatusLoading || machineSetNodesLoading || isRemoving"
     @confirm="onConfirm"
   >

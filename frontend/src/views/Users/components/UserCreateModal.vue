@@ -57,6 +57,11 @@ const handleUserCreate = async () => {
     title="Create User"
     action-label="Create User"
     :action-disabled="!identity || (!canManageUsers && authType !== AuthType.SAML)"
+    :action-disabled-reason="
+      !canManageUsers && authType !== AuthType.SAML
+        ? 'You do not have permission to manage users.'
+        : 'Enter a user email.'
+    "
     :loading="isCreating"
     @confirm="handleUserCreate"
   >

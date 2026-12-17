@@ -36,6 +36,7 @@ import TSelectList from '@/components/SelectList/TSelectList.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
 import StatsItem from '@/components/Stats/StatsItem.vue'
 import TAlert from '@/components/TAlert.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { getDocsLink } from '@/methods'
 import { usePermissions } from '@/methods/auth'
 import { addLabel, selectors as labelsToSelectors, useLabelRouteQuery } from '@/methods/labels'
@@ -222,6 +223,8 @@ function deleteMachines() {
 }
 
 const selectedMachines = ref<Map<string, Resource<MachineStatusLinkSpec>>>(new Map())
+const deleteDisabled = computed(() => !canRemoveMachines.value || !selectedMachines.value.size)
+
 function updateSelected(machine: Resource<MachineStatusLinkSpec>, v?: boolean) {
   const id = machine.metadata.id ?? ''
 
@@ -289,14 +292,23 @@ watch(currentPage, () => (sidePanelOpen.value = false))
         <div class="flex justify-between gap-tight">
           <div class="grow">
             <div class="flex w-full flex-wrap items-center justify-between gap-tight">
-              <TButton
-                variant="primary"
-                icon="delete"
-                :disabled="!canRemoveMachines || !selectedMachines.size"
-                @click="deleteMachines"
+              <Tooltip
+                :disabled="!deleteDisabled"
+                :description="
+                  !canRemoveMachines
+                    ? 'You do not have permission to delete machines.'
+                    : 'Select at least one machine.'
+                "
               >
-                <span class="contents max-md:hidden">Delete selected</span>
-              </TButton>
+                <TButton
+                  variant="primary"
+                  icon="delete"
+                  :disabled="deleteDisabled"
+                  @click="deleteMachines"
+                >
+                  <span class="contents max-md:hidden">Delete selected</span>
+                </TButton>
+              </Tooltip>
 
               <span class="flex items-center gap-micro text-xs">
                 Display
@@ -354,15 +366,20 @@ watch(currentPage, () => (sidePanelOpen.value = false))
             >
               <div class="flex gap-micro">
                 Download and boot the
-                <TButton
-                  is="router-link"
-                  :disabled="!canReadInstallationMedia"
-                  :to="{ name: 'InstallationMedia' }"
-                  variant="subtle"
-                  size="xs"
+                <Tooltip
+                  :disabled="canReadInstallationMedia"
+                  description="You do not have permission to view installation media."
                 >
-                  installation media
-                </TButton>
+                  <TButton
+                    is="router-link"
+                    :disabled="!canReadInstallationMedia"
+                    :to="{ name: 'InstallationMedia' }"
+                    variant="subtle"
+                    size="xs"
+                  >
+                    installation media
+                  </TButton>
+                </Tooltip>
                 to connect machines to your Omni instance.
               </div>
             </TAlert>

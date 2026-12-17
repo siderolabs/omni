@@ -17,7 +17,7 @@ import NodeRebootModal from '@/components/Modals/NodeRebootModal.vue'
 import NodeRemoveCancelModal from '@/components/Modals/NodeRemoveCancelModal.vue'
 import NodeRemoveModal from '@/components/Modals/NodeRemoveModal.vue'
 import NodeShutdownModal from '@/components/Modals/NodeShutdownModal.vue'
-import { useClusterPermissions } from '@/methods/auth'
+import { useClusterPermissions, usePermissions } from '@/methods/auth'
 
 const { copy } = useClipboard()
 
@@ -32,6 +32,7 @@ const nodeRebootModalOpen = ref(false)
 const nodeRemoveModalOpen = ref(false)
 const nodeRemoveCancelModalOpen = ref(false)
 
+const { canReadMachineLogs } = usePermissions()
 const { canRebootMachines, canAddClusterMachines, canRemoveMachines } = useClusterPermissions(
   () => clusterName,
 )
@@ -45,6 +46,8 @@ const copyMachineID = () => {
   <TActionsBox v-bind="$attrs">
     <TActionsBoxItem
       icon="log"
+      :disabled="!canReadMachineLogs"
+      disabled-reason="You do not have permission to view machine logs."
       @select="
         $router.push({
           name: 'MachineLogs',
@@ -55,30 +58,41 @@ const copyMachineID = () => {
       Logs
     </TActionsBoxItem>
     <TActionsBoxItem icon="copy" @select="copyMachineID">Copy Machine ID</TActionsBoxItem>
-    <TActionsBoxItem v-if="canRebootMachines" icon="power" @select="nodeShutdownModalOpen = true">
+    <TActionsBoxItem
+      icon="power"
+      :disabled="!canRebootMachines"
+      disabled-reason="You do not have permission to shut down machines in this cluster."
+      @select="nodeShutdownModalOpen = true"
+    >
       Shutdown
     </TActionsBoxItem>
     <TActionsBoxItem
-      v-if="canRebootMachines"
       icon="arrow-path-circle"
+      :disabled="!canRebootMachines"
+      disabled-reason="You do not have permission to reboot machines in this cluster."
       @select="nodeRebootModalOpen = true"
     >
       Reboot
     </TActionsBoxItem>
     <TActionsBoxItem
-      v-if="
-        clusterMachineStatus.spec.stage === ClusterMachineStatusSpecStage.BEFORE_DESTROY &&
-        canAddClusterMachines
-      "
+      v-if="clusterMachineStatus.spec.stage === ClusterMachineStatusSpecStage.BEFORE_DESTROY"
       icon="rollback"
+      :disabled="!canAddClusterMachines"
+      disabled-reason="You do not have permission to add machines to this cluster."
       @select="nodeRemoveCancelModalOpen = true"
     >
       Cancel Remove
     </TActionsBoxItem>
     <TActionsBoxItem
-      v-else-if="!removeDisabled && canRemoveMachines"
+      v-else
       icon="delete"
       danger
+      :disabled="removeDisabled || !canRemoveMachines"
+      :disabled-reason="
+        !canRemoveMachines
+          ? 'You do not have permission to remove machines from this cluster.'
+          : 'Cannot remove the last control plane machine.'
+      "
       @select="nodeRemoveModalOpen = true"
     >
       Remove

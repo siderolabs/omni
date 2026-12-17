@@ -5,7 +5,7 @@ Use of this software is governed by the Business Source License
 included in the LICENSE file.
 -->
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import WordHighlighter from 'vue-word-highlighter'
 
 import { Runtime } from '@/api/common/omni.pb'
@@ -24,6 +24,7 @@ import TableRoot from '@/components/Table/TableRoot.vue'
 import TableRow from '@/components/Table/TableRow.vue'
 import TAlert from '@/components/TAlert.vue'
 import TInput from '@/components/TInput/TInput.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { usePermissions } from '@/methods/auth'
 import { useResourcePagination } from '@/methods/resource/useResourcePagination'
 import { useResourceSearch } from '@/methods/resource/useResourceSearch'
@@ -39,6 +40,11 @@ definePage({ name: 'MachinesPending' })
 const { canManageMachineConfigPatches, canRemoveMachines } = usePermissions()
 
 const selectedMachines = ref(new Set<string>())
+
+const acceptanceActionsDisabled = computed(
+  () => !canManageMachineConfigPatches.value || !selectedMachines.value.size,
+)
+const deleteDisabled = computed(() => !canRemoveMachines.value || !selectedMachines.value.size)
 
 const acceptModalOpen = ref(false)
 const deleteModalOpen = ref(false)
@@ -105,42 +111,78 @@ useTitle(['Machines', 'Pending'])
       <div class="flex justify-between gap-tight">
         <div class="flex grow gap-tight">
           <template v-if="selectedFilterOption === 'pending'">
-            <TButton
-              icon="check"
-              variant="highlighted"
-              :disabled="!canManageMachineConfigPatches || !selectedMachines.size"
-              @click="acceptModalOpen = true"
+            <Tooltip
+              :disabled="!acceptanceActionsDisabled"
+              :description="
+                !canManageMachineConfigPatches
+                  ? 'You do not have permission to manage machine acceptance.'
+                  : 'Select at least one machine.'
+              "
             >
-              Accept
-            </TButton>
+              <TButton
+                icon="check"
+                variant="highlighted"
+                :disabled="acceptanceActionsDisabled"
+                @click="acceptModalOpen = true"
+              >
+                Accept
+              </TButton>
+            </Tooltip>
 
-            <TButton
-              icon="close"
-              :disabled="!canManageMachineConfigPatches || !selectedMachines.size"
-              @click="rejectModalOpen = true"
+            <Tooltip
+              :disabled="!acceptanceActionsDisabled"
+              :description="
+                !canManageMachineConfigPatches
+                  ? 'You do not have permission to manage machine acceptance.'
+                  : 'Select at least one machine.'
+              "
             >
-              Reject
-            </TButton>
+              <TButton
+                icon="close"
+                :disabled="acceptanceActionsDisabled"
+                @click="rejectModalOpen = true"
+              >
+                Reject
+              </TButton>
+            </Tooltip>
           </template>
 
-          <TButton
+          <Tooltip
             v-else
-            icon="close"
-            variant="highlighted"
-            :disabled="!canManageMachineConfigPatches || !selectedMachines.size"
-            @click="unrejectModalOpen = true"
+            :disabled="!acceptanceActionsDisabled"
+            :description="
+              !canManageMachineConfigPatches
+                ? 'You do not have permission to manage machine acceptance.'
+                : 'Select at least one machine.'
+            "
           >
-            Unreject
-          </TButton>
+            <TButton
+              icon="close"
+              variant="highlighted"
+              :disabled="acceptanceActionsDisabled"
+              @click="unrejectModalOpen = true"
+            >
+              Unreject
+            </TButton>
+          </Tooltip>
 
-          <TButton
-            variant="primary"
-            icon="delete"
-            :disabled="!canRemoveMachines || !selectedMachines.size"
-            @click="deleteModalOpen = true"
+          <Tooltip
+            :disabled="!deleteDisabled"
+            :description="
+              !canRemoveMachines
+                ? 'You do not have permission to delete machines.'
+                : 'Select at least one machine.'
+            "
           >
-            Delete selected
-          </TButton>
+            <TButton
+              variant="primary"
+              icon="delete"
+              :disabled="deleteDisabled"
+              @click="deleteModalOpen = true"
+            >
+              Delete selected
+            </TButton>
+          </Tooltip>
         </div>
 
         <div class="flex flex-wrap items-center gap-tight">

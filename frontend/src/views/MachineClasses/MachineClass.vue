@@ -36,6 +36,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
 import TAlert from '@/components/TAlert.vue'
 import TInput from '@/components/TInput/TInput.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { usePermissions } from '@/methods/auth'
 import { sanitizeLabelValue } from '@/methods/labels'
 import { useResourceWatch } from '@/methods/useResourceWatch'
@@ -344,6 +345,8 @@ const canSubmit = computed(() => {
   }
 })
 
+const submitDisabled = computed(() => !canManageMachineConfigPatches.value || !canSubmit.value)
+
 const submit = async () => {
   const machineClass: Resource<MachineClassSpec> = {
     metadata: {
@@ -564,13 +567,22 @@ const submit = async () => {
     <div
       class="flex h-16 items-center justify-end gap-tight border-t border-border-strong bg-surface-chrome px-section py-base text-xs"
     >
-      <TButton
-        variant="highlighted"
-        :disabled="!canManageMachineConfigPatches || !canSubmit"
-        @click="submit"
+      <Tooltip
+        :disabled="!submitDisabled"
+        :description="
+          !canManageMachineConfigPatches
+            ? 'You do not have permission to manage machine classes.'
+            : !machineClassName
+              ? 'Enter a machine class name.'
+              : machineClassMode === MachineClassMode.Manual
+                ? 'Add at least one match label.'
+                : 'Select an infrastructure provider.'
+        "
       >
-        {{ machineClassEditId ? 'Update Machine Class' : 'Create Machine Class' }}
-      </TButton>
+        <TButton variant="highlighted" :disabled="submitDisabled" @click="submit">
+          {{ machineClassEditId ? 'Update Machine Class' : 'Create Machine Class' }}
+        </TButton>
+      </Tooltip>
     </div>
   </PageContainer>
 </template>

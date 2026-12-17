@@ -17,6 +17,7 @@ import HelpModal from '@/components/HelpModal/HelpModal.vue'
 import TIcon, { type IconType } from '@/components/Icon/TIcon.vue'
 import OngoingTasks from '@/components/OngoingTasks/OngoingTasks.vue'
 import ThemeMenu from '@/components/THeader/ThemeMenu.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 
 interface Props {
@@ -153,22 +154,29 @@ function dismissNotification(id: string) {
       </div>
 
       <div class="flex items-center gap-tight">
-        <TButton
-          icon="chevron-left"
-          icon-position="left"
-          :disabled="currentOffset === 0"
-          @click="currentOffset = Math.max(0, currentOffset - 1)"
-        >
-          <span class="max-sm:sr-only">Previous</span>
-        </TButton>
+        <Tooltip :disabled="currentOffset !== 0" description="Already on the first notification.">
+          <TButton
+            icon="chevron-left"
+            icon-position="left"
+            :disabled="currentOffset === 0"
+            @click="currentOffset = Math.max(0, currentOffset - 1)"
+          >
+            <span class="max-sm:sr-only">Previous</span>
+          </TButton>
+        </Tooltip>
 
-        <TButton
-          icon="chevron-right"
-          :disabled="currentOffset >= notifications.length - 1"
-          @click="currentOffset = Math.min(notifications.length - 1, currentOffset + 1)"
+        <Tooltip
+          :disabled="currentOffset < notifications.length - 1"
+          description="Already on the last notification."
         >
-          <span class="max-sm:sr-only">Next</span>
-        </TButton>
+          <TButton
+            icon="chevron-right"
+            :disabled="currentOffset >= notifications.length - 1"
+            @click="currentOffset = Math.min(notifications.length - 1, currentOffset + 1)"
+          >
+            <span class="max-sm:sr-only">Next</span>
+          </TButton>
+        </Tooltip>
 
         <IconButton
           v-if="!currentNotification.spec.undismissible"

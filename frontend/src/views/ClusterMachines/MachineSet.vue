@@ -39,6 +39,7 @@ import TActionsBox from '@/components/ActionsBox/TActionsBox.vue'
 import TActionsBoxItem from '@/components/ActionsBox/TActionsBoxItem.vue'
 import TButton from '@/components/Button/TButton.vue'
 import TIcon from '@/components/Icon/TIcon.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { useClusterPermissions, usePermissions } from '@/methods/auth'
 import {
   controlPlaneMachineSetId,
@@ -161,29 +162,19 @@ const { data: requests } = useResourceWatch<ClusterMachineRequestStatusSpec>(() 
 const { canManageMachineConfigPatches } = usePermissions()
 const { canManageClusterFeatures, canRemoveClusterMachines } = useClusterPermissions(clusterID)
 
-const canRemoveMachine = computed(() => {
-  if (!canRemoveClusterMachines.value) {
-    return false
-  }
+const isLastControlPlaneMachine = computed(
+  () =>
+    machineSet.value?.metadata.labels?.[LabelControlPlaneRole] !== undefined &&
+    machines.value.length <= 1,
+)
 
-  if (machineSet.value?.metadata.labels?.[LabelControlPlaneRole] === undefined) {
-    return true
-  }
-
-  return machines.value.length > 1
-})
-
-const canRemoveMachineSet = computed(() => {
-  if (!canRemoveClusterMachines.value) {
-    return false
-  }
-
+const isDeleteProtectedMachineSet = computed(() => {
   const deleteProtected = new Set<string>([
     controlPlaneMachineSetId(clusterID.value ?? ''),
     defaultWorkersMachineSetId(clusterID.value ?? ''),
   ])
 
-  return !deleteProtected.has(machineSetId)
+  return deleteProtected.has(machineSetId)
 })
 
 const requestedMachines = computed(() => {
@@ -272,23 +263,34 @@ function isMachineSetScalable(
         :class="{ 'col-span-2': !isMachineSetScalable(machineSet) }"
       />
 
-      <TButton
+      <Tooltip
         v-if="isMachineSetScalable(machineSet)"
-        size="sm"
-        class="max-w-full justify-self-start overflow-hidden text-xs"
-        variant="primary"
-        icon="edit"
-        :disabled="!canManageClusterFeatures"
-        @click="scaleMachinesModalOpen = true"
+        :disabled="canManageClusterFeatures"
+        description="You do not have permission to update cluster configuration."
       >
-        Machine Class: {{ machineSet.spec.machine_allocation.name }} ({{
-          machineClassMachineCount
-        }})
-      </TButton>
+        <TButton
+          size="sm"
+          class="max-w-full justify-self-start overflow-hidden text-xs"
+          variant="primary"
+          icon="edit"
+          :disabled="!canManageClusterFeatures"
+          @click="scaleMachinesModalOpen = true"
+        >
+          Machine Class: {{ machineSet.spec.machine_allocation.name }} ({{
+            machineClassMachineCount
+          }})
+        </TButton>
+      </Tooltip>
 
       <div class="flex items-center justify-end">
-        <TActionsBox v-if="canRemoveMachineSet && machineSet">
-          <TActionsBoxItem icon="delete" danger @select="machineSetDestroyModalOpen = true">
+        <TActionsBox v-if="machineSet && !isDeleteProtectedMachineSet">
+          <TActionsBoxItem
+            icon="delete"
+            danger
+            :disabled="!canRemoveClusterMachines"
+            disabled-reason="You do not have permission to destroy machine sets."
+            @select="machineSetDestroyModalOpen = true"
+          >
             Destroy Machine Set
           </TActionsBoxItem>
         </TActionsBox>
@@ -309,7 +311,7 @@ function isMachineSetScalable(
         :dry-run="dryRuns.get(machine.metadata.id!)"
         :cluster-locked
         :locked-on-its-own="machinesLockedOnTheirOwn.has(machine.metadata.id!)"
-        :remove-disabled="!canRemoveMachine"
+        :remove-disabled="isLastControlPlaneMachine"
       />
 
       <MachineRequest

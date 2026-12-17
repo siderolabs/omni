@@ -22,6 +22,7 @@ import {
 import TButton from '@/components/Button/TButton.vue'
 import TIcon from '@/components/Icon/TIcon.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
+import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { cn } from '@/methods/utils'
 
 const props = withDefaults(
@@ -31,6 +32,7 @@ const props = withDefaults(
       actionLabel?: string
       cancelLabel?: string
       actionDisabled?: boolean
+      actionDisabledReason?: string
       actionHref?: string
       loading?: boolean
       contentClass?: string
@@ -48,6 +50,7 @@ const dialogRootProps = reactiveOmit(
   'actionLabel',
   'cancelLabel',
   'actionDisabled',
+  'actionDisabledReason',
   'actionHref',
   'loading',
   'contentClass',
@@ -104,16 +107,21 @@ const forwarded = useForwardPropsEmits(dialogRootProps, emit)
             <TButton variant="secondary">{{ cancelLabel }}</TButton>
           </DialogClose>
 
-          <TButton
+          <Tooltip
             v-if="actionLabel"
-            :disabled="actionDisabled || loading"
-            variant="highlighted"
-            v-bind="actionHref ? { is: 'a', href: actionHref } : { is: 'button' }"
-            @click="$emit('confirm')"
+            :disabled="!actionDisabled"
+            :description="actionDisabledReason"
           >
-            <TSpinner v-if="loading" class="size-5" />
-            <template v-else>{{ actionLabel }}</template>
-          </TButton>
+            <TButton
+              :disabled="actionDisabled || loading"
+              variant="highlighted"
+              v-bind="actionHref ? { is: 'a', href: actionHref } : { is: 'button' }"
+              @click="$emit('confirm')"
+            >
+              <TSpinner v-if="loading" class="size-5" />
+              <template v-else>{{ actionLabel }}</template>
+            </TButton>
+          </Tooltip>
         </div>
       </DialogContent>
     </DialogPortal>

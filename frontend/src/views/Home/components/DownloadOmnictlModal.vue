@@ -42,6 +42,7 @@ const selectedOption = ref<string>()
     title="Download Omnictl"
     action-label="Download"
     :action-disabled="!selectedOption"
+    action-disabled-reason="Select a platform and architecture."
     :action-href="`/api/omnictl/${encodeURI(selectedOption!)}`"
     @confirm="open = false"
   >

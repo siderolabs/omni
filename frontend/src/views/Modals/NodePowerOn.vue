@@ -76,6 +76,7 @@ const powerOn = async () => {
     title="Power on machine"
     action-label="Power on"
     :disabled="!canRebootMachines"
+    disabled-reason="You do not have permission to power on machines in this cluster."
     :loading="loading"
     @confirm="powerOn"
   >

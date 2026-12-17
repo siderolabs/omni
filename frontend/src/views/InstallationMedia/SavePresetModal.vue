@@ -86,6 +86,13 @@ async function save() {
     :loading="saving"
     action-label="Save"
     :action-disabled="!name || existingPresetLoading || !!existingPreset"
+    :action-disabled-reason="
+      !name
+        ? 'Enter a preset name.'
+        : existingPresetLoading
+          ? 'Checking preset name...'
+          : 'A preset with this name already exists.'
+    "
     @confirm="save"
   >
     <div class="flex flex-col gap-micro">

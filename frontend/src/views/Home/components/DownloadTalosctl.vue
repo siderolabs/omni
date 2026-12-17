@@ -76,6 +76,7 @@ const defaultBinary = computed(() => {
     title="Download Talosctl"
     action-label="Download"
     :action-disabled="!selectedBinary"
+    action-disabled-reason="Select a platform and architecture."
     :action-href="selectedBinary ?? ''"
     :loading="binariesLoading"
     @confirm="open = false"

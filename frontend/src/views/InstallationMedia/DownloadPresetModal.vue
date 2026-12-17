@@ -203,7 +203,15 @@ const orphanedError = 'The factory used to create this preset is no longer confi
 
             <TableCell class="w-0">
               <div class="flex gap-micro">
-                <Tooltip :description="orphaned ? orphanedError : 'Download'">
+                <Tooltip
+                  :description="
+                    orphaned
+                      ? orphanedError
+                      : !schematicId
+                        ? 'Generating download links...'
+                        : 'Download'
+                  "
+                >
                   <IconButton
                     is="a"
                     :href="link"
@@ -215,7 +223,15 @@ const orphanedError = 'The factory used to create this preset is no longer confi
                   />
                 </Tooltip>
 
-                <Tooltip :description="orphaned ? orphanedError : 'Copy link'">
+                <Tooltip
+                  :description="
+                    orphaned
+                      ? orphanedError
+                      : !schematicId
+                        ? 'Generating download links...'
+                        : 'Copy link'
+                  "
+                >
                   <IconButton
                     aria-label="copy link"
                     icon="copy"
