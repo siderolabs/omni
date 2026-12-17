@@ -32,7 +32,7 @@ GOMOCK_VERSION ?= 0.6.0
 DEEPCOPY_VERSION ?= v0.5.8
 GOLANGCILINT_VERSION ?= v2.14.0
 GOFUMPT_VERSION ?= v0.12.0
-GO_VERSION ?= 1.27.4
+GO_VERSION ?= 1.27.5
 DIS_VULNCHECK_VERSION ?= v0.0.0-20260708185140-0c30eb543ad8
 GO_BUILDFLAGS ?=
 GO_BUILDTAGS ?= memory.counters,libc.memexpvar,
@@ -97,7 +97,7 @@ COMMON_ARGS += --build-arg=SYFT_VERSION="$(SYFT_VERSION)"
 COMMON_ARGS += --build-arg=TESTPKGS="$(TESTPKGS)"
 COMMON_ARGS += --build-arg=HELMDOCS_VERSION="$(HELMDOCS_VERSION)"
 JS_TOOLCHAIN ?= docker.io/node:26.13.1-alpine
-TOOLCHAIN ?= docker.io/golang:1.27.4-alpine
+TOOLCHAIN ?= docker.io/golang:1.27.5-alpine
 
 # extra variables
 
