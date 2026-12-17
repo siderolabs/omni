@@ -14,6 +14,7 @@ import (
 	"google.golang.org/grpc/metadata"
 
 	"github.com/siderolabs/omni/client/pkg/imagefactory"
+	authres "github.com/siderolabs/omni/client/pkg/omni/resources/auth"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/internal/backend/grpc/router"
 	"github.com/siderolabs/omni/internal/backend/runtime"
@@ -167,6 +168,23 @@ func (l *RegistrationLimiter) Len() int {
 
 // SourceAddress is exposed for testing.
 var SourceAddress = sourceAddress
+
+// NewPendingKeys is exported for testing.
+func NewPendingKeys() *pendingKeys {
+	return &pendingKeys{keys: map[string]*authres.PublicKey{}}
+}
+
+// Add is exported for testing.
+func (p *pendingKeys) Add(key *authres.PublicKey, now time.Time) {
+	p.add(key, now)
+}
+
+// CanConfirm reports whether the key with the given ID can be confirmed at the given time.
+func (p *pendingKeys) CanConfirm(id string, now time.Time) bool {
+	_, ok := p.get(id, now)
+
+	return ok
+}
 
 // EnsureClusterRunsKubernetes is exported for testing.
 func (s *managementServer) EnsureClusterRunsKubernetes(ctx context.Context, clusterName string) error {

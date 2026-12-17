@@ -421,6 +421,39 @@ e3jZVPlrk+078y8/+99sKfmGskU+ynBsKNglG/uy2LO1yl8WGXhJtXJF+w==
 	require.NoError(t, awaitWithin(stored.Metadata().ID(), time.Second))
 }
 
+// TestPendingKeyApprovalWindow checks that a pending key can be confirmed only in the 5 minutes after its registration,
+// and that registering the same key again does not start a new approval window.
+func TestPendingKeyApprovalWindow(t *testing.T) {
+	const id = "3f9c1a7e90f24e6ab3d5182f6c0e9a44"
+
+	start := time.Now()
+
+	keyRegisteredAt := func(registeredAt time.Time) *authres.PublicKey {
+		key := authres.NewPublicKey(id)
+		key.TypedSpec().Value.Expiration = timestamppb.New(registeredAt.Add(10 * time.Minute))
+		key.Metadata().SetCreated(registeredAt)
+
+		return key
+	}
+
+	pending := grpc.NewPendingKeys()
+	pending.Add(keyRegisteredAt(start), start)
+
+	assert.True(t, pending.CanConfirm(id, start.Add(5*time.Minute)))
+	assert.False(t, pending.CanConfirm(id, start.Add(5*time.Minute+time.Nanosecond)))
+
+	// the same key registered again with new validity dates, also after the first registration has expired
+	for _, registeredAt := range []time.Time{
+		start.Add(6 * time.Minute),
+		start.Add(time.Hour),
+		start.Add(8*time.Hour - time.Minute),
+	} {
+		pending.Add(keyRegisteredAt(registeredAt), registeredAt)
+
+		assert.False(t, pending.CanConfirm(id, registeredAt), "registered again at %s", registeredAt.Sub(start))
+	}
+}
+
 // TestRegisterPublicKeyLimited checks that registrations from one address are limited, and other addresses are not affected.
 func TestRegisterPublicKeyLimited(t *testing.T) {
 	serverState, _ := newAuthServerState(t)
