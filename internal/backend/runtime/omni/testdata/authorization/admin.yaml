@@ -9,740 +9,441 @@
 # so the file shows what the caller gets back, not only whether the check passed.
 
 # The resource types which behave the same for this subject are listed together.
+# The comment after each type summarizes its cases, ignoring not-found on a resource which does not exist.
 resources:
   - types:
-      - AccessPolicies.omni.sidero.dev
-      - ClusterConfigVersionContracts.omni.sidero.dev
-      - Clusters.omni.sidero.dev
-      - ConfigPatches.omni.sidero.dev
-      - DefaultJoinTokens.omni.sidero.dev
-      - EtcdBackupS3Configs.omni.sidero.dev
-      - EtcdManualBackups.omni.sidero.dev
-      - ExtensionsConfigurations.omni.sidero.dev
-      - GRPCTunnelConfigs.omni.sidero.dev
-      - IdentityLabelRules.omni.sidero.dev
-      - InfraMachineBMCConfigs.omni.sidero.dev
-      - InfraMachineConfigs.omni.sidero.dev
-      - InstallationMediaConfigs.omni.sidero.dev
-      - KernelArgs.omni.sidero.dev
-      - KubernetesHealthChecks.omni.sidero.dev
-      - KubernetesManifestGroups.omni.sidero.dev
-      - MachineClasses.omni.sidero.dev
-      - MachineLabels.omni.sidero.dev
-      - MachineRequestSets.omni.sidero.dev
-      - MachineSetNodes.omni.sidero.dev
-      - MachineSets.omni.sidero.dev
-      - NodeForceDestroyRequests.omni.sidero.dev
-      - Roles.omni.sidero.dev
-      - RotateEtcdCAs.omni.sidero.dev
-      - RotateKubernetesCAs.omni.sidero.dev
-      - RotateTalosCAs.omni.sidero.dev
+      - AccessPolicies.omni.sidero.dev # all calls allowed
+      - ClusterConfigVersionContracts.omni.sidero.dev # all calls allowed
+      - Clusters.omni.sidero.dev # all calls allowed
+      - ConfigPatches.omni.sidero.dev # all calls allowed
+      - DefaultJoinTokens.omni.sidero.dev # all calls allowed
+      - EtcdBackupS3Configs.omni.sidero.dev # all calls allowed
+      - EtcdManualBackups.omni.sidero.dev # all calls allowed
+      - ExtensionsConfigurations.omni.sidero.dev # all calls allowed
+      - GRPCTunnelConfigs.omni.sidero.dev # all calls allowed
+      - IdentityLabelRules.omni.sidero.dev # all calls allowed
+      - InfraMachineBMCConfigs.omni.sidero.dev # all calls allowed
+      - InfraMachineConfigs.omni.sidero.dev # all calls allowed
+      - InstallationMediaConfigs.omni.sidero.dev # all calls allowed
+      - KernelArgs.omni.sidero.dev # all calls allowed
+      - KubernetesHealthChecks.omni.sidero.dev # all calls allowed
+      - KubernetesManifestGroups.omni.sidero.dev # all calls allowed
+      - MachineClasses.omni.sidero.dev # all calls allowed
+      - MachineLabels.omni.sidero.dev # all calls allowed
+      - MachineRequestSets.omni.sidero.dev # all calls allowed
+      - MachineSetNodes.omni.sidero.dev # all calls allowed
+      - MachineSets.omni.sidero.dev # all calls allowed
+      - NodeForceDestroyRequests.omni.sidero.dev # all calls allowed
+      - Roles.omni.sidero.dev # all calls allowed
+      - RotateEtcdCAs.omni.sidero.dev # all calls allowed
+      - RotateKubernetesCAs.omni.sidero.dev # all calls allowed
+      - RotateTalosCAs.omni.sidero.dev # all calls allowed
     cases:
-      - case: a resource in cluster-a
-        allowed: [get, watch, create, update, destroy]
-      - case: a resource in cluster-b
-        allowed: [get, watch, create, update, destroy]
-      - case: a resource of a machine in cluster-a
-        allowed: [get, watch, create, update, destroy]
-      - case: a resource of a machine in no cluster
-        allowed: [get, watch, create, update, destroy]
-      - case: moving a resource from cluster-a to cluster-b
-        allowed: [move]
-      - case: a resource which does not exist
-        allowed: [watch, create]
-        not-found: [get, update, destroy]
-      - case: all resources
-        allowed: [list, watch]
-      - case: all resources in cluster-a
-        allowed: [list, watch]
-      - case: all resources in cluster-b
-        allowed: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        allowed: [list, watch]
-      - case: all resources not in cluster-a
-        allowed: [list, watch]
+      a resource in cluster-a: {get: allowed, watch: allowed, create: allowed, update: allowed, destroy: allowed}
+      a resource in cluster-b: {get: allowed, watch: allowed, create: allowed, update: allowed, destroy: allowed}
+      a resource of a machine in cluster-a: {get: allowed, watch: allowed, create: allowed, update: allowed, destroy: allowed}
+      a resource of a machine in no cluster: {get: allowed, watch: allowed, create: allowed, update: allowed, destroy: allowed}
+      moving a resource from cluster-a to cluster-b: {move: allowed}
+      a resource which does not exist: {get: not-found, watch: allowed, create: allowed, update: not-found, destroy: not-found}
+      all resources: {list: allowed, watch: allowed}
+      all resources in cluster-a: {list: allowed, watch: allowed}
+      all resources in cluster-b: {list: allowed, watch: allowed}
+      all resources in cluster-a or cluster-b: {list: allowed, watch: allowed}
+      all resources not in cluster-a: {list: allowed, watch: allowed}
 
   - types:
-      - AdvertisedEndpoints.omni.sidero.dev
+      - AdvertisedEndpoints.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: the resource "current"
-        allowed: [get]
-        denied: [create, update, destroy]
-        unsupported: [watch]
-      - case: a resource which does not exist
-        denied: [create]
-        unsupported: [watch]
-        error: [get, update, destroy]
-      - case: all resources
-        unsupported: [list, watch]
-      - case: all resources in cluster-a
-        unsupported: [list, watch]
-      - case: all resources in cluster-b
-        unsupported: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unsupported: [list, watch]
-      - case: all resources not in cluster-a
-        unsupported: [list, watch]
+      the resource "current": {get: allowed, watch: unsupported, create: denied, update: denied, destroy: denied}
+      a resource which does not exist: {get: error, watch: unsupported, create: denied, update: error, destroy: error}
+      all resources: {list: unsupported, watch: unsupported}
+      all resources in cluster-a: {list: unsupported, watch: unsupported}
+      all resources in cluster-b: {list: unsupported, watch: unsupported}
+      all resources in cluster-a or cluster-b: {list: unsupported, watch: unsupported}
+      all resources not in cluster-a: {list: unsupported, watch: unsupported}
 
   - types:
-      - AuthConfigs.omni.sidero.dev
-      - ClusterBootstrapStatuses.omni.sidero.dev
-      - ClusterConfigVersions.omni.sidero.dev
-      - ClusterDestroyStatuses.omni.sidero.dev
-      - ClusterDiagnostics.omni.sidero.dev
-      - ClusterEndpoints.omni.sidero.dev
-      - ClusterKubernetesManifestsStatuses.omni.sidero.dev
-      - ClusterKubernetesNodes.omni.sidero.dev
-      - ClusterMachineConfigPatches.omni.sidero.dev
-      - ClusterMachineConfigStatuses.omni.sidero.dev
-      - ClusterMachineIdentities.omni.sidero.dev
-      - ClusterMachineRequestStatuses.omni.sidero.dev
-      - ClusterMachineStatuses.omni.sidero.dev
-      - ClusterMachineTalosVersions.omni.sidero.dev
-      - ClusterMachines.omni.sidero.dev
-      - ClusterMetrics.omni.sidero.dev
-      - ClusterSecretsRotationStatuses.omni.sidero.dev
-      - ClusterSecretsStatuses.omni.sidero.dev
-      - ClusterStatusMetrics.omni.sidero.dev
-      - ClusterStatuses.omni.sidero.dev
-      - ClusterTaints.omni.sidero.dev
-      - ClusterUUIDs.omni.sidero.dev
-      - ClusterWorkloadProxyStatuses.omni.sidero.dev
-      - ConnectionParams.omni.sidero.dev
-      - ControlPlaneStatuses.omni.sidero.dev
-      - DiscoveryAffiliateDeleteTasks.omni.sidero.dev
-      - DryRunStatuses.omni.sidero.dev
-      - EtcdBackupOverallStatuses.omni.sidero.dev
-      - EtcdBackupStatuses.omni.sidero.dev
-      - EtcdBackupStoreStatuses.omni.sidero.dev
-      - EulaAcceptances.omni.sidero.dev
-      - ExposedServices.omni.sidero.dev
-      - FeaturesConfigs.omni.sidero.dev
-      - Identities.omni.sidero.dev
-      - IdentityLastActives.omni.sidero.dev
-      - IdentityStatuses.omni.sidero.dev
-      - ImagePullRequests.omni.sidero.dev
-      - ImagePullStatuses.omni.sidero.dev
-      - InfraProviderCombinedStatuses.omni.sidero.dev
-      - InstallationMedias.omni.sidero.dev
-      - JoinTokenStatuses.omni.sidero.dev
-      - KernelArgsStatuses.omni.sidero.dev
-      - KubernetesHealthCheckStatuses.omni.sidero.dev
-      - KubernetesNodeAuditResults.omni.sidero.dev
-      - KubernetesStatuses.omni.sidero.dev
-      - KubernetesUpgradeManifestStatuses.omni.sidero.dev
-      - KubernetesUpgradeStatuses.omni.sidero.dev
-      - KubernetesVersions.omni.sidero.dev
-      - LoadBalancerConfigs.omni.sidero.dev
-      - LoadBalancerStatuses.omni.sidero.dev
-      - MachineConfigDiffs.omni.sidero.dev
-      - MachineConfigExtractionStatuses.omni.sidero.dev
-      - MachineConfigGenOptions.omni.sidero.dev
-      - MachineExtensions.omni.sidero.dev
-      - MachineExtensionsStatuses.omni.sidero.dev
-      - MachineInstallDiskStatuses.omni.sidero.dev
-      - MachineOperationStatuses.omni.sidero.dev
-      - MachinePendingUpdates.omni.sidero.dev
-      - MachineSetDestroyStatuses.omni.sidero.dev
-      - MachineSetStatuses.omni.sidero.dev
-      - MachineStatusLabels.omni.sidero.dev
-      - MachineStatusLinks.omni.sidero.dev
-      - MachineStatusMetrics.omni.sidero.dev
-      - MachineStatusSnapshots.omni.sidero.dev
-      - MachineStatuses.omni.sidero.dev
-      - MachineUpgradeStatuses.omni.sidero.dev
-      - Machines.omni.sidero.dev
-      - MaintenanceConfigStatuses.omni.sidero.dev
-      - Namespaces.meta.cosi.dev
-      - NodeUniqueTokenStatuses.omni.sidero.dev
-      - Notifications.omni.sidero.dev
-      - OngoingTasks.omni.sidero.dev
-      - PublicKeyLastActives.omni.sidero.dev
-      - RedactedClusterMachineConfigs.omni.sidero.dev
-      - ResourceDefinitions.meta.cosi.dev
-      - SchematicConfigurations.omni.sidero.dev
-      - ServiceAccountStatuses.omni.sidero.dev
-      - SiderolinkAPIConfigs.omni.sidero.dev
-      - SysVersions.system.sidero.dev
-      - TalosExtensions.omni.sidero.dev
-      - TalosUpgradeStatuses.omni.sidero.dev
-      - TalosVersions.omni.sidero.dev
-      - UpgradeRollouts.omni.sidero.dev
-      - Users.omni.sidero.dev
+      - AuthConfigs.omni.sidero.dev # reads allowed, writes denied
+      - ClusterBootstrapStatuses.omni.sidero.dev # reads allowed, writes denied
+      - ClusterConfigVersions.omni.sidero.dev # reads allowed, writes denied
+      - ClusterDestroyStatuses.omni.sidero.dev # reads allowed, writes denied
+      - ClusterDiagnostics.omni.sidero.dev # reads allowed, writes denied
+      - ClusterEndpoints.omni.sidero.dev # reads allowed, writes denied
+      - ClusterKubernetesManifestsStatuses.omni.sidero.dev # reads allowed, writes denied
+      - ClusterKubernetesNodes.omni.sidero.dev # reads allowed, writes denied
+      - ClusterMachineConfigPatches.omni.sidero.dev # reads allowed, writes denied
+      - ClusterMachineConfigStatuses.omni.sidero.dev # reads allowed, writes denied
+      - ClusterMachineIdentities.omni.sidero.dev # reads allowed, writes denied
+      - ClusterMachineRequestStatuses.omni.sidero.dev # reads allowed, writes denied
+      - ClusterMachineStatuses.omni.sidero.dev # reads allowed, writes denied
+      - ClusterMachineTalosVersions.omni.sidero.dev # reads allowed, writes denied
+      - ClusterMachines.omni.sidero.dev # reads allowed, writes denied
+      - ClusterMetrics.omni.sidero.dev # reads allowed, writes denied
+      - ClusterSecretsRotationStatuses.omni.sidero.dev # reads allowed, writes denied
+      - ClusterSecretsStatuses.omni.sidero.dev # reads allowed, writes denied
+      - ClusterStatusMetrics.omni.sidero.dev # reads allowed, writes denied
+      - ClusterStatuses.omni.sidero.dev # reads allowed, writes denied
+      - ClusterTaints.omni.sidero.dev # reads allowed, writes denied
+      - ClusterUUIDs.omni.sidero.dev # reads allowed, writes denied
+      - ClusterWorkloadProxyStatuses.omni.sidero.dev # reads allowed, writes denied
+      - ConnectionParams.omni.sidero.dev # reads allowed, writes denied
+      - ControlPlaneStatuses.omni.sidero.dev # reads allowed, writes denied
+      - DiscoveryAffiliateDeleteTasks.omni.sidero.dev # reads allowed, writes denied
+      - DryRunStatuses.omni.sidero.dev # reads allowed, writes denied
+      - EtcdBackupOverallStatuses.omni.sidero.dev # reads allowed, writes denied
+      - EtcdBackupStatuses.omni.sidero.dev # reads allowed, writes denied
+      - EtcdBackupStoreStatuses.omni.sidero.dev # reads allowed, writes denied
+      - EulaAcceptances.omni.sidero.dev # reads allowed, writes denied
+      - ExposedServices.omni.sidero.dev # reads allowed, writes denied
+      - FeaturesConfigs.omni.sidero.dev # reads allowed, writes denied
+      - Identities.omni.sidero.dev # reads allowed, writes denied
+      - IdentityLastActives.omni.sidero.dev # reads allowed, writes denied
+      - IdentityStatuses.omni.sidero.dev # reads allowed, writes denied
+      - ImagePullRequests.omni.sidero.dev # reads allowed, writes denied
+      - ImagePullStatuses.omni.sidero.dev # reads allowed, writes denied
+      - InfraProviderCombinedStatuses.omni.sidero.dev # reads allowed, writes denied
+      - InstallationMedias.omni.sidero.dev # reads allowed, writes denied
+      - JoinTokenStatuses.omni.sidero.dev # reads allowed, writes denied
+      - KernelArgsStatuses.omni.sidero.dev # reads allowed, writes denied
+      - KubernetesHealthCheckStatuses.omni.sidero.dev # reads allowed, writes denied
+      - KubernetesNodeAuditResults.omni.sidero.dev # reads allowed, writes denied
+      - KubernetesStatuses.omni.sidero.dev # reads allowed, writes denied
+      - KubernetesUpgradeManifestStatuses.omni.sidero.dev # reads allowed, writes denied
+      - KubernetesUpgradeStatuses.omni.sidero.dev # reads allowed, writes denied
+      - KubernetesVersions.omni.sidero.dev # reads allowed, writes denied
+      - LoadBalancerConfigs.omni.sidero.dev # reads allowed, writes denied
+      - LoadBalancerStatuses.omni.sidero.dev # reads allowed, writes denied
+      - MachineConfigDiffs.omni.sidero.dev # reads allowed, writes denied
+      - MachineConfigExtractionStatuses.omni.sidero.dev # reads allowed, writes denied
+      - MachineConfigGenOptions.omni.sidero.dev # reads allowed, writes denied
+      - MachineExtensions.omni.sidero.dev # reads allowed, writes denied
+      - MachineExtensionsStatuses.omni.sidero.dev # reads allowed, writes denied
+      - MachineInstallDiskStatuses.omni.sidero.dev # reads allowed, writes denied
+      - MachineOperationStatuses.omni.sidero.dev # reads allowed, writes denied
+      - MachinePendingUpdates.omni.sidero.dev # reads allowed, writes denied
+      - MachineSetDestroyStatuses.omni.sidero.dev # reads allowed, writes denied
+      - MachineSetStatuses.omni.sidero.dev # reads allowed, writes denied
+      - MachineStatusLabels.omni.sidero.dev # reads allowed, writes denied
+      - MachineStatusLinks.omni.sidero.dev # reads allowed, writes denied
+      - MachineStatusMetrics.omni.sidero.dev # reads allowed, writes denied
+      - MachineStatusSnapshots.omni.sidero.dev # reads allowed, writes denied
+      - MachineStatuses.omni.sidero.dev # reads allowed, writes denied
+      - MachineUpgradeStatuses.omni.sidero.dev # reads allowed, writes denied
+      - Machines.omni.sidero.dev # reads allowed, writes denied
+      - MaintenanceConfigStatuses.omni.sidero.dev # reads allowed, writes denied
+      - Namespaces.meta.cosi.dev # reads allowed, writes denied
+      - NodeUniqueTokenStatuses.omni.sidero.dev # reads allowed, writes denied
+      - Notifications.omni.sidero.dev # reads allowed, writes denied
+      - OngoingTasks.omni.sidero.dev # reads allowed, writes denied
+      - PublicKeyLastActives.omni.sidero.dev # reads allowed, writes denied
+      - RedactedClusterMachineConfigs.omni.sidero.dev # reads allowed, writes denied
+      - ResourceDefinitions.meta.cosi.dev # reads allowed, writes denied
+      - SchematicConfigurations.omni.sidero.dev # reads allowed, writes denied
+      - ServiceAccountStatuses.omni.sidero.dev # reads allowed, writes denied
+      - SiderolinkAPIConfigs.omni.sidero.dev # reads allowed, writes denied
+      - SysVersions.system.sidero.dev # reads allowed, writes denied
+      - TalosExtensions.omni.sidero.dev # reads allowed, writes denied
+      - TalosUpgradeStatuses.omni.sidero.dev # reads allowed, writes denied
+      - TalosVersions.omni.sidero.dev # reads allowed, writes denied
+      - UpgradeRollouts.omni.sidero.dev # reads allowed, writes denied
+      - Users.omni.sidero.dev # reads allowed, writes denied
     cases:
-      - case: a resource in cluster-a
-        allowed: [get, watch]
-        denied: [create, update, destroy]
-      - case: a resource in cluster-b
-        allowed: [get, watch]
-        denied: [create, update, destroy]
-      - case: a resource of a machine in cluster-a
-        allowed: [get, watch]
-        denied: [create, update, destroy]
-      - case: a resource of a machine in no cluster
-        allowed: [get, watch]
-        denied: [create, update, destroy]
-      - case: moving a resource from cluster-a to cluster-b
-        denied: [move]
-      - case: a resource which does not exist
-        allowed: [watch]
-        denied: [create, update, destroy]
-        not-found: [get]
-      - case: all resources
-        allowed: [list, watch]
-      - case: all resources in cluster-a
-        allowed: [list, watch]
-      - case: all resources in cluster-b
-        allowed: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        allowed: [list, watch]
-      - case: all resources not in cluster-a
-        allowed: [list, watch]
+      a resource in cluster-a: {get: allowed, watch: allowed, create: denied, update: denied, destroy: denied}
+      a resource in cluster-b: {get: allowed, watch: allowed, create: denied, update: denied, destroy: denied}
+      a resource of a machine in cluster-a: {get: allowed, watch: allowed, create: denied, update: denied, destroy: denied}
+      a resource of a machine in no cluster: {get: allowed, watch: allowed, create: denied, update: denied, destroy: denied}
+      moving a resource from cluster-a to cluster-b: {move: denied}
+      a resource which does not exist: {get: not-found, watch: allowed, create: denied, update: denied, destroy: denied}
+      all resources: {list: allowed, watch: allowed}
+      all resources in cluster-a: {list: allowed, watch: allowed}
+      all resources in cluster-b: {list: allowed, watch: allowed}
+      all resources in cluster-a or cluster-b: {list: allowed, watch: allowed}
+      all resources not in cluster-a: {list: allowed, watch: allowed}
 
   - types:
-      - BMCConfigs.omni.sidero.dev
-      - ConfigPatchRequests.omni.sidero.dev
-      - InfraMachineRegistrations.omni.sidero.dev
-      - InfraMachineStatuses.omni.sidero.dev
-      - InfraMachines.omni.sidero.dev
-      - InfraProviderHealthStatuses.omni.sidero.dev
-      - InfraProviderStatuses.omni.sidero.dev
-      - MachineRequestStatuses.omni.sidero.dev
-      - ProviderJoinConfigs.omni.sidero.dev
+      - BMCConfigs.omni.sidero.dev # varies by situation, see cases
+      - ConfigPatchRequests.omni.sidero.dev # varies by situation, see cases
+      - InfraMachineRegistrations.omni.sidero.dev # varies by situation, see cases
+      - InfraMachineStatuses.omni.sidero.dev # varies by situation, see cases
+      - InfraMachines.omni.sidero.dev # varies by situation, see cases
+      - InfraProviderHealthStatuses.omni.sidero.dev # varies by situation, see cases
+      - InfraProviderStatuses.omni.sidero.dev # varies by situation, see cases
+      - MachineRequestStatuses.omni.sidero.dev # varies by situation, see cases
+      - ProviderJoinConfigs.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: a resource of the infra provider "own"
-        allowed: [get, watch]
-        denied: [create, update, destroy]
-      - case: a resource of the infra provider "other"
-        allowed: [get, watch]
-        denied: [create, update, destroy]
-      - case: a resource of no infra provider
-        allowed: [get, watch]
-        denied: [create, update, destroy]
-      - case: a resource of the infra provider "own", in the default namespace
-        denied: [get, watch, create, update, destroy]
-      - case: a resource which does not exist
-        allowed: [watch]
-        denied: [create, update, destroy]
-        not-found: [get]
-      - case: all resources
-        allowed: [list, watch]
-      - case: all resources in cluster-a
-        allowed: [list, watch]
-      - case: all resources in cluster-b
-        allowed: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        allowed: [list, watch]
-      - case: all resources not in cluster-a
-        allowed: [list, watch]
+      a resource of the infra provider "own": {get: allowed, watch: allowed, create: denied, update: denied, destroy: denied}
+      a resource of the infra provider "other": {get: allowed, watch: allowed, create: denied, update: denied, destroy: denied}
+      a resource of no infra provider: {get: allowed, watch: allowed, create: denied, update: denied, destroy: denied}
+      a resource of the infra provider "own", in the default namespace: {get: denied, watch: denied, create: denied, update: denied, destroy: denied}
+      a resource which does not exist: {get: not-found, watch: allowed, create: denied, update: denied, destroy: denied}
+      all resources: {list: allowed, watch: allowed}
+      all resources in cluster-a: {list: allowed, watch: allowed}
+      all resources in cluster-b: {list: allowed, watch: allowed}
+      all resources in cluster-a or cluster-b: {list: allowed, watch: allowed}
+      all resources not in cluster-a: {list: allowed, watch: allowed}
 
   - types:
-      - BackupDatas.omni.sidero.dev
-      - CertRefreshTicks.system.sidero.dev
-      - ClusterMachineConfigs.omni.sidero.dev
-      - ClusterMachineEncryptionKeys.omni.sidero.dev
-      - ClusterMachineSecrets.omni.sidero.dev
-      - ClusterSecrets.omni.sidero.dev
-      - Configs.omni.sidero.dev
-      - DBVersions.system.sidero.dev
-      - EtcdAuditResults.omni.sidero.dev
-      - EtcdBackupEncryptions.omni.sidero.dev
-      - ImageFactoryAuths.omni.sidero.dev
-      - JoinTokenUsages.omni.sidero.dev
-      - Kubeconfigs.omni.sidero.dev
-      - MachineJoinConfigs.omni.sidero.dev
-      - MachineRequestSetStatuses.omni.sidero.dev
-      - MachineSetConfigStatuses.omni.sidero.dev
-      - NodeUniqueTokens.omni.sidero.dev
-      - PendingMachineStatuses.omni.sidero.dev
-      - PublicKeys.omni.sidero.dev
-      - SAMLAssertions.omni.sidero.dev
-      - SAMLLabelRules.omni.sidero.dev
-      - SecretRotations.omni.sidero.dev
-      - TalosConfigs.omni.sidero.dev
+      - BackupDatas.omni.sidero.dev # all calls denied
+      - CertRefreshTicks.system.sidero.dev # all calls denied
+      - ClusterMachineConfigs.omni.sidero.dev # all calls denied
+      - ClusterMachineEncryptionKeys.omni.sidero.dev # all calls denied
+      - ClusterMachineSecrets.omni.sidero.dev # all calls denied
+      - ClusterSecrets.omni.sidero.dev # all calls denied
+      - Configs.omni.sidero.dev # all calls denied
+      - DBVersions.system.sidero.dev # all calls denied
+      - EtcdAuditResults.omni.sidero.dev # all calls denied
+      - EtcdBackupEncryptions.omni.sidero.dev # all calls denied
+      - ImageFactoryAuths.omni.sidero.dev # all calls denied
+      - JoinTokenUsages.omni.sidero.dev # all calls denied
+      - Kubeconfigs.omni.sidero.dev # all calls denied
+      - MachineJoinConfigs.omni.sidero.dev # all calls denied
+      - MachineRequestSetStatuses.omni.sidero.dev # all calls denied
+      - MachineSetConfigStatuses.omni.sidero.dev # all calls denied
+      - NodeUniqueTokens.omni.sidero.dev # all calls denied
+      - PendingMachineStatuses.omni.sidero.dev # all calls denied
+      - PublicKeys.omni.sidero.dev # all calls denied
+      - SAMLAssertions.omni.sidero.dev # all calls denied
+      - SAMLLabelRules.omni.sidero.dev # all calls denied
+      - SecretRotations.omni.sidero.dev # all calls denied
+      - TalosConfigs.omni.sidero.dev # all calls denied
     cases:
-      - case: a resource in cluster-a
-        denied: [get, watch, create, update, destroy]
-      - case: a resource in cluster-b
-        denied: [get, watch, create, update, destroy]
-      - case: a resource of a machine in cluster-a
-        denied: [get, watch, create, update, destroy]
-      - case: a resource of a machine in no cluster
-        denied: [get, watch, create, update, destroy]
-      - case: moving a resource from cluster-a to cluster-b
-        denied: [move]
-      - case: a resource which does not exist
-        denied: [get, watch, create, update, destroy]
-      - case: all resources
-        denied: [list, watch]
-      - case: all resources in cluster-a
-        denied: [list, watch]
-      - case: all resources in cluster-b
-        denied: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        denied: [list, watch]
-      - case: all resources not in cluster-a
-        denied: [list, watch]
+      a resource in cluster-a: {get: denied, watch: denied, create: denied, update: denied, destroy: denied}
+      a resource in cluster-b: {get: denied, watch: denied, create: denied, update: denied, destroy: denied}
+      a resource of a machine in cluster-a: {get: denied, watch: denied, create: denied, update: denied, destroy: denied}
+      a resource of a machine in no cluster: {get: denied, watch: denied, create: denied, update: denied, destroy: denied}
+      moving a resource from cluster-a to cluster-b: {move: denied}
+      a resource which does not exist: {get: denied, watch: denied, create: denied, update: denied, destroy: denied}
+      all resources: {list: denied, watch: denied}
+      all resources in cluster-a: {list: denied, watch: denied}
+      all resources in cluster-b: {list: denied, watch: denied}
+      all resources in cluster-a or cluster-b: {list: denied, watch: denied}
+      all resources not in cluster-a: {list: denied, watch: denied}
 
   - types:
-      - CloudPlatformConfigs.omni.sidero.dev
+      - CloudPlatformConfigs.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: the resource "aws"
-        allowed: [get]
-        denied: [create, update, destroy]
-        unsupported: [watch]
-      - case: a resource which does not exist
-        denied: [create, update, destroy]
-        not-found: [get]
-        unsupported: [watch]
-      - case: all resources
-        allowed: [list]
-        unsupported: [watch]
-      - case: all resources in cluster-a
-        unsupported: [list, watch]
-      - case: all resources in cluster-b
-        unsupported: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unsupported: [list, watch]
-      - case: all resources not in cluster-a
-        unsupported: [list, watch]
+      the resource "aws": {get: allowed, watch: unsupported, create: denied, update: denied, destroy: denied}
+      a resource which does not exist: {get: not-found, watch: unsupported, create: denied, update: denied, destroy: denied}
+      all resources: {list: allowed, watch: unsupported}
+      all resources in cluster-a: {list: unsupported, watch: unsupported}
+      all resources in cluster-b: {list: unsupported, watch: unsupported}
+      all resources in cluster-a or cluster-b: {list: unsupported, watch: unsupported}
+      all resources not in cluster-a: {list: unsupported, watch: unsupported}
 
   - types:
-      - ClusterPermissions.omni.sidero.dev
+      - ClusterPermissions.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: the resource "cluster-a"
-        allowed: [get]
-        denied: [create, update, destroy]
-        unsupported: [watch]
-      - case: a resource which does not exist
-        allowed: [get]
-        denied: [create, update, destroy]
-        unsupported: [watch]
-      - case: all resources
-        unsupported: [list, watch]
-      - case: all resources in cluster-a
-        unsupported: [list, watch]
-      - case: all resources in cluster-b
-        unsupported: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unsupported: [list, watch]
-      - case: all resources not in cluster-a
-        unsupported: [list, watch]
+      the resource "cluster-a": {get: allowed, watch: unsupported, create: denied, update: denied, destroy: denied}
+      a resource which does not exist: {get: allowed, watch: unsupported, create: denied, update: denied, destroy: denied}
+      all resources: {list: unsupported, watch: unsupported}
+      all resources in cluster-a: {list: unsupported, watch: unsupported}
+      all resources in cluster-b: {list: unsupported, watch: unsupported}
+      all resources in cluster-a or cluster-b: {list: unsupported, watch: unsupported}
+      all resources not in cluster-a: {list: unsupported, watch: unsupported}
 
   - types:
-      - CurrentUsers.omni.sidero.dev
+      - CurrentUsers.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: the resource "current"
-        allowed: [get]
-        denied: [create, update, destroy]
-        unsupported: [watch]
-      - case: a resource which does not exist
-        denied: [create, update, destroy]
-        not-found: [get]
-        unsupported: [watch]
-      - case: all resources
-        allowed: [list]
-        unsupported: [watch]
-      - case: all resources in cluster-a
-        unsupported: [list, watch]
-      - case: all resources in cluster-b
-        unsupported: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unsupported: [list, watch]
-      - case: all resources not in cluster-a
-        unsupported: [list, watch]
+      the resource "current": {get: allowed, watch: unsupported, create: denied, update: denied, destroy: denied}
+      a resource which does not exist: {get: not-found, watch: unsupported, create: denied, update: denied, destroy: denied}
+      all resources: {list: allowed, watch: unsupported}
+      all resources in cluster-a: {list: unsupported, watch: unsupported}
+      all resources in cluster-b: {list: unsupported, watch: unsupported}
+      all resources in cluster-a or cluster-b: {list: unsupported, watch: unsupported}
+      all resources not in cluster-a: {list: unsupported, watch: unsupported}
 
   - types:
-      - EtcdBackups.omni.sidero.dev
+      - EtcdBackups.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: a resource which does not exist
-        denied: [create, update, destroy]
-        not-found: [get]
-        unsupported: [watch]
-      - case: all resources
-        allowed: [watch]
-        error: [list]
-      - case: all resources in cluster-a
-        not-found: [list]
-        unsupported: [watch]
-      - case: all resources in cluster-b
-        not-found: [list]
-        unsupported: [watch]
-      - case: all resources in cluster-a or cluster-b
-        unsupported: [watch]
-        error: [list]
-      - case: all resources not in cluster-a
-        unsupported: [watch]
-        error: [list]
+      a resource which does not exist: {get: not-found, watch: unsupported, create: denied, update: denied, destroy: denied}
+      all resources: {list: error, watch: allowed}
+      all resources in cluster-a: {list: not-found, watch: unsupported}
+      all resources in cluster-b: {list: not-found, watch: unsupported}
+      all resources in cluster-a or cluster-b: {list: error, watch: unsupported}
+      all resources not in cluster-a: {list: error, watch: unsupported}
 
   - types:
-      - ImportedClusterSecrets.omni.sidero.dev
+      - ImportedClusterSecrets.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: a resource in cluster-a
-        allowed: [create, destroy]
-        denied: [get, watch, update]
-      - case: a resource in cluster-b
-        allowed: [create, destroy]
-        denied: [get, watch, update]
-      - case: a resource of a machine in cluster-a
-        allowed: [create, destroy]
-        denied: [get, watch, update]
-      - case: a resource of a machine in no cluster
-        allowed: [create, destroy]
-        denied: [get, watch, update]
-      - case: moving a resource from cluster-a to cluster-b
-        denied: [move]
-      - case: a resource which does not exist
-        allowed: [create]
-        denied: [get, watch, update]
-        not-found: [destroy]
-      - case: all resources
-        denied: [list, watch]
-      - case: all resources in cluster-a
-        denied: [list, watch]
-      - case: all resources in cluster-b
-        denied: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        denied: [list, watch]
-      - case: all resources not in cluster-a
-        denied: [list, watch]
+      a resource in cluster-a: {get: denied, watch: denied, create: allowed, update: denied, destroy: allowed}
+      a resource in cluster-b: {get: denied, watch: denied, create: allowed, update: denied, destroy: allowed}
+      a resource of a machine in cluster-a: {get: denied, watch: denied, create: allowed, update: denied, destroy: allowed}
+      a resource of a machine in no cluster: {get: denied, watch: denied, create: allowed, update: denied, destroy: allowed}
+      moving a resource from cluster-a to cluster-b: {move: denied}
+      a resource which does not exist: {get: denied, watch: denied, create: allowed, update: denied, destroy: not-found}
+      all resources: {list: denied, watch: denied}
+      all resources in cluster-a: {list: denied, watch: denied}
+      all resources in cluster-b: {list: denied, watch: denied}
+      all resources in cluster-a or cluster-b: {list: denied, watch: denied}
+      all resources not in cluster-a: {list: denied, watch: denied}
 
   - types:
-      - InfraProviders.omni.sidero.dev
-      - MachineRequests.omni.sidero.dev
+      - InfraProviders.omni.sidero.dev # varies by situation, see cases
+      - MachineRequests.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: a resource of the infra provider "own"
-        allowed: [get, watch, create, update, destroy]
-      - case: a resource of the infra provider "other"
-        allowed: [get, watch, create, update, destroy]
-      - case: a resource of no infra provider
-        allowed: [get, watch, create, update, destroy]
-      - case: a resource of the infra provider "own", in the default namespace
-        denied: [get, watch, create, update, destroy]
-      - case: a resource which does not exist
-        allowed: [watch, create]
-        not-found: [get, update, destroy]
-      - case: all resources
-        allowed: [list, watch]
-      - case: all resources in cluster-a
-        allowed: [list, watch]
-      - case: all resources in cluster-b
-        allowed: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        allowed: [list, watch]
-      - case: all resources not in cluster-a
-        allowed: [list, watch]
+      a resource of the infra provider "own": {get: allowed, watch: allowed, create: allowed, update: allowed, destroy: allowed}
+      a resource of the infra provider "other": {get: allowed, watch: allowed, create: allowed, update: allowed, destroy: allowed}
+      a resource of no infra provider: {get: allowed, watch: allowed, create: allowed, update: allowed, destroy: allowed}
+      a resource of the infra provider "own", in the default namespace: {get: denied, watch: denied, create: denied, update: denied, destroy: denied}
+      a resource which does not exist: {get: not-found, watch: allowed, create: allowed, update: not-found, destroy: not-found}
+      all resources: {list: allowed, watch: allowed}
+      all resources in cluster-a: {list: allowed, watch: allowed}
+      all resources in cluster-b: {list: allowed, watch: allowed}
+      all resources in cluster-a or cluster-b: {list: allowed, watch: allowed}
+      all resources not in cluster-a: {list: allowed, watch: allowed}
 
   - types:
-      - JWTPublicKeys.system.sidero.dev
-      - Links.omni.sidero.dev
-      - PendingMachines.omni.sidero.dev
+      - JWTPublicKeys.system.sidero.dev # varies by situation, see cases
+      - Links.omni.sidero.dev # varies by situation, see cases
+      - PendingMachines.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: a resource in cluster-a
-        allowed: [get, watch, destroy]
-        denied: [create, update]
-      - case: a resource in cluster-b
-        allowed: [get, watch, destroy]
-        denied: [create, update]
-      - case: a resource of a machine in cluster-a
-        allowed: [get, watch, destroy]
-        denied: [create, update]
-      - case: a resource of a machine in no cluster
-        allowed: [get, watch, destroy]
-        denied: [create, update]
-      - case: moving a resource from cluster-a to cluster-b
-        denied: [move]
-      - case: a resource which does not exist
-        allowed: [watch]
-        denied: [create, update]
-        not-found: [get, destroy]
-      - case: all resources
-        allowed: [list, watch]
-      - case: all resources in cluster-a
-        allowed: [list, watch]
-      - case: all resources in cluster-b
-        allowed: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        allowed: [list, watch]
-      - case: all resources not in cluster-a
-        allowed: [list, watch]
+      a resource in cluster-a: {get: allowed, watch: allowed, create: denied, update: denied, destroy: allowed}
+      a resource in cluster-b: {get: allowed, watch: allowed, create: denied, update: denied, destroy: allowed}
+      a resource of a machine in cluster-a: {get: allowed, watch: allowed, create: denied, update: denied, destroy: allowed}
+      a resource of a machine in no cluster: {get: allowed, watch: allowed, create: denied, update: denied, destroy: allowed}
+      moving a resource from cluster-a to cluster-b: {move: denied}
+      a resource which does not exist: {get: not-found, watch: allowed, create: denied, update: denied, destroy: not-found}
+      all resources: {list: allowed, watch: allowed}
+      all resources in cluster-a: {list: allowed, watch: allowed}
+      all resources in cluster-b: {list: allowed, watch: allowed}
+      all resources in cluster-a or cluster-b: {list: allowed, watch: allowed}
+      all resources not in cluster-a: {list: allowed, watch: allowed}
 
   - types:
-      - JoinTokens.omni.sidero.dev
+      - JoinTokens.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: a resource in cluster-a
-        allowed: [get, watch, update, destroy]
-        denied: [create]
-      - case: a resource in cluster-b
-        allowed: [get, watch, update, destroy]
-        denied: [create]
-      - case: a resource of a machine in cluster-a
-        allowed: [get, watch, update, destroy]
-        denied: [create]
-      - case: a resource of a machine in no cluster
-        allowed: [get, watch, update, destroy]
-        denied: [create]
-      - case: moving a resource from cluster-a to cluster-b
-        allowed: [move]
-      - case: a resource which does not exist
-        allowed: [watch]
-        denied: [create]
-        not-found: [get, update, destroy]
-      - case: all resources
-        allowed: [list, watch]
-      - case: all resources in cluster-a
-        allowed: [list, watch]
-      - case: all resources in cluster-b
-        allowed: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        allowed: [list, watch]
-      - case: all resources not in cluster-a
-        allowed: [list, watch]
+      a resource in cluster-a: {get: allowed, watch: allowed, create: denied, update: allowed, destroy: allowed}
+      a resource in cluster-b: {get: allowed, watch: allowed, create: denied, update: allowed, destroy: allowed}
+      a resource of a machine in cluster-a: {get: allowed, watch: allowed, create: denied, update: allowed, destroy: allowed}
+      a resource of a machine in no cluster: {get: allowed, watch: allowed, create: denied, update: allowed, destroy: allowed}
+      moving a resource from cluster-a to cluster-b: {move: allowed}
+      a resource which does not exist: {get: not-found, watch: allowed, create: denied, update: not-found, destroy: not-found}
+      all resources: {list: allowed, watch: allowed}
+      all resources in cluster-a: {list: allowed, watch: allowed}
+      all resources in cluster-b: {list: allowed, watch: allowed}
+      all resources in cluster-a or cluster-b: {list: allowed, watch: allowed}
+      all resources not in cluster-a: {list: allowed, watch: allowed}
 
   - types:
-      - KubernetesUsages.omni.sidero.dev
+      - KubernetesUsages.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: the resource "cluster-a"
-        denied: [create]
-        unsupported: [get, watch, update, destroy]
-      - case: a resource which does not exist
-        denied: [create]
-        unsupported: [get, watch, update, destroy]
-      - case: all resources
-        unsupported: [list, watch]
-      - case: all resources in cluster-a
-        unsupported: [list, watch]
-      - case: all resources in cluster-b
-        unsupported: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unsupported: [list, watch]
-      - case: all resources not in cluster-a
-        unsupported: [list, watch]
+      the resource "cluster-a": {get: unsupported, watch: unsupported, create: denied, update: unsupported, destroy: unsupported}
+      a resource which does not exist: {get: unsupported, watch: unsupported, create: denied, update: unsupported, destroy: unsupported}
+      all resources: {list: unsupported, watch: unsupported}
+      all resources in cluster-a: {list: unsupported, watch: unsupported}
+      all resources in cluster-b: {list: unsupported, watch: unsupported}
+      all resources in cluster-a or cluster-b: {list: unsupported, watch: unsupported}
+      all resources not in cluster-a: {list: unsupported, watch: unsupported}
 
   - types:
-      - LabelsCompletions.omni.sidero.dev
+      - LabelsCompletions.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: the resource "Clusters.omni.sidero.dev"
-        allowed: [get]
-        denied: [create, update, destroy]
-        unsupported: [watch]
-      - case: the resource "Identities.omni.sidero.dev"
-        allowed: [get]
-        denied: [create, update, destroy]
-        unsupported: [watch]
-      - case: a resource which does not exist
-        denied: [get, create, update, destroy]
-        unsupported: [watch]
-      - case: all resources
-        unsupported: [list, watch]
-      - case: all resources in cluster-a
-        unsupported: [list, watch]
-      - case: all resources in cluster-b
-        unsupported: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unsupported: [list, watch]
-      - case: all resources not in cluster-a
-        unsupported: [list, watch]
+      the resource "Clusters.omni.sidero.dev": {get: allowed, watch: unsupported, create: denied, update: denied, destroy: denied}
+      the resource "Identities.omni.sidero.dev": {get: allowed, watch: unsupported, create: denied, update: denied, destroy: denied}
+      a resource which does not exist: {get: denied, watch: unsupported, create: denied, update: denied, destroy: denied}
+      all resources: {list: unsupported, watch: unsupported}
+      all resources in cluster-a: {list: unsupported, watch: unsupported}
+      all resources in cluster-b: {list: unsupported, watch: unsupported}
+      all resources in cluster-a or cluster-b: {list: unsupported, watch: unsupported}
+      all resources not in cluster-a: {list: unsupported, watch: unsupported}
 
   - types:
-      - LinkStatuses.omni.sidero.dev
+      - LinkStatuses.omni.sidero.dev # reads allowed, writes denied
     cases:
-      - case: a resource in cluster-a
-        allowed: [get, watch]
-        denied: [create, update, destroy]
-      - case: a resource in cluster-b
-        allowed: [get, watch]
-        denied: [create, update, destroy]
-      - case: a resource of a machine in cluster-a
-        allowed: [get, watch]
-        denied: [create, update, destroy]
-      - case: a resource of a machine in no cluster
-        allowed: [get, watch]
-        denied: [create, update, destroy]
-      - case: moving a resource from cluster-a to cluster-b
-        denied: [move]
-      - case: a resource which does not exist
-        allowed: [watch]
-        denied: [create, update, destroy]
-        not-found: [get]
-      - case: a resource of a pending machine with the ID of a machine in cluster-a
-        allowed: [get, watch]
-        denied: [create, update, destroy]
-      - case: all resources
-        allowed: [list, watch]
-      - case: all resources in cluster-a
-        allowed: [list, watch]
-      - case: all resources in cluster-b
-        allowed: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        allowed: [list, watch]
-      - case: all resources not in cluster-a
-        allowed: [list, watch]
+      a resource in cluster-a: {get: allowed, watch: allowed, create: denied, update: denied, destroy: denied}
+      a resource in cluster-b: {get: allowed, watch: allowed, create: denied, update: denied, destroy: denied}
+      a resource of a machine in cluster-a: {get: allowed, watch: allowed, create: denied, update: denied, destroy: denied}
+      a resource of a machine in no cluster: {get: allowed, watch: allowed, create: denied, update: denied, destroy: denied}
+      moving a resource from cluster-a to cluster-b: {move: denied}
+      a resource which does not exist: {get: not-found, watch: allowed, create: denied, update: denied, destroy: denied}
+      a resource of a pending machine with the ID of a machine in cluster-a: {get: allowed, watch: allowed, create: denied, update: denied, destroy: denied}
+      all resources: {list: allowed, watch: allowed}
+      all resources in cluster-a: {list: allowed, watch: allowed}
+      all resources in cluster-b: {list: allowed, watch: allowed}
+      all resources in cluster-a or cluster-b: {list: allowed, watch: allowed}
+      all resources not in cluster-a: {list: allowed, watch: allowed}
 
   - types:
-      - MachineInstallDiskConfigs.omni.sidero.dev
+      - MachineInstallDiskConfigs.omni.sidero.dev # all calls allowed
     cases:
-      - case: a resource in cluster-a
-        allowed: [get, watch, create, update, destroy]
-      - case: a resource in cluster-b
-        allowed: [get, watch, create, update, destroy]
-      - case: a resource of a machine in cluster-a
-        allowed: [get, watch, create, update, destroy]
-      - case: a resource of a machine in no cluster
-        allowed: [get, watch, create, update, destroy]
-      - case: moving a resource from cluster-a to cluster-b
-        allowed: [move]
-      - case: a resource which does not exist
-        allowed: [watch, create]
-        not-found: [get, update, destroy]
-      - case: a resource of a machine in cluster-b
-        allowed: [get, watch, create, update, destroy]
-      - case: all resources
-        allowed: [list, watch]
-      - case: all resources in cluster-a
-        allowed: [list, watch]
-      - case: all resources in cluster-b
-        allowed: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        allowed: [list, watch]
-      - case: all resources not in cluster-a
-        allowed: [list, watch]
+      a resource in cluster-a: {get: allowed, watch: allowed, create: allowed, update: allowed, destroy: allowed}
+      a resource in cluster-b: {get: allowed, watch: allowed, create: allowed, update: allowed, destroy: allowed}
+      a resource of a machine in cluster-a: {get: allowed, watch: allowed, create: allowed, update: allowed, destroy: allowed}
+      a resource of a machine in no cluster: {get: allowed, watch: allowed, create: allowed, update: allowed, destroy: allowed}
+      moving a resource from cluster-a to cluster-b: {move: allowed}
+      a resource which does not exist: {get: not-found, watch: allowed, create: allowed, update: not-found, destroy: not-found}
+      a resource of a machine in cluster-b: {get: allowed, watch: allowed, create: allowed, update: allowed, destroy: allowed}
+      all resources: {list: allowed, watch: allowed}
+      all resources in cluster-a: {list: allowed, watch: allowed}
+      all resources in cluster-b: {list: allowed, watch: allowed}
+      all resources in cluster-a or cluster-b: {list: allowed, watch: allowed}
+      all resources not in cluster-a: {list: allowed, watch: allowed}
 
   - types:
-      - MetalPlatformConfigs.omni.sidero.dev
+      - MetalPlatformConfigs.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: the resource "metal"
-        allowed: [get]
-        denied: [create, update, destroy]
-        unsupported: [watch]
-      - case: a resource which does not exist
-        denied: [create, update, destroy]
-        not-found: [get]
-        unsupported: [watch]
-      - case: all resources
-        allowed: [list]
-        unsupported: [watch]
-      - case: all resources in cluster-a
-        unsupported: [list, watch]
-      - case: all resources in cluster-b
-        unsupported: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unsupported: [list, watch]
-      - case: all resources not in cluster-a
-        unsupported: [list, watch]
+      the resource "metal": {get: allowed, watch: unsupported, create: denied, update: denied, destroy: denied}
+      a resource which does not exist: {get: not-found, watch: unsupported, create: denied, update: denied, destroy: denied}
+      all resources: {list: allowed, watch: unsupported}
+      all resources in cluster-a: {list: unsupported, watch: unsupported}
+      all resources in cluster-b: {list: unsupported, watch: unsupported}
+      all resources in cluster-a or cluster-b: {list: unsupported, watch: unsupported}
+      all resources not in cluster-a: {list: unsupported, watch: unsupported}
 
   - types:
-      - Permissions.omni.sidero.dev
+      - Permissions.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: the resource "permissions"
-        allowed: [get]
-        denied: [create, update, destroy]
-        unsupported: [watch]
-      - case: a resource which does not exist
-        allowed: [get]
-        denied: [create, update, destroy]
-        unsupported: [watch]
-      - case: all resources
-        allowed: [list]
-        unsupported: [watch]
-      - case: all resources in cluster-a
-        unsupported: [list, watch]
-      - case: all resources in cluster-b
-        unsupported: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unsupported: [list, watch]
-      - case: all resources not in cluster-a
-        unsupported: [list, watch]
+      the resource "permissions": {get: allowed, watch: unsupported, create: denied, update: denied, destroy: denied}
+      a resource which does not exist: {get: allowed, watch: unsupported, create: denied, update: denied, destroy: denied}
+      all resources: {list: allowed, watch: unsupported}
+      all resources in cluster-a: {list: unsupported, watch: unsupported}
+      all resources in cluster-b: {list: unsupported, watch: unsupported}
+      all resources in cluster-a or cluster-b: {list: unsupported, watch: unsupported}
+      all resources not in cluster-a: {list: unsupported, watch: unsupported}
 
   - types:
-      - Quirks.omni.sidero.dev
+      - Quirks.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: the resource "1.0.0"
-        allowed: [get]
-        denied: [create, update, destroy]
-        unsupported: [watch]
-      - case: a resource which does not exist
-        allowed: [get]
-        denied: [create, update, destroy]
-        unsupported: [watch]
-      - case: all resources
-        allowed: [list]
-        unsupported: [watch]
-      - case: all resources in cluster-a
-        unsupported: [list, watch]
-      - case: all resources in cluster-b
-        unsupported: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unsupported: [list, watch]
-      - case: all resources not in cluster-a
-        unsupported: [list, watch]
+      the resource "1.0.0": {get: allowed, watch: unsupported, create: denied, update: denied, destroy: denied}
+      a resource which does not exist: {get: allowed, watch: unsupported, create: denied, update: denied, destroy: denied}
+      all resources: {list: allowed, watch: unsupported}
+      all resources in cluster-a: {list: unsupported, watch: unsupported}
+      all resources in cluster-b: {list: unsupported, watch: unsupported}
+      all resources in cluster-a or cluster-b: {list: unsupported, watch: unsupported}
+      all resources not in cluster-a: {list: unsupported, watch: unsupported}
 
   - types:
-      - SBCConfigs.omni.sidero.dev
+      - SBCConfigs.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: the resource "rpi_generic"
-        allowed: [get]
-        denied: [create, update, destroy]
-        unsupported: [watch]
-      - case: a resource which does not exist
-        denied: [create, update, destroy]
-        not-found: [get]
-        unsupported: [watch]
-      - case: all resources
-        allowed: [list]
-        unsupported: [watch]
-      - case: all resources in cluster-a
-        unsupported: [list, watch]
-      - case: all resources in cluster-b
-        unsupported: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unsupported: [list, watch]
-      - case: all resources not in cluster-a
-        unsupported: [list, watch]
+      the resource "rpi_generic": {get: allowed, watch: unsupported, create: denied, update: denied, destroy: denied}
+      a resource which does not exist: {get: not-found, watch: unsupported, create: denied, update: denied, destroy: denied}
+      all resources: {list: allowed, watch: unsupported}
+      all resources in cluster-a: {list: unsupported, watch: unsupported}
+      all resources in cluster-b: {list: unsupported, watch: unsupported}
+      all resources in cluster-a or cluster-b: {list: unsupported, watch: unsupported}
+      all resources not in cluster-a: {list: unsupported, watch: unsupported}
 
   - types:
-      - Supports.omni.sidero.dev
+      - Supports.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: the resource "support"
-        allowed: [get]
-        denied: [create, update, destroy]
-        unsupported: [watch]
-      - case: a resource which does not exist
-        denied: [create, update, destroy]
-        not-found: [get]
-        unsupported: [watch]
-      - case: all resources
-        unsupported: [list, watch]
-      - case: all resources in cluster-a
-        unsupported: [list, watch]
-      - case: all resources in cluster-b
-        unsupported: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unsupported: [list, watch]
-      - case: all resources not in cluster-a
-        unsupported: [list, watch]
+      the resource "support": {get: allowed, watch: unsupported, create: denied, update: denied, destroy: denied}
+      a resource which does not exist: {get: not-found, watch: unsupported, create: denied, update: denied, destroy: denied}
+      all resources: {list: unsupported, watch: unsupported}
+      all resources in cluster-a: {list: unsupported, watch: unsupported}
+      all resources in cluster-b: {list: unsupported, watch: unsupported}
+      all resources in cluster-a or cluster-b: {list: unsupported, watch: unsupported}
+      all resources not in cluster-a: {list: unsupported, watch: unsupported}
 
   - types:
-      - VersionContracts.omni.sidero.dev
+      - VersionContracts.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: the resource "1.0.0"
-        allowed: [get]
-        denied: [create, update, destroy]
-        unsupported: [watch]
-      - case: a resource which does not exist
-        denied: [create]
-        unsupported: [watch]
-        error: [get, update, destroy]
-      - case: all resources
-        unsupported: [list, watch]
-      - case: all resources in cluster-a
-        unsupported: [list, watch]
-      - case: all resources in cluster-b
-        unsupported: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unsupported: [list, watch]
-      - case: all resources not in cluster-a
-        unsupported: [list, watch]
+      the resource "1.0.0": {get: allowed, watch: unsupported, create: denied, update: denied, destroy: denied}
+      a resource which does not exist: {get: error, watch: unsupported, create: denied, update: error, destroy: error}
+      all resources: {list: unsupported, watch: unsupported}
+      all resources in cluster-a: {list: unsupported, watch: unsupported}
+      all resources in cluster-b: {list: unsupported, watch: unsupported}
+      all resources in cluster-a or cluster-b: {list: unsupported, watch: unsupported}
+      all resources not in cluster-a: {list: unsupported, watch: unsupported}
 
 flags:
   Permissions.omni.sidero.dev:

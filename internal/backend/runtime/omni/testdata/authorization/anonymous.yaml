@@ -9,528 +9,372 @@
 # so the file shows what the caller gets back, not only whether the check passed.
 
 # The resource types which behave the same for this subject are listed together.
+# The comment after each type summarizes its cases, ignoring not-found on a resource which does not exist.
 resources:
   - types:
-      - AccessPolicies.omni.sidero.dev
-      - BackupDatas.omni.sidero.dev
-      - CertRefreshTicks.system.sidero.dev
-      - ClusterBootstrapStatuses.omni.sidero.dev
-      - ClusterConfigVersionContracts.omni.sidero.dev
-      - ClusterConfigVersions.omni.sidero.dev
-      - ClusterDestroyStatuses.omni.sidero.dev
-      - ClusterDiagnostics.omni.sidero.dev
-      - ClusterEndpoints.omni.sidero.dev
-      - ClusterKubernetesManifestsStatuses.omni.sidero.dev
-      - ClusterKubernetesNodes.omni.sidero.dev
-      - ClusterMachineConfigPatches.omni.sidero.dev
-      - ClusterMachineConfigStatuses.omni.sidero.dev
-      - ClusterMachineConfigs.omni.sidero.dev
-      - ClusterMachineEncryptionKeys.omni.sidero.dev
-      - ClusterMachineIdentities.omni.sidero.dev
-      - ClusterMachineRequestStatuses.omni.sidero.dev
-      - ClusterMachineSecrets.omni.sidero.dev
-      - ClusterMachineStatuses.omni.sidero.dev
-      - ClusterMachineTalosVersions.omni.sidero.dev
-      - ClusterMachines.omni.sidero.dev
-      - ClusterMetrics.omni.sidero.dev
-      - ClusterSecrets.omni.sidero.dev
-      - ClusterSecretsRotationStatuses.omni.sidero.dev
-      - ClusterSecretsStatuses.omni.sidero.dev
-      - ClusterStatusMetrics.omni.sidero.dev
-      - ClusterStatuses.omni.sidero.dev
-      - ClusterTaints.omni.sidero.dev
-      - ClusterUUIDs.omni.sidero.dev
-      - ClusterWorkloadProxyStatuses.omni.sidero.dev
-      - Clusters.omni.sidero.dev
-      - ConfigPatches.omni.sidero.dev
-      - Configs.omni.sidero.dev
-      - ConnectionParams.omni.sidero.dev
-      - ControlPlaneStatuses.omni.sidero.dev
-      - DBVersions.system.sidero.dev
-      - DefaultJoinTokens.omni.sidero.dev
-      - DiscoveryAffiliateDeleteTasks.omni.sidero.dev
-      - DryRunStatuses.omni.sidero.dev
-      - EtcdAuditResults.omni.sidero.dev
-      - EtcdBackupEncryptions.omni.sidero.dev
-      - EtcdBackupOverallStatuses.omni.sidero.dev
-      - EtcdBackupS3Configs.omni.sidero.dev
-      - EtcdBackupStatuses.omni.sidero.dev
-      - EtcdBackupStoreStatuses.omni.sidero.dev
-      - EtcdManualBackups.omni.sidero.dev
-      - EulaAcceptances.omni.sidero.dev
-      - ExposedServices.omni.sidero.dev
-      - ExtensionsConfigurations.omni.sidero.dev
-      - FeaturesConfigs.omni.sidero.dev
-      - GRPCTunnelConfigs.omni.sidero.dev
-      - Identities.omni.sidero.dev
-      - IdentityLabelRules.omni.sidero.dev
-      - IdentityLastActives.omni.sidero.dev
-      - IdentityStatuses.omni.sidero.dev
-      - ImageFactoryAuths.omni.sidero.dev
-      - ImagePullRequests.omni.sidero.dev
-      - ImagePullStatuses.omni.sidero.dev
-      - ImportedClusterSecrets.omni.sidero.dev
-      - InfraMachineBMCConfigs.omni.sidero.dev
-      - InfraMachineConfigs.omni.sidero.dev
-      - InfraProviderCombinedStatuses.omni.sidero.dev
-      - InstallationMediaConfigs.omni.sidero.dev
-      - InstallationMedias.omni.sidero.dev
-      - JWTPublicKeys.system.sidero.dev
-      - JoinTokenStatuses.omni.sidero.dev
-      - JoinTokenUsages.omni.sidero.dev
-      - JoinTokens.omni.sidero.dev
-      - KernelArgs.omni.sidero.dev
-      - KernelArgsStatuses.omni.sidero.dev
-      - Kubeconfigs.omni.sidero.dev
-      - KubernetesHealthCheckStatuses.omni.sidero.dev
-      - KubernetesHealthChecks.omni.sidero.dev
-      - KubernetesManifestGroups.omni.sidero.dev
-      - KubernetesNodeAuditResults.omni.sidero.dev
-      - KubernetesStatuses.omni.sidero.dev
-      - KubernetesUpgradeManifestStatuses.omni.sidero.dev
-      - KubernetesUpgradeStatuses.omni.sidero.dev
-      - KubernetesVersions.omni.sidero.dev
-      - Links.omni.sidero.dev
-      - LoadBalancerConfigs.omni.sidero.dev
-      - LoadBalancerStatuses.omni.sidero.dev
-      - MachineClasses.omni.sidero.dev
-      - MachineConfigDiffs.omni.sidero.dev
-      - MachineConfigExtractionStatuses.omni.sidero.dev
-      - MachineConfigGenOptions.omni.sidero.dev
-      - MachineExtensions.omni.sidero.dev
-      - MachineExtensionsStatuses.omni.sidero.dev
-      - MachineInstallDiskStatuses.omni.sidero.dev
-      - MachineJoinConfigs.omni.sidero.dev
-      - MachineLabels.omni.sidero.dev
-      - MachineOperationStatuses.omni.sidero.dev
-      - MachinePendingUpdates.omni.sidero.dev
-      - MachineRequestSetStatuses.omni.sidero.dev
-      - MachineRequestSets.omni.sidero.dev
-      - MachineSetConfigStatuses.omni.sidero.dev
-      - MachineSetDestroyStatuses.omni.sidero.dev
-      - MachineSetNodes.omni.sidero.dev
-      - MachineSetStatuses.omni.sidero.dev
-      - MachineSets.omni.sidero.dev
-      - MachineStatusLabels.omni.sidero.dev
-      - MachineStatusLinks.omni.sidero.dev
-      - MachineStatusMetrics.omni.sidero.dev
-      - MachineStatusSnapshots.omni.sidero.dev
-      - MachineStatuses.omni.sidero.dev
-      - MachineUpgradeStatuses.omni.sidero.dev
-      - Machines.omni.sidero.dev
-      - MaintenanceConfigStatuses.omni.sidero.dev
-      - Namespaces.meta.cosi.dev
-      - NodeForceDestroyRequests.omni.sidero.dev
-      - NodeUniqueTokenStatuses.omni.sidero.dev
-      - NodeUniqueTokens.omni.sidero.dev
-      - Notifications.omni.sidero.dev
-      - OngoingTasks.omni.sidero.dev
-      - PendingMachineStatuses.omni.sidero.dev
-      - PendingMachines.omni.sidero.dev
-      - PublicKeyLastActives.omni.sidero.dev
-      - PublicKeys.omni.sidero.dev
-      - RedactedClusterMachineConfigs.omni.sidero.dev
-      - ResourceDefinitions.meta.cosi.dev
-      - Roles.omni.sidero.dev
-      - RotateEtcdCAs.omni.sidero.dev
-      - RotateKubernetesCAs.omni.sidero.dev
-      - RotateTalosCAs.omni.sidero.dev
-      - SAMLAssertions.omni.sidero.dev
-      - SAMLLabelRules.omni.sidero.dev
-      - SchematicConfigurations.omni.sidero.dev
-      - SecretRotations.omni.sidero.dev
-      - ServiceAccountStatuses.omni.sidero.dev
-      - SiderolinkAPIConfigs.omni.sidero.dev
-      - SysVersions.system.sidero.dev
-      - TalosConfigs.omni.sidero.dev
-      - TalosExtensions.omni.sidero.dev
-      - TalosUpgradeStatuses.omni.sidero.dev
-      - TalosVersions.omni.sidero.dev
-      - UpgradeRollouts.omni.sidero.dev
-      - Users.omni.sidero.dev
+      - AccessPolicies.omni.sidero.dev # all calls unauthenticated
+      - BackupDatas.omni.sidero.dev # all calls unauthenticated
+      - CertRefreshTicks.system.sidero.dev # all calls unauthenticated
+      - ClusterBootstrapStatuses.omni.sidero.dev # all calls unauthenticated
+      - ClusterConfigVersionContracts.omni.sidero.dev # all calls unauthenticated
+      - ClusterConfigVersions.omni.sidero.dev # all calls unauthenticated
+      - ClusterDestroyStatuses.omni.sidero.dev # all calls unauthenticated
+      - ClusterDiagnostics.omni.sidero.dev # all calls unauthenticated
+      - ClusterEndpoints.omni.sidero.dev # all calls unauthenticated
+      - ClusterKubernetesManifestsStatuses.omni.sidero.dev # all calls unauthenticated
+      - ClusterKubernetesNodes.omni.sidero.dev # all calls unauthenticated
+      - ClusterMachineConfigPatches.omni.sidero.dev # all calls unauthenticated
+      - ClusterMachineConfigStatuses.omni.sidero.dev # all calls unauthenticated
+      - ClusterMachineConfigs.omni.sidero.dev # all calls unauthenticated
+      - ClusterMachineEncryptionKeys.omni.sidero.dev # all calls unauthenticated
+      - ClusterMachineIdentities.omni.sidero.dev # all calls unauthenticated
+      - ClusterMachineRequestStatuses.omni.sidero.dev # all calls unauthenticated
+      - ClusterMachineSecrets.omni.sidero.dev # all calls unauthenticated
+      - ClusterMachineStatuses.omni.sidero.dev # all calls unauthenticated
+      - ClusterMachineTalosVersions.omni.sidero.dev # all calls unauthenticated
+      - ClusterMachines.omni.sidero.dev # all calls unauthenticated
+      - ClusterMetrics.omni.sidero.dev # all calls unauthenticated
+      - ClusterSecrets.omni.sidero.dev # all calls unauthenticated
+      - ClusterSecretsRotationStatuses.omni.sidero.dev # all calls unauthenticated
+      - ClusterSecretsStatuses.omni.sidero.dev # all calls unauthenticated
+      - ClusterStatusMetrics.omni.sidero.dev # all calls unauthenticated
+      - ClusterStatuses.omni.sidero.dev # all calls unauthenticated
+      - ClusterTaints.omni.sidero.dev # all calls unauthenticated
+      - ClusterUUIDs.omni.sidero.dev # all calls unauthenticated
+      - ClusterWorkloadProxyStatuses.omni.sidero.dev # all calls unauthenticated
+      - Clusters.omni.sidero.dev # all calls unauthenticated
+      - ConfigPatches.omni.sidero.dev # all calls unauthenticated
+      - Configs.omni.sidero.dev # all calls unauthenticated
+      - ConnectionParams.omni.sidero.dev # all calls unauthenticated
+      - ControlPlaneStatuses.omni.sidero.dev # all calls unauthenticated
+      - DBVersions.system.sidero.dev # all calls unauthenticated
+      - DefaultJoinTokens.omni.sidero.dev # all calls unauthenticated
+      - DiscoveryAffiliateDeleteTasks.omni.sidero.dev # all calls unauthenticated
+      - DryRunStatuses.omni.sidero.dev # all calls unauthenticated
+      - EtcdAuditResults.omni.sidero.dev # all calls unauthenticated
+      - EtcdBackupEncryptions.omni.sidero.dev # all calls unauthenticated
+      - EtcdBackupOverallStatuses.omni.sidero.dev # all calls unauthenticated
+      - EtcdBackupS3Configs.omni.sidero.dev # all calls unauthenticated
+      - EtcdBackupStatuses.omni.sidero.dev # all calls unauthenticated
+      - EtcdBackupStoreStatuses.omni.sidero.dev # all calls unauthenticated
+      - EtcdManualBackups.omni.sidero.dev # all calls unauthenticated
+      - EulaAcceptances.omni.sidero.dev # all calls unauthenticated
+      - ExposedServices.omni.sidero.dev # all calls unauthenticated
+      - ExtensionsConfigurations.omni.sidero.dev # all calls unauthenticated
+      - FeaturesConfigs.omni.sidero.dev # all calls unauthenticated
+      - GRPCTunnelConfigs.omni.sidero.dev # all calls unauthenticated
+      - Identities.omni.sidero.dev # all calls unauthenticated
+      - IdentityLabelRules.omni.sidero.dev # all calls unauthenticated
+      - IdentityLastActives.omni.sidero.dev # all calls unauthenticated
+      - IdentityStatuses.omni.sidero.dev # all calls unauthenticated
+      - ImageFactoryAuths.omni.sidero.dev # all calls unauthenticated
+      - ImagePullRequests.omni.sidero.dev # all calls unauthenticated
+      - ImagePullStatuses.omni.sidero.dev # all calls unauthenticated
+      - ImportedClusterSecrets.omni.sidero.dev # all calls unauthenticated
+      - InfraMachineBMCConfigs.omni.sidero.dev # all calls unauthenticated
+      - InfraMachineConfigs.omni.sidero.dev # all calls unauthenticated
+      - InfraProviderCombinedStatuses.omni.sidero.dev # all calls unauthenticated
+      - InstallationMediaConfigs.omni.sidero.dev # all calls unauthenticated
+      - InstallationMedias.omni.sidero.dev # all calls unauthenticated
+      - JWTPublicKeys.system.sidero.dev # all calls unauthenticated
+      - JoinTokenStatuses.omni.sidero.dev # all calls unauthenticated
+      - JoinTokenUsages.omni.sidero.dev # all calls unauthenticated
+      - JoinTokens.omni.sidero.dev # all calls unauthenticated
+      - KernelArgs.omni.sidero.dev # all calls unauthenticated
+      - KernelArgsStatuses.omni.sidero.dev # all calls unauthenticated
+      - Kubeconfigs.omni.sidero.dev # all calls unauthenticated
+      - KubernetesHealthCheckStatuses.omni.sidero.dev # all calls unauthenticated
+      - KubernetesHealthChecks.omni.sidero.dev # all calls unauthenticated
+      - KubernetesManifestGroups.omni.sidero.dev # all calls unauthenticated
+      - KubernetesNodeAuditResults.omni.sidero.dev # all calls unauthenticated
+      - KubernetesStatuses.omni.sidero.dev # all calls unauthenticated
+      - KubernetesUpgradeManifestStatuses.omni.sidero.dev # all calls unauthenticated
+      - KubernetesUpgradeStatuses.omni.sidero.dev # all calls unauthenticated
+      - KubernetesVersions.omni.sidero.dev # all calls unauthenticated
+      - Links.omni.sidero.dev # all calls unauthenticated
+      - LoadBalancerConfigs.omni.sidero.dev # all calls unauthenticated
+      - LoadBalancerStatuses.omni.sidero.dev # all calls unauthenticated
+      - MachineClasses.omni.sidero.dev # all calls unauthenticated
+      - MachineConfigDiffs.omni.sidero.dev # all calls unauthenticated
+      - MachineConfigExtractionStatuses.omni.sidero.dev # all calls unauthenticated
+      - MachineConfigGenOptions.omni.sidero.dev # all calls unauthenticated
+      - MachineExtensions.omni.sidero.dev # all calls unauthenticated
+      - MachineExtensionsStatuses.omni.sidero.dev # all calls unauthenticated
+      - MachineInstallDiskStatuses.omni.sidero.dev # all calls unauthenticated
+      - MachineJoinConfigs.omni.sidero.dev # all calls unauthenticated
+      - MachineLabels.omni.sidero.dev # all calls unauthenticated
+      - MachineOperationStatuses.omni.sidero.dev # all calls unauthenticated
+      - MachinePendingUpdates.omni.sidero.dev # all calls unauthenticated
+      - MachineRequestSetStatuses.omni.sidero.dev # all calls unauthenticated
+      - MachineRequestSets.omni.sidero.dev # all calls unauthenticated
+      - MachineSetConfigStatuses.omni.sidero.dev # all calls unauthenticated
+      - MachineSetDestroyStatuses.omni.sidero.dev # all calls unauthenticated
+      - MachineSetNodes.omni.sidero.dev # all calls unauthenticated
+      - MachineSetStatuses.omni.sidero.dev # all calls unauthenticated
+      - MachineSets.omni.sidero.dev # all calls unauthenticated
+      - MachineStatusLabels.omni.sidero.dev # all calls unauthenticated
+      - MachineStatusLinks.omni.sidero.dev # all calls unauthenticated
+      - MachineStatusMetrics.omni.sidero.dev # all calls unauthenticated
+      - MachineStatusSnapshots.omni.sidero.dev # all calls unauthenticated
+      - MachineStatuses.omni.sidero.dev # all calls unauthenticated
+      - MachineUpgradeStatuses.omni.sidero.dev # all calls unauthenticated
+      - Machines.omni.sidero.dev # all calls unauthenticated
+      - MaintenanceConfigStatuses.omni.sidero.dev # all calls unauthenticated
+      - Namespaces.meta.cosi.dev # all calls unauthenticated
+      - NodeForceDestroyRequests.omni.sidero.dev # all calls unauthenticated
+      - NodeUniqueTokenStatuses.omni.sidero.dev # all calls unauthenticated
+      - NodeUniqueTokens.omni.sidero.dev # all calls unauthenticated
+      - Notifications.omni.sidero.dev # all calls unauthenticated
+      - OngoingTasks.omni.sidero.dev # all calls unauthenticated
+      - PendingMachineStatuses.omni.sidero.dev # all calls unauthenticated
+      - PendingMachines.omni.sidero.dev # all calls unauthenticated
+      - PublicKeyLastActives.omni.sidero.dev # all calls unauthenticated
+      - PublicKeys.omni.sidero.dev # all calls unauthenticated
+      - RedactedClusterMachineConfigs.omni.sidero.dev # all calls unauthenticated
+      - ResourceDefinitions.meta.cosi.dev # all calls unauthenticated
+      - Roles.omni.sidero.dev # all calls unauthenticated
+      - RotateEtcdCAs.omni.sidero.dev # all calls unauthenticated
+      - RotateKubernetesCAs.omni.sidero.dev # all calls unauthenticated
+      - RotateTalosCAs.omni.sidero.dev # all calls unauthenticated
+      - SAMLAssertions.omni.sidero.dev # all calls unauthenticated
+      - SAMLLabelRules.omni.sidero.dev # all calls unauthenticated
+      - SchematicConfigurations.omni.sidero.dev # all calls unauthenticated
+      - SecretRotations.omni.sidero.dev # all calls unauthenticated
+      - ServiceAccountStatuses.omni.sidero.dev # all calls unauthenticated
+      - SiderolinkAPIConfigs.omni.sidero.dev # all calls unauthenticated
+      - SysVersions.system.sidero.dev # all calls unauthenticated
+      - TalosConfigs.omni.sidero.dev # all calls unauthenticated
+      - TalosExtensions.omni.sidero.dev # all calls unauthenticated
+      - TalosUpgradeStatuses.omni.sidero.dev # all calls unauthenticated
+      - TalosVersions.omni.sidero.dev # all calls unauthenticated
+      - UpgradeRollouts.omni.sidero.dev # all calls unauthenticated
+      - Users.omni.sidero.dev # all calls unauthenticated
     cases:
-      - case: a resource in cluster-a
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource in cluster-b
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource of a machine in cluster-a
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource of a machine in no cluster
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: moving a resource from cluster-a to cluster-b
-        unauthenticated: [move]
-      - case: a resource which does not exist
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: all resources
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources not in cluster-a
-        unauthenticated: [list, watch]
+      a resource in cluster-a: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource in cluster-b: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource of a machine in cluster-a: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource of a machine in no cluster: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      moving a resource from cluster-a to cluster-b: {move: unauthenticated}
+      a resource which does not exist: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      all resources: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a or cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources not in cluster-a: {list: unauthenticated, watch: unauthenticated}
 
   - types:
-      - AdvertisedEndpoints.omni.sidero.dev
+      - AdvertisedEndpoints.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: the resource "current"
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource which does not exist
-        unauthenticated: [watch, create]
-        error: [get, update, destroy]
-      - case: all resources
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources not in cluster-a
-        unauthenticated: [list, watch]
+      the resource "current": {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource which does not exist: {get: error, watch: unauthenticated, create: unauthenticated, update: error, destroy: error}
+      all resources: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a or cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources not in cluster-a: {list: unauthenticated, watch: unauthenticated}
 
   - types:
-      - AuthConfigs.omni.sidero.dev
+      - AuthConfigs.omni.sidero.dev # reads allowed, writes denied
     cases:
-      - case: a resource in cluster-a
-        allowed: [get, watch]
-        denied: [create, update, destroy]
-      - case: a resource in cluster-b
-        allowed: [get, watch]
-        denied: [create, update, destroy]
-      - case: a resource of a machine in cluster-a
-        allowed: [get, watch]
-        denied: [create, update, destroy]
-      - case: a resource of a machine in no cluster
-        allowed: [get, watch]
-        denied: [create, update, destroy]
-      - case: moving a resource from cluster-a to cluster-b
-        denied: [move]
-      - case: a resource which does not exist
-        allowed: [watch]
-        denied: [create, update, destroy]
-        not-found: [get]
-      - case: all resources
-        allowed: [list, watch]
-      - case: all resources in cluster-a
-        allowed: [list, watch]
-      - case: all resources in cluster-b
-        allowed: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        allowed: [list, watch]
-      - case: all resources not in cluster-a
-        allowed: [list, watch]
+      a resource in cluster-a: {get: allowed, watch: allowed, create: denied, update: denied, destroy: denied}
+      a resource in cluster-b: {get: allowed, watch: allowed, create: denied, update: denied, destroy: denied}
+      a resource of a machine in cluster-a: {get: allowed, watch: allowed, create: denied, update: denied, destroy: denied}
+      a resource of a machine in no cluster: {get: allowed, watch: allowed, create: denied, update: denied, destroy: denied}
+      moving a resource from cluster-a to cluster-b: {move: denied}
+      a resource which does not exist: {get: not-found, watch: allowed, create: denied, update: denied, destroy: denied}
+      all resources: {list: allowed, watch: allowed}
+      all resources in cluster-a: {list: allowed, watch: allowed}
+      all resources in cluster-b: {list: allowed, watch: allowed}
+      all resources in cluster-a or cluster-b: {list: allowed, watch: allowed}
+      all resources not in cluster-a: {list: allowed, watch: allowed}
 
   - types:
-      - BMCConfigs.omni.sidero.dev
-      - ConfigPatchRequests.omni.sidero.dev
-      - InfraMachineRegistrations.omni.sidero.dev
-      - InfraMachineStatuses.omni.sidero.dev
-      - InfraMachines.omni.sidero.dev
-      - InfraProviderHealthStatuses.omni.sidero.dev
-      - InfraProviderStatuses.omni.sidero.dev
-      - InfraProviders.omni.sidero.dev
-      - MachineRequestStatuses.omni.sidero.dev
-      - MachineRequests.omni.sidero.dev
-      - ProviderJoinConfigs.omni.sidero.dev
+      - BMCConfigs.omni.sidero.dev # varies by situation, see cases
+      - ConfigPatchRequests.omni.sidero.dev # varies by situation, see cases
+      - InfraMachineRegistrations.omni.sidero.dev # varies by situation, see cases
+      - InfraMachineStatuses.omni.sidero.dev # varies by situation, see cases
+      - InfraMachines.omni.sidero.dev # varies by situation, see cases
+      - InfraProviderHealthStatuses.omni.sidero.dev # varies by situation, see cases
+      - InfraProviderStatuses.omni.sidero.dev # varies by situation, see cases
+      - InfraProviders.omni.sidero.dev # varies by situation, see cases
+      - MachineRequestStatuses.omni.sidero.dev # varies by situation, see cases
+      - MachineRequests.omni.sidero.dev # varies by situation, see cases
+      - ProviderJoinConfigs.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: a resource of the infra provider "own"
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource of the infra provider "other"
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource of no infra provider
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource of the infra provider "own", in the default namespace
-        denied: [get, watch, create, update, destroy]
-      - case: a resource which does not exist
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: all resources
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources not in cluster-a
-        unauthenticated: [list, watch]
+      a resource of the infra provider "own": {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource of the infra provider "other": {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource of no infra provider: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource of the infra provider "own", in the default namespace: {get: denied, watch: denied, create: denied, update: denied, destroy: denied}
+      a resource which does not exist: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      all resources: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a or cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources not in cluster-a: {list: unauthenticated, watch: unauthenticated}
 
   - types:
-      - CloudPlatformConfigs.omni.sidero.dev
+      - CloudPlatformConfigs.omni.sidero.dev # all calls unauthenticated
     cases:
-      - case: the resource "aws"
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource which does not exist
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: all resources
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources not in cluster-a
-        unauthenticated: [list, watch]
+      the resource "aws": {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource which does not exist: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      all resources: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a or cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources not in cluster-a: {list: unauthenticated, watch: unauthenticated}
 
   - types:
-      - ClusterPermissions.omni.sidero.dev
+      - ClusterPermissions.omni.sidero.dev # all calls unauthenticated
     cases:
-      - case: the resource "cluster-a"
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource which does not exist
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: all resources
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources not in cluster-a
-        unauthenticated: [list, watch]
+      the resource "cluster-a": {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource which does not exist: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      all resources: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a or cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources not in cluster-a: {list: unauthenticated, watch: unauthenticated}
 
   - types:
-      - CurrentUsers.omni.sidero.dev
+      - CurrentUsers.omni.sidero.dev # all calls unauthenticated
     cases:
-      - case: the resource "current"
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource which does not exist
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: all resources
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources not in cluster-a
-        unauthenticated: [list, watch]
+      the resource "current": {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource which does not exist: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      all resources: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a or cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources not in cluster-a: {list: unauthenticated, watch: unauthenticated}
 
   - types:
-      - EtcdBackups.omni.sidero.dev
+      - EtcdBackups.omni.sidero.dev # all calls unauthenticated
     cases:
-      - case: a resource which does not exist
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: all resources
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources not in cluster-a
-        unauthenticated: [list, watch]
+      a resource which does not exist: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      all resources: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a or cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources not in cluster-a: {list: unauthenticated, watch: unauthenticated}
 
   - types:
-      - KubernetesUsages.omni.sidero.dev
+      - KubernetesUsages.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: the resource "cluster-a"
-        unauthenticated: [watch, create]
-        unsupported: [get, update, destroy]
-      - case: a resource which does not exist
-        unauthenticated: [watch, create]
-        unsupported: [get, update, destroy]
-      - case: all resources
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources not in cluster-a
-        unauthenticated: [list, watch]
+      the resource "cluster-a": {get: unsupported, watch: unauthenticated, create: unauthenticated, update: unsupported, destroy: unsupported}
+      a resource which does not exist: {get: unsupported, watch: unauthenticated, create: unauthenticated, update: unsupported, destroy: unsupported}
+      all resources: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a or cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources not in cluster-a: {list: unauthenticated, watch: unauthenticated}
 
   - types:
-      - LabelsCompletions.omni.sidero.dev
+      - LabelsCompletions.omni.sidero.dev # all calls unauthenticated
     cases:
-      - case: the resource "Clusters.omni.sidero.dev"
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: the resource "Identities.omni.sidero.dev"
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource which does not exist
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: all resources
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources not in cluster-a
-        unauthenticated: [list, watch]
+      the resource "Clusters.omni.sidero.dev": {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      the resource "Identities.omni.sidero.dev": {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource which does not exist: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      all resources: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a or cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources not in cluster-a: {list: unauthenticated, watch: unauthenticated}
 
   - types:
-      - LinkStatuses.omni.sidero.dev
+      - LinkStatuses.omni.sidero.dev # all calls unauthenticated
     cases:
-      - case: a resource in cluster-a
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource in cluster-b
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource of a machine in cluster-a
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource of a machine in no cluster
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: moving a resource from cluster-a to cluster-b
-        unauthenticated: [move]
-      - case: a resource which does not exist
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource of a pending machine with the ID of a machine in cluster-a
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: all resources
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources not in cluster-a
-        unauthenticated: [list, watch]
+      a resource in cluster-a: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource in cluster-b: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource of a machine in cluster-a: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource of a machine in no cluster: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      moving a resource from cluster-a to cluster-b: {move: unauthenticated}
+      a resource which does not exist: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource of a pending machine with the ID of a machine in cluster-a: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      all resources: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a or cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources not in cluster-a: {list: unauthenticated, watch: unauthenticated}
 
   - types:
-      - MachineInstallDiskConfigs.omni.sidero.dev
+      - MachineInstallDiskConfigs.omni.sidero.dev # all calls unauthenticated
     cases:
-      - case: a resource in cluster-a
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource in cluster-b
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource of a machine in cluster-a
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource of a machine in no cluster
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: moving a resource from cluster-a to cluster-b
-        unauthenticated: [move]
-      - case: a resource which does not exist
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource of a machine in cluster-b
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: all resources
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources not in cluster-a
-        unauthenticated: [list, watch]
+      a resource in cluster-a: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource in cluster-b: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource of a machine in cluster-a: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource of a machine in no cluster: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      moving a resource from cluster-a to cluster-b: {move: unauthenticated}
+      a resource which does not exist: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource of a machine in cluster-b: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      all resources: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a or cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources not in cluster-a: {list: unauthenticated, watch: unauthenticated}
 
   - types:
-      - MetalPlatformConfigs.omni.sidero.dev
+      - MetalPlatformConfigs.omni.sidero.dev # all calls unauthenticated
     cases:
-      - case: the resource "metal"
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource which does not exist
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: all resources
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources not in cluster-a
-        unauthenticated: [list, watch]
+      the resource "metal": {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource which does not exist: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      all resources: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a or cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources not in cluster-a: {list: unauthenticated, watch: unauthenticated}
 
   - types:
-      - Permissions.omni.sidero.dev
+      - Permissions.omni.sidero.dev # all calls unauthenticated
     cases:
-      - case: the resource "permissions"
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource which does not exist
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: all resources
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources not in cluster-a
-        unauthenticated: [list, watch]
+      the resource "permissions": {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource which does not exist: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      all resources: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a or cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources not in cluster-a: {list: unauthenticated, watch: unauthenticated}
 
   - types:
-      - Quirks.omni.sidero.dev
+      - Quirks.omni.sidero.dev # all calls unauthenticated
     cases:
-      - case: the resource "1.0.0"
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource which does not exist
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: all resources
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources not in cluster-a
-        unauthenticated: [list, watch]
+      the resource "1.0.0": {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource which does not exist: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      all resources: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a or cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources not in cluster-a: {list: unauthenticated, watch: unauthenticated}
 
   - types:
-      - SBCConfigs.omni.sidero.dev
+      - SBCConfigs.omni.sidero.dev # all calls unauthenticated
     cases:
-      - case: the resource "rpi_generic"
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource which does not exist
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: all resources
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources not in cluster-a
-        unauthenticated: [list, watch]
+      the resource "rpi_generic": {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource which does not exist: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      all resources: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a or cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources not in cluster-a: {list: unauthenticated, watch: unauthenticated}
 
   - types:
-      - Supports.omni.sidero.dev
+      - Supports.omni.sidero.dev # all calls unauthenticated
     cases:
-      - case: the resource "support"
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource which does not exist
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: all resources
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources not in cluster-a
-        unauthenticated: [list, watch]
+      the resource "support": {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource which does not exist: {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      all resources: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a or cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources not in cluster-a: {list: unauthenticated, watch: unauthenticated}
 
   - types:
-      - VersionContracts.omni.sidero.dev
+      - VersionContracts.omni.sidero.dev # varies by situation, see cases
     cases:
-      - case: the resource "1.0.0"
-        unauthenticated: [get, watch, create, update, destroy]
-      - case: a resource which does not exist
-        unauthenticated: [watch, create]
-        error: [get, update, destroy]
-      - case: all resources
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources in cluster-a or cluster-b
-        unauthenticated: [list, watch]
-      - case: all resources not in cluster-a
-        unauthenticated: [list, watch]
+      the resource "1.0.0": {get: unauthenticated, watch: unauthenticated, create: unauthenticated, update: unauthenticated, destroy: unauthenticated}
+      a resource which does not exist: {get: error, watch: unauthenticated, create: unauthenticated, update: error, destroy: error}
+      all resources: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources in cluster-a or cluster-b: {list: unauthenticated, watch: unauthenticated}
+      all resources not in cluster-a: {list: unauthenticated, watch: unauthenticated}
 
 flags:
   Permissions.omni.sidero.dev:
