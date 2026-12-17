@@ -1238,6 +1238,7 @@ export type InstallationMediaConfigSpec = {
 }
 
 export type RotateTalosCASpec = {
+  post_quantum?: boolean
 }
 
 export type SecretRotationSpec = {

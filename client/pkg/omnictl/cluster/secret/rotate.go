@@ -26,8 +26,9 @@ import (
 )
 
 var rotateCmdFlags struct {
-	wait        bool
 	waitTimeout time.Duration
+	wait        bool
+	withPQC     bool
 }
 
 // rotateCmd represents the secret rotate command.
@@ -48,7 +49,25 @@ var talosCACmd = &cobra.Command{
 	Args:    cobra.NoArgs,
 	RunE: func(*cobra.Command, []string) error {
 		return access.WithClient(func(ctx context.Context, client *client.Client, info access.ServerInfo) error {
-			return rotateCA(ctx, client, info, omni.NewRotateTalosCA(secretCmdFlags.clusterName), specs.SecretRotationSpec_TALOS_CA, "Talos CA")
+			if rotateCmdFlags.withPQC {
+				if !info.ServerSupports(1, 16) {
+					return fmt.Errorf("post-quantum Talos CA rotation requires Omni v1.16.0 or newer (server is %s)", info.Version)
+				}
+
+				_, rotationStatus, err := getClusterAndRotationStatus(ctx, client.Omni().State())
+				if err != nil {
+					return err
+				}
+
+				if rotationStatus.TypedSpec().Value.Phase != specs.SecretRotationSpec_OK {
+					return fmt.Errorf("post-quantum Talos CA rotation is not possible while a %s rotation is in progress", rotationStatus.TypedSpec().Value.Component)
+				}
+			}
+
+			return rotateCA(ctx, client, info, omni.NewRotateTalosCA(secretCmdFlags.clusterName), specs.SecretRotationSpec_TALOS_CA, "Talos CA",
+				func(res *omni.RotateTalosCA) {
+					res.TypedSpec().Value.PostQuantum = rotateCmdFlags.withPQC
+				})
 		})
 	},
 }
@@ -62,7 +81,7 @@ var kubernetesCACmd = &cobra.Command{
 	Args:    cobra.NoArgs,
 	RunE: func(*cobra.Command, []string) error {
 		return access.WithClient(func(ctx context.Context, client *client.Client, info access.ServerInfo) error {
-			return rotateCA(ctx, client, info, omni.NewRotateKubernetesCA(secretCmdFlags.clusterName), specs.SecretRotationSpec_KUBERNETES_CA, "Kubernetes CA")
+			return rotateCA(ctx, client, info, omni.NewRotateKubernetesCA(secretCmdFlags.clusterName), specs.SecretRotationSpec_KUBERNETES_CA, "Kubernetes CA", nil)
 		})
 	},
 }
@@ -80,7 +99,7 @@ var etcdCACmd = &cobra.Command{
 				return fmt.Errorf("etcd CA rotation requires Omni v1.15.0 or newer (server is %s)", info.Version)
 			}
 
-			return rotateCA(ctx, client, info, omni.NewRotateEtcdCA(secretCmdFlags.clusterName), specs.SecretRotationSpec_ETCD_CA, "etcd CA")
+			return rotateCA(ctx, client, info, omni.NewRotateEtcdCA(secretCmdFlags.clusterName), specs.SecretRotationSpec_ETCD_CA, "etcd CA", nil)
 		})
 	},
 }
@@ -96,7 +115,9 @@ var statusCmd = &cobra.Command{
 	},
 }
 
-func rotateCA[T resource.Resource](ctx context.Context, client *client.Client, info access.ServerInfo, r T, component specs.SecretRotationSpec_Component, componentName string) error {
+func rotateCA[T resource.Resource](
+	ctx context.Context, client *client.Client, info access.ServerInfo, r T, component specs.SecretRotationSpec_Component, componentName string, update func(T),
+) error {
 	if !info.ServerSupports(1, 6) {
 		return fmt.Errorf("cluster secret rotation requires Omni v1.6.0 or newer (server is %s)", info.Version)
 	}
@@ -134,6 +155,10 @@ func rotateCA[T resource.Resource](ctx context.Context, client *client.Client, i
 		ctx, st, r,
 		func(res T) error {
 			res.Metadata().Annotations().Set("timestamp", strconv.FormatInt(time.Now().Unix(), 10))
+
+			if update != nil {
+				update(res)
+			}
 
 			return nil
 		},
@@ -257,6 +282,9 @@ func getClusterAndRotationStatus(ctx context.Context, st state.State) (*omni.Clu
 func init() {
 	rotateCmd.PersistentFlags().BoolVarP(&rotateCmdFlags.wait, "wait", "w", true, "wait for the secret rotation to complete")
 	rotateCmd.PersistentFlags().DurationVarP(&rotateCmdFlags.waitTimeout, "wait-timeout", "t", 15*time.Minute, "wait timeout for secret rotation, if zero, wait indefinitely")
+	talosCACmd.Flags().BoolVar(&rotateCmdFlags.withPQC, "with-pqc", false,
+		"rotate the Talos CA to a post-quantum (ML-DSA) one. Without it, the CA is rotated to the classic key type, even if it is post-quantum now. "+
+			"A post-quantum CA requires Talos 1.15 or newer on the cluster.")
 	rotateCmd.AddCommand(talosCACmd)
 	rotateCmd.AddCommand(kubernetesCACmd)
 	rotateCmd.AddCommand(etcdCACmd)

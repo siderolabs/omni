@@ -3905,6 +3905,62 @@ func TestRotateSecretsValidation(t *testing.T) {
 	require.NoError(t, st.Destroy(ctx, rotateTalosCA.Metadata()))
 }
 
+func TestRotateTalosCAPostQuantumValidation(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	t.Cleanup(cancel)
+
+	innerSt := state.WrapCore(inmem.NewState())
+	st := validated.NewState(innerSt, validations.RotateSecretsValidationOptions(innerSt)...)
+
+	for id, talosVersion := range map[string]string{"talos-114": "1.14.0", "talos-115": "1.15.0", "talos-115-upgrading": "1.15.0"} {
+		cluster := omnires.NewCluster(id)
+		cluster.TypedSpec().Value.TalosVersion = talosVersion
+		require.NoError(t, innerSt.Create(ctx, cluster))
+	}
+
+	upgradeStatus := omnires.NewTalosUpgradeStatus("talos-115-upgrading")
+	upgradeStatus.TypedSpec().Value.Phase = specs.TalosUpgradeStatusSpec_Upgrading
+	upgradeStatus.TypedSpec().Value.LastUpgradeVersion = "1.14.0"
+	require.NoError(t, innerSt.Create(ctx, upgradeStatus))
+
+	for _, tc := range []struct {
+		cluster     string
+		expectedErr string
+		postQuantum bool
+	}{
+		{cluster: "talos-114"},
+		{cluster: "talos-114", postQuantum: true, expectedErr: "requires Talos 1.15 or newer, the cluster is on 1.14.0"},
+		{cluster: "talos-115-upgrading", postQuantum: true, expectedErr: "not possible while a Talos upgrade is in progress"},
+		{cluster: "missing", postQuantum: true, expectedErr: `requires the cluster "missing" to exist`},
+		{cluster: "talos-115", postQuantum: true},
+	} {
+		rotateTalosCA := omnires.NewRotateTalosCA(tc.cluster)
+		rotateTalosCA.TypedSpec().Value.PostQuantum = tc.postQuantum
+
+		err := st.Create(ctx, rotateTalosCA)
+		if tc.expectedErr == "" {
+			require.NoError(t, err, "%s/%t", tc.cluster, tc.postQuantum)
+			require.NoError(t, innerSt.Destroy(ctx, rotateTalosCA.Metadata()))
+
+			continue
+		}
+
+		require.True(t, validated.IsValidationError(err), "%s/%t: expected validation error, got %v", tc.cluster, tc.postQuantum, err)
+		assert.ErrorContains(t, err, tc.expectedErr)
+	}
+
+	rotateTalosCA := omnires.NewRotateTalosCA("talos-114")
+	require.NoError(t, st.Create(ctx, rotateTalosCA))
+
+	rotateTalosCA.TypedSpec().Value.PostQuantum = true
+
+	err := st.Update(ctx, rotateTalosCA)
+	require.True(t, validated.IsValidationError(err), "expected validation error, got %v", err)
+	assert.ErrorContains(t, err, "requires Talos 1.15 or newer")
+}
+
 func TestInstallationMediaConfigValidation(t *testing.T) {
 	t.Parallel()
 

@@ -23,6 +23,11 @@ import (
 func rotateSecretsValidationOptions(st state.State) []validated.StateOption {
 	return []validated.StateOption{
 		validated.WithCreateValidations(validated.NewCreateValidationForType(
+			func(ctx context.Context, res *omni.RotateTalosCA, _ ...state.CreateOption) error {
+				return validateTalosCAPostQuantum(ctx, st, res)
+			},
+		)),
+		validated.WithCreateValidations(validated.NewCreateValidationForType(
 			func(ctx context.Context, res *omni.RotateKubernetesCA, _ ...state.CreateOption) error {
 				return validateClusterRunsKubernetes(ctx, st, res.Metadata().ID(), "Kubernetes CA rotation")
 			},
@@ -34,7 +39,15 @@ func rotateSecretsValidationOptions(st state.State) []validated.StateOption {
 		)),
 		validated.WithUpdateValidations(validated.NewUpdateValidationForType(
 			func(ctx context.Context, _ *omni.RotateTalosCA, newRes *omni.RotateTalosCA, _ ...state.UpdateOption) error {
-				return validateRotateSecretModify(ctx, st, newRes)
+				if err := validateRotateSecretModify(ctx, st, newRes); err != nil {
+					return err
+				}
+
+				if newRes.Metadata().Phase() == resource.PhaseTearingDown {
+					return nil
+				}
+
+				return validateTalosCAPostQuantum(ctx, st, newRes)
 			},
 		)),
 		validated.WithUpdateValidations(validated.NewUpdateValidationForType(
@@ -98,6 +111,43 @@ func validateEtcdCARotation(ctx context.Context, st state.State, clusterID resou
 
 	if !versionContract.EtcdMultidocConfig() {
 		return fmt.Errorf("etcd CA rotation requires the Talos config contract 1.15 or newer, the cluster is on %s", contract)
+	}
+
+	return nil
+}
+
+// validateTalosCAPostQuantum refuses a post-quantum Talos CA below Talos 1.15, or while a Talos upgrade is in progress,
+// as its rollback would put machines without ML-DSA support on the CA.
+func validateTalosCAPostQuantum(ctx context.Context, st state.State, res *omni.RotateTalosCA) error {
+	if !res.TypedSpec().Value.PostQuantum {
+		return nil
+	}
+
+	cluster, err := safe.ReaderGetByID[*omni.Cluster](ctx, st, res.Metadata().ID())
+	if err != nil {
+		if state.IsNotFoundError(err) {
+			return fmt.Errorf("post-quantum Talos CA rotation requires the cluster %q to exist", res.Metadata().ID())
+		}
+
+		return err
+	}
+
+	versionContract, err := machineryconfig.ParseContractFromVersion(cluster.TypedSpec().Value.TalosVersion)
+	if err != nil {
+		return fmt.Errorf("failed to parse the Talos version of the cluster: %w", err)
+	}
+
+	if !versionContract.PQCSupported() {
+		return fmt.Errorf("post-quantum Talos CA rotation requires Talos 1.15 or newer, the cluster is on %s", cluster.TypedSpec().Value.TalosVersion)
+	}
+
+	inProgress, err := talosUpgradeInProgress(ctx, st, cluster)
+	if err != nil {
+		return err
+	}
+
+	if inProgress {
+		return errors.New("post-quantum Talos CA rotation is not possible while a Talos upgrade is in progress")
 	}
 
 	return nil

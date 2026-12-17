@@ -268,7 +268,7 @@ func (s *Rotator) createInitialStage(currentPhase specs.SecretRotationSpec_Phase
 
 			return s.startCARotation(rotationStatus, cmSecretsMap, specs.SecretRotationSpec_TALOS_CA, rotateTalosCA.Metadata().Version().String(),
 				func() (ca *x509.CertificateAuthority, err error) {
-					return talossecrets.NewTalosCA(talossecrets.NewFixedClock(time.Now()).Now(), versionContract)
+					return s.newTalosCA(versionContract, rotateTalosCA.TypedSpec().Value.PostQuantum)
 				},
 				func(rotatingComponent specs.SecretRotationSpec_Component, ca *x509.CertificateAuthority) error {
 					return safe.WriterModify[*omni.SecretRotation](ctx, r, secretRotation,
@@ -333,6 +333,16 @@ func (s *Rotator) createInitialStage(currentPhase specs.SecretRotationSpec_Phase
 
 		return sequence.ErrWait // Continue processing the current stage
 	}
+}
+
+func (s *Rotator) newTalosCA(versionContract *config.VersionContract, postQuantum bool) (*x509.CertificateAuthority, error) {
+	var opts []x509.Option
+
+	if postQuantum {
+		opts = append(opts, x509.SignatureAlgorithm(talossecrets.PQCSignatureAlgorithm()))
+	}
+
+	return talossecrets.NewTalosCA(talossecrets.NewFixedClock(time.Now()).Now(), versionContract, opts...)
 }
 
 // bundleCerts returns the CAs of the secrets bundle.

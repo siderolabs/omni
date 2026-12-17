@@ -9210,7 +9210,10 @@ func (x *InstallationMediaConfigSpec) GetImageFactoryUrl() string {
 
 // RotateTalosCASpec is used to initiate Talos CA rotation.
 type RotateTalosCASpec struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// PostQuantum rotates the CA to a post-quantum (ML-DSA) one, it requires Talos 1.15 or newer.
+	// Otherwise, the CA is rotated to the classic key type of the Talos version.
+	PostQuantum   bool `protobuf:"varint,1,opt,name=post_quantum,json=postQuantum,proto3" json:"post_quantum,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9243,6 +9246,13 @@ func (x *RotateTalosCASpec) ProtoReflect() protoreflect.Message {
 // Deprecated: Use RotateTalosCASpec.ProtoReflect.Descriptor instead.
 func (*RotateTalosCASpec) Descriptor() ([]byte, []int) {
 	return file_omni_specs_omni_proto_rawDescGZIP(), []int{102}
+}
+
+func (x *RotateTalosCASpec) GetPostQuantum() bool {
+	if x != nil {
+		return x.PostQuantum
+	}
+	return false
 }
 
 type SecretRotationSpec struct {
@@ -14254,8 +14264,9 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"\x0foverlay_options\x18\x02 \x01(\tR\x0eoverlayOptions\x1a@\n" +
 	"\x12MachineLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x13\n" +
-	"\x11RotateTalosCASpec\"\xd3\x05\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"6\n" +
+	"\x11RotateTalosCASpec\x12!\n" +
+	"\fpost_quantum\x18\x01 \x01(\bR\vpostQuantum\"\xd3\x05\n" +
 	"\x12SecretRotationSpec\x128\n" +
 	"\x06status\x18\x01 \x01(\x0e2 .specs.SecretRotationSpec.StatusR\x06status\x125\n" +
 	"\x05phase\x18\x02 \x01(\x0e2\x1f.specs.SecretRotationSpec.PhaseR\x05phase\x12A\n" +

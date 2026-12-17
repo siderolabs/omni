@@ -1907,7 +1907,11 @@ message InstallationMediaConfigSpec {
 }
 
 // RotateTalosCASpec is used to initiate Talos CA rotation.
-message RotateTalosCASpec {}
+message RotateTalosCASpec {
+  // PostQuantum rotates the CA to a post-quantum (ML-DSA) one, it requires Talos 1.15 or newer.
+  // Otherwise, the CA is rotated to the classic key type of the Talos version.
+  bool post_quantum = 1;
+}
 
 message SecretRotationSpec {
   enum Status {
