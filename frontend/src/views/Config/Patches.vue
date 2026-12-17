@@ -50,9 +50,11 @@ import { useResourceWatch } from '@/methods/useResourceWatch'
 import { showError } from '@/notification'
 import ConfigPatchDestroyModal from '@/views/Config/components/ConfigPatchDestroyModal.vue'
 
-const { machineId, clusterId } = defineProps<{
+const { machineId, clusterId, patchRoute } = defineProps<{
   clusterId?: string
   machineId?: string
+  /** Where a patch opens. The page decides this; `clusterId` and `machineId` only select patches. */
+  patchRoute: (patch: string) => RouteLocationRaw
 }>()
 
 const filter = useRouteQuery('q', '')
@@ -125,41 +127,6 @@ interface RouteItem {
 const kind = useClusterKind(() => clusterId)
 const patchTypeCluster = computed(() => kind.value)
 
-function getRouteForPatch(patch = `500-${uuidv4()}`): RouteLocationRaw {
-  if (clusterId && machineId) {
-    return {
-      name: 'ClusterMachinePatchEdit',
-      params: {
-        cluster: clusterId,
-        machine: machineId,
-        patch,
-      },
-    }
-  }
-
-  if (clusterId) {
-    return {
-      name: 'ClusterPatchEdit',
-      params: {
-        cluster: clusterId,
-        patch,
-      },
-    }
-  }
-
-  if (machineId) {
-    return {
-      name: 'MachinePatchEdit',
-      params: {
-        machine: machineId,
-        patch,
-      },
-    }
-  }
-
-  throw new Error('Unable to determine patch path')
-}
-
 const routes = computed(() => {
   const hostnames: Record<string, string> = {}
 
@@ -186,7 +153,7 @@ const routes = computed(() => {
 
     const r: RouteItem = {
       name: item.metadata.annotations?.[ConfigPatchName] || item.metadata.id!,
-      route: getRouteForPatch(item.metadata.id),
+      route: patchRoute(item.metadata.id!),
       id: item.metadata.id!,
       description: item.metadata.annotations?.[ConfigPatchDescription],
       disabled: isConfigPatchDisabled(item.metadata.labels),
@@ -286,7 +253,7 @@ const toggleDisabled = async (item: RouteItem) => {
         is="router-link"
         variant="highlighted"
         :disabled="!canManageConfigPatches"
-        :to="getRouteForPatch()"
+        :to="patchRoute(`500-${uuidv4()}`)"
       >
         Create Patch
       </TButton>

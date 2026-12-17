@@ -16,6 +16,12 @@ useTitle('Config Patches')
 
 <template>
   <PageContainer>
-    <Patches :cluster-id="$route.params.cluster" :machine-id="$route.params.machine" />
+    <Patches
+      :cluster-id="$route.params.cluster"
+      :machine-id="$route.params.machine"
+      :patch-route="
+        (patch) => ({ name: 'ClusterMachinePatchEdit', params: { ...$route.params, patch } })
+      "
+    />
   </PageContainer>
 </template>

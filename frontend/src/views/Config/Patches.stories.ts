@@ -5,6 +5,7 @@
 import { createWatchStreamHandler } from '@mocks/helpers'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { http, HttpResponse } from 'msw'
+import type { RouteLocationRaw } from 'vue-router'
 
 import type { Resource } from '@/api/grpc'
 import type { GetRequest, GetResponse } from '@/api/omni/resources/resources.pb'
@@ -182,6 +183,22 @@ function machinePermissionsHandler(canManage: boolean) {
   )
 }
 
+const clusterArgs = {
+  clusterId: CLUSTER,
+  patchRoute: (patch: string): RouteLocationRaw => ({
+    name: 'ClusterPatchEdit',
+    params: { cluster: CLUSTER, patch },
+  }),
+}
+
+const machineArgs = {
+  machineId: MACHINE,
+  patchRoute: (patch: string): RouteLocationRaw => ({
+    name: 'MachinePatchEdit',
+    params: { machine: MACHINE, patch },
+  }),
+}
+
 const meta: Meta<typeof Patches> = {
   component: Patches,
   parameters: {
@@ -199,7 +216,7 @@ type Story = StoryObj<typeof meta>
 
 /** Cluster-scoped view with patches spread across every group and full manage permissions. */
 export const Cluster: Story = {
-  args: { clusterId: CLUSTER },
+  args: clusterArgs,
 
   beforeEach({ msw }) {
     msw.use(clusterPatchesHandler(), machineStatusesHandler, clusterPermissionsHandler(true))
@@ -208,7 +225,7 @@ export const Cluster: Story = {
 
 /** Same data, but the user cannot manage patches — create, toggle and delete are disabled. */
 export const ClusterReadOnly: Story = {
-  args: { clusterId: CLUSTER },
+  args: clusterArgs,
 
   beforeEach({ msw }) {
     msw.use(clusterPatchesHandler(), machineStatusesHandler, clusterPermissionsHandler(false))
@@ -217,7 +234,7 @@ export const ClusterReadOnly: Story = {
 
 /** Machine-scoped view: patches attached to a single machine. */
 export const Machine: Story = {
-  args: { machineId: MACHINE },
+  args: machineArgs,
 
   beforeEach({ msw }) {
     msw.use(
@@ -244,7 +261,7 @@ export const Machine: Story = {
 
 /** No patches associated — renders the empty-state alert. */
 export const Empty: Story = {
-  args: { clusterId: CLUSTER },
+  args: clusterArgs,
 
   beforeEach({ msw }) {
     msw.use(clusterPatchesHandler([]), machineStatusesHandler, clusterPermissionsHandler(true))
@@ -253,7 +270,7 @@ export const Empty: Story = {
 
 /** Watches never bootstrap — the loading spinner stays visible. */
 export const Loading: Story = {
-  args: { clusterId: CLUSTER },
+  args: clusterArgs,
 
   beforeEach({ msw }) {
     msw.use(

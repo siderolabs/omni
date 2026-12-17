@@ -26,6 +26,9 @@ const kind = useClusterKind(() => route.params.cluster)
     <div class="flex items-start">
       <PageHeader class="flex-1" :title="`${kind} ${$route.params.cluster} Config Patches`" />
     </div>
-    <Patches :cluster-id="$route.params.cluster" />
+    <Patches
+      :cluster-id="$route.params.cluster"
+      :patch-route="(patch) => ({ name: 'ClusterPatchEdit', params: { ...$route.params, patch } })"
+    />
   </PageContainer>
 </template>

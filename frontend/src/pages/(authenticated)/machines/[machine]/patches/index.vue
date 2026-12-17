@@ -16,6 +16,9 @@ useTitle('Config Patches')
 
 <template>
   <PageContainer>
-    <Patches :machine-id="$route.params.machine" />
+    <Patches
+      :machine-id="$route.params.machine"
+      :patch-route="(patch) => ({ name: 'MachinePatchEdit', params: { ...$route.params, patch } })"
+    />
   </PageContainer>
 </template>
