@@ -1,3 +1,42 @@
+## [Omni 1.15.1](https://github.com/siderolabs/omni/releases/tag/v1.15.1) (2026-12-17)
+
+Welcome to the v1.15.1 release of Omni!
+
+
+
+Please try out the release binaries and report any issues at
+https://github.com/siderolabs/omni/issues.
+
+### Urgent Upgrade Notes **(No, really, you MUST read this before you upgrade)**
+
+- `omnictl serviceaccount create` now requires `--role`. Remove `--use-user-role` from scripts. Previously, the command assigned `Admin` and ignored `--role` unless you also passed `--use-user-role=false`. The `CreateServiceAccount` API now requires a role and no longer has the `use_user_role` field.
+- Omni rejects config patches that contain the Talos 1.15 `EtcdCAConfig` document or the `cluster.etcd.ca` field. Both contain the etcd CA private key.
+
+
+### Contributors
+
+* Edward Sammut Alessi
+* Oguz Kilcan
+* Oscar Wieman
+* Utku Ozdemir
+
+### Changes
+<details><summary>4 commits</summary>
+<p>
+
+* [`385974b5`](https://github.com/siderolabs/omni/commit/385974b5dbf49d611a7a4e04fc2c71326f1b3efc) fix: limit CLI key approval to 5 minutes and warn on the consent page
+* [`1c5cff92`](https://github.com/siderolabs/omni/commit/1c5cff92bb51635e1ca49f14845d6fba83c47d54) fix(frontend): cache static files by path
+* [`a8400fc8`](https://github.com/siderolabs/omni/commit/a8400fc842b924122360b704df010ed60b1f1df7) fix: do not run the etcd and node audits on locked clusters
+* [`9b33151a`](https://github.com/siderolabs/omni/commit/9b33151a4294c9eee21e10ff138889601f268374) fix(frontend): add a content hash to the entry file name
+</p>
+</details>
+
+### Dependency Changes
+
+This release has no dependency changes
+
+Previous release can be found at [v1.15.0](https://github.com/siderolabs/omni/releases/tag/v1.15.0)
+
 ## [Omni 1.15.0](https://github.com/siderolabs/omni/releases/tag/v1.15.0) (2026-12-15)
 
 Welcome to the v1.15.0 release of Omni!
