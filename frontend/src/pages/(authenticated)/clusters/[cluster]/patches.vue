@@ -20,7 +20,9 @@ useTitle('Config Patches')
 
 const route = useRoute()
 const kind = useClusterKind(() => route.params.cluster)
-const { canManageConfigPatches } = useClusterPermissions(() => route.params.cluster)
+const { canReadConfigPatches, canManageConfigPatches, loading } = useClusterPermissions(
+  () => route.params.cluster,
+)
 </script>
 
 <template>
@@ -29,7 +31,9 @@ const { canManageConfigPatches } = useClusterPermissions(() => route.params.clus
       <PageHeader class="flex-1" :title="`${kind} ${$route.params.cluster} Config Patches`" />
     </div>
     <Patches
+      v-if="!loading"
       :cluster-id="$route.params.cluster"
+      :can-read="canReadConfigPatches"
       :can-manage="canManageConfigPatches"
       :patch-route="(patch) => ({ name: 'ClusterPatchEdit', params: { ...$route.params, patch } })"
     />

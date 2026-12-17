@@ -90,7 +90,7 @@ const labelContainer: Ref<Resource> = computed(() => {
 })
 
 const { status: backupStatus } = setupBackupStatus()
-const { canCreateClusters } = usePermissions()
+const { canCreateClusters, canReadMachineConfigPatches, canReadMachines } = usePermissions()
 const configPatchEditModalOpen = ref(false)
 const untaintSingleNodeModalOpen = ref(false)
 
@@ -185,9 +185,8 @@ watchEffect(() => {
 })
 
 onMounted(async () => {
-  state.value.cluster.name = await nextAvailableClusterName(
-    state.value.cluster.name ?? 'talos-default',
-  )
+  const name = state.value.cluster.name ?? 'talos-default'
+  state.value.cluster.name = await nextAvailableClusterName(name).catch(() => name)
 })
 
 const createCluster = async () => {
@@ -264,6 +263,7 @@ const createCluster_ = async (untaint: boolean) => {
 }
 
 const { data: installDiskStatuses } = useResourceWatch<MachineInstallDiskStatusSpec>(() => ({
+  skip: !canReadMachines.value,
   resource: {
     type: MachineInstallDiskStatusType,
     namespace: DefaultNamespace,
@@ -272,6 +272,7 @@ const { data: installDiskStatuses } = useResourceWatch<MachineInstallDiskStatusS
 }))
 
 const { data: installDiskConfigs } = useResourceWatch<MachineInstallDiskConfigSpec>(() => ({
+  skip: !canReadMachineConfigPatches.value,
   resource: {
     type: MachineInstallDiskConfigType,
     namespace: DefaultNamespace,
@@ -401,6 +402,7 @@ useTitle(['Clusters', 'Create'])
         v-model:filter-value="filterValue"
         :opts="{
           type: undefined as unknown as MachineStatusSpec,
+          skip: !canReadMachines,
           resource: {
             namespace: DefaultNamespace,
             type: MachineStatusType,

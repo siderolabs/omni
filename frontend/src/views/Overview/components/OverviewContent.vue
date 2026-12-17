@@ -610,6 +610,7 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
               v-if="etcdEnabled"
               :backup-status="backupStatus"
               :cluster="currentCluster.spec"
+              :disabled="!canManageClusterFeatures"
               @update:cluster="(spec) => setClusterEtcdBackupsConfig(spec)"
             />
             <DiscoveryServiceSwitcher
@@ -632,8 +633,8 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
           <ItemLabels
             v-if="clusterStatus"
             :resource="clusterStatus"
-            :add-label-func="addClusterLabels"
-            :remove-label-func="removeClusterLabels"
+            :add-label-func="canManageClusterFeatures ? addClusterLabels : undefined"
+            :remove-label-func="canManageClusterFeatures ? removeClusterLabels : undefined"
           />
         </div>
       </div>

@@ -50,9 +50,18 @@ const route = useRoute()
 const { avatar, fullname, identity } = useIdentity()
 
 const { data: featuresConfig } = useFeatures()
-const { canManageBackupStore, canManageUsers, canReadAuditLog, canReadClusters, canReadMachines } =
-  usePermissions()
+const {
+  canManageBackupStore,
+  canManageUsers,
+  canReadAuditLog,
+  canReadClusters,
+  canReadInstallationMedia,
+  canReadJoinTokens,
+  canReadMachineConfigPatches,
+  canReadMachines,
+} = usePermissions()
 const isEnterpriseFactory = useIsEnterprise()
+const { status: backupStatus } = setupBackupStatus()
 
 const currentCluster = computed(() =>
   'cluster' in route.params ? route.params.cluster : undefined,
@@ -61,9 +70,12 @@ const currentMachine = computed(() =>
   'machine' in route.params ? route.params.machine : undefined,
 )
 
-const { status: backupStatus } = setupBackupStatus()
-const { canSyncKubernetesManifests, canReadKubernetesManifests, canManageClusterFeatures } =
-  useClusterPermissions(currentCluster)
+const {
+  canReadConfigPatches,
+  canSyncKubernetesManifests,
+  canReadKubernetesManifests,
+  canManageClusterFeatures,
+} = useClusterPermissions(currentCluster)
 
 const { data: machineMetrics } = useResourceWatch<MachineStatusMetricsSpec>({
   resource: {
@@ -260,38 +272,43 @@ const rootItems = computed(() => {
     result.push(item)
   }
 
-  if (canReadMachines.value) {
-    const item = {
-      name: 'Machine Management',
-      icon: 'nodes',
-      subItems: [
-        {
-          name: 'Classes',
-          route: getRoute('MachineClasses', '/machine-classes'),
-          icon: 'code-bracket',
-        },
-        {
-          name: 'Join Tokens',
-          route: getRoute('JoinTokens', '/machines/jointokens'),
-          icon: 'key',
-        },
-        {
-          name: 'Installation Media',
-          route: getRoute('InstallationMedia', '/machines/installation-media'),
-          icon: 'kube-config',
-        },
-      ] as SideBarItem[],
-    } satisfies SideBarItem
+  const machineManagementItems: SideBarItem[] = []
 
-    result.push(item)
+  if (canReadMachineConfigPatches.value) {
+    machineManagementItems.push({
+      name: 'Classes',
+      route: getRoute('MachineClasses', '/machine-classes'),
+      icon: 'code-bracket',
+    })
   }
 
-  const canManageSettings =
-    canManageUsers.value || (backupStatus.value.configurable && canManageBackupStore.value)
+  if (canReadJoinTokens.value) {
+    machineManagementItems.push({
+      name: 'Join Tokens',
+      route: getRoute('JoinTokens', '/machines/jointokens'),
+      icon: 'key',
+    })
+  }
+
+  if (canReadInstallationMedia.value) {
+    machineManagementItems.push({
+      name: 'Installation Media',
+      route: getRoute('InstallationMedia', '/machines/installation-media'),
+      icon: 'kube-config',
+    })
+  }
+
+  if (machineManagementItems.length > 0) {
+    result.push({
+      name: 'Machine Management',
+      icon: 'nodes',
+      subItems: machineManagementItems,
+    })
+  }
 
   const settingsItems: SideBarItem[] = []
 
-  if (canManageSettings) {
+  if (canManageUsers.value) {
     settingsItems.push(
       {
         name: 'Users',
@@ -308,12 +325,15 @@ const rootItems = computed(() => {
         route: getRoute('InfraProviders', '/settings/infraproviders'),
         icon: 'machines-autoprovisioned',
       },
-      {
-        name: 'Backups',
-        route: getRoute('Backups', '/settings/backups'),
-        icon: 'rollback',
-      },
     )
+  }
+
+  if (backupStatus.value.configurable && canManageBackupStore.value) {
+    settingsItems.push({
+      name: 'Backups',
+      route: getRoute('Backups', '/settings/backups'),
+      icon: 'rollback',
+    })
   }
 
   if (featuresConfig.value?.spec.audit_log_enabled && canReadAuditLog.value) {
@@ -324,7 +344,7 @@ const rootItems = computed(() => {
     })
   }
 
-  if (canManageSettings && featuresConfig.value?.spec.stripe_settings?.enabled) {
+  if (canManageUsers.value && featuresConfig.value?.spec.stripe_settings?.enabled) {
     settingsItems.push({
       name: 'Billing',
       route: 'https://billing.stripe.com/p/login/8wMcOC8z51GgdPi144',
@@ -397,13 +417,16 @@ const clusterItems = computed(() => {
     )
   }
 
-  result.push({
-    name: 'Config Patches',
-    route: getRoute('/patches'),
-    icon: 'settings',
-  })
+  if (canReadConfigPatches.value) {
+    result.push({
+      name: 'Config Patches',
+      route: getRoute('/patches'),
+      icon: 'settings',
+    })
+  }
 
   if (
+    canReadConfigPatches.value &&
     isEnterpriseFactory.value &&
     cluster.value?.spec.talos_version &&
     gte(cluster.value.spec.talos_version, '1.13.0')

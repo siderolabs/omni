@@ -8,7 +8,7 @@ included in the LICENSE file.
 import { useRoute } from 'vue-router'
 
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
-import { useClusterPermissions } from '@/methods/auth'
+import { useClusterPermissions, usePermissions } from '@/methods/auth'
 import { useTitle } from '@/methods/title'
 import Patches from '@/views/Config/Patches.vue'
 
@@ -17,14 +17,21 @@ definePage({ name: 'NodePatches' })
 useTitle('Config Patches')
 
 const route = useRoute()
-const { canManageConfigPatches } = useClusterPermissions(() => route.params.cluster)
+const { canReadMachineConfigPatches, loading: permissionsLoading } = usePermissions()
+const {
+  canReadConfigPatches,
+  canManageConfigPatches,
+  loading: clusterPermissionsLoading,
+} = useClusterPermissions(() => route.params.cluster)
 </script>
 
 <template>
   <PageContainer>
     <Patches
+      v-if="!permissionsLoading && !clusterPermissionsLoading"
       :cluster-id="$route.params.cluster"
       :machine-id="$route.params.machine"
+      :can-read="canReadMachineConfigPatches && canReadConfigPatches"
       :can-manage="canManageConfigPatches"
       :patch-route="
         (patch) => ({ name: 'ClusterMachinePatchEdit', params: { ...$route.params, patch } })

@@ -134,6 +134,7 @@ const machineStatusesHandler = createWatchStreamHandler<ClusterMachineStatusSpec
 
 const clusterArgs = {
   clusterId: CLUSTER,
+  canRead: true,
   canManage: true,
   patchRoute: (patch: string): RouteLocationRaw => ({
     name: 'ClusterPatchEdit',
@@ -143,6 +144,7 @@ const clusterArgs = {
 
 const machineArgs = {
   machineId: MACHINE,
+  canRead: true,
   canManage: true,
   patchRoute: (patch: string): RouteLocationRaw => ({
     name: 'MachinePatchEdit',

@@ -39,7 +39,7 @@ import TActionsBox from '@/components/ActionsBox/TActionsBox.vue'
 import TActionsBoxItem from '@/components/ActionsBox/TActionsBoxItem.vue'
 import TButton from '@/components/Button/TButton.vue'
 import TIcon from '@/components/Icon/TIcon.vue'
-import { useClusterPermissions } from '@/methods/auth'
+import { useClusterPermissions, usePermissions } from '@/methods/auth'
 import {
   controlPlaneMachineSetId,
   defaultWorkersMachineSetId,
@@ -158,7 +158,8 @@ const { data: requests } = useResourceWatch<ClusterMachineRequestStatusSpec>(() 
   limit: showMachinesCount.value,
 }))
 
-const { canRemoveClusterMachines } = useClusterPermissions(clusterID)
+const { canManageMachineConfigPatches } = usePermissions()
+const { canManageClusterFeatures, canRemoveClusterMachines } = useClusterPermissions(clusterID)
 
 const canRemoveMachine = computed(() => {
   if (!canRemoveClusterMachines.value) {
@@ -277,6 +278,7 @@ function isMachineSetScalable(
         class="max-w-full justify-self-start overflow-hidden text-xs"
         variant="primary"
         icon="edit"
+        :disabled="!canManageClusterFeatures"
         @click="scaleMachinesModalOpen = true"
       >
         Machine Class: {{ machineSet.spec.machine_allocation.name }} ({{
@@ -315,7 +317,7 @@ function isMachineSetScalable(
         :key="request.metadata.id"
         class="border-t border-border-default last-of-type:rounded-b-md"
         :request-status="request"
-        :can-destroy="canRemoveClusterMachines"
+        :can-destroy="canManageMachineConfigPatches"
       />
 
       <div

@@ -9,8 +9,10 @@ import { useLocalStorage } from '@vueuse/core'
 
 import TButton from '@/components/Button/TButton.vue'
 import { getDocsLink } from '@/methods'
+import { usePermissions } from '@/methods/auth'
 
 const isDismissed = useLocalStorage('_home_machines_tutorial_dismissed', false)
+const { canReadInstallationMedia } = usePermissions()
 </script>
 
 <template>
@@ -50,6 +52,7 @@ const isDismissed = useLocalStorage('_home_machines_tutorial_dismissed', false)
         is="router-link"
         icon="long-arrow-down"
         icon-position="left"
+        :disabled="!canReadInstallationMedia"
         :to="{ name: 'InstallationMedia' }"
         variant="highlighted"
       >

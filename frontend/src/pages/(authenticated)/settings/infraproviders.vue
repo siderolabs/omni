@@ -187,10 +187,15 @@ useTitle('Infra Providers')
               </div>
 
               <div class="justify-self-end">
-                <IconButton icon="key" @click="() => openRotateSecretKey(item.metadata.id!)" />
+                <IconButton
+                  icon="key"
+                  :disabled="!canManageUsers"
+                  @click="() => openRotateSecretKey(item.metadata.id!)"
+                />
                 <IconButton
                   icon="delete"
                   danger
+                  :disabled="!canManageUsers"
                   @click="
                     () => {
                       infraProviderDeleteProviderId = item.metadata.id

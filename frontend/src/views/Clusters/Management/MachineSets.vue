@@ -9,18 +9,22 @@ import { Runtime } from '@/api/common/omni.pb'
 import type { MachineClassSpec } from '@/api/omni/specs/omni.pb'
 import { DefaultNamespace, LabelWorkerRole, MachineClassType } from '@/api/resources'
 import TButton from '@/components/Button/TButton.vue'
+import { usePermissions } from '@/methods/auth'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 import { state } from '@/states/cluster-management'
 
 import MachineSetConfig from './MachineSetConfig.vue'
 
-const { data: machineClasses } = useResourceWatch<MachineClassSpec>({
+const { canReadMachineConfigPatches } = usePermissions()
+
+const { data: machineClasses } = useResourceWatch<MachineClassSpec>(() => ({
+  skip: !canReadMachineConfigPatches.value,
   resource: {
     type: MachineClassType,
     namespace: DefaultNamespace,
   },
   runtime: Runtime.Omni,
-})
+}))
 
 const addWorkers = () => {
   state.value.addMachineSet(LabelWorkerRole)

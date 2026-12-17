@@ -43,6 +43,7 @@ import TIcon from '@/components/Icon/TIcon.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import Stepper from '@/components/Stepper/Stepper.vue'
 import Tooltip from '@/components/Tooltip/Tooltip.vue'
+import { usePermissions } from '@/methods/auth'
 import { useTitle } from '@/methods/title'
 import SavePresetModal from '@/views/InstallationMedia/SavePresetModal.vue'
 import { useFormState } from '@/views/InstallationMedia/useFormState'
@@ -56,6 +57,7 @@ definePage({
 
 const router = useRouter()
 const route = useRoute()
+const { canManageInstallationMedia } = usePermissions()
 
 const { formState, isStepValid: isStepValidFn } = useFormState()
 const isSaved = useSessionStorage('_installation_media_form_saved', false)
@@ -202,7 +204,14 @@ useTitle(['Machines', 'Installation Media', 'Create'])
           Finished
         </TButton>
 
-        <TButton v-else variant="highlighted" @click="savePresetModalOpen = true">Save</TButton>
+        <TButton
+          v-else
+          variant="highlighted"
+          :disabled="!canManageInstallationMedia"
+          @click="savePresetModalOpen = true"
+        >
+          Save
+        </TButton>
       </div>
     </div>
 

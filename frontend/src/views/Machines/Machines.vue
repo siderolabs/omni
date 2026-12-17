@@ -37,6 +37,7 @@ import TSpinner from '@/components/Spinner/TSpinner.vue'
 import StatsItem from '@/components/Stats/StatsItem.vue'
 import TAlert from '@/components/TAlert.vue'
 import { getDocsLink } from '@/methods'
+import { usePermissions } from '@/methods/auth'
 import { addLabel, selectors as labelsToSelectors, useLabelRouteQuery } from '@/methods/labels'
 import { MachineFilterOption } from '@/methods/machine'
 import { getMachineName } from '@/methods/node'
@@ -58,6 +59,8 @@ const { filter, provider } = defineProps<{
   filter?: MachineFilterOption
   provider?: string
 }>()
+
+const { canReadInstallationMedia, canRemoveMachines } = usePermissions()
 
 const showUUID = useLocalStorage<'hostname' | 'uuid'>('_machines_list_show_uuid', 'hostname')
 
@@ -289,7 +292,7 @@ watch(currentPage, () => (sidePanelOpen.value = false))
               <TButton
                 variant="primary"
                 icon="delete"
-                :disabled="!selectedMachines.size"
+                :disabled="!canRemoveMachines || !selectedMachines.size"
                 @click="deleteMachines"
               >
                 <span class="contents max-md:hidden">Delete selected</span>
@@ -353,6 +356,7 @@ watch(currentPage, () => (sidePanelOpen.value = false))
                 Download and boot the
                 <TButton
                   is="router-link"
+                  :disabled="!canReadInstallationMedia"
                   :to="{ name: 'InstallationMedia' }"
                   variant="subtle"
                   size="xs"

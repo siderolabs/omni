@@ -11,7 +11,6 @@ import { ref } from 'vue'
 import TButtonGroup from '@/components/Button/TButtonGroup.vue'
 import Modal from '@/components/Modals/Modal.vue'
 import TInput from '@/components/TInput/TInput.vue'
-import { AuthType, authType } from '@/methods'
 import { usePermissions } from '@/methods/auth'
 import { createJoinToken } from '@/methods/user'
 import { showError, showSuccess } from '@/notification'
@@ -24,7 +23,7 @@ enum Lifetime {
 }
 
 const expiration = ref(365)
-const { canManageUsers } = usePermissions()
+const { canManageJoinTokens } = usePermissions()
 
 const lifetime: Ref<string> = ref(Lifetime.NeverExpire)
 
@@ -59,7 +58,7 @@ const handleCreate = async () => {
     v-model:open="open"
     title="Create Join Token"
     action-label="Create Join Token"
-    :action-disabled="!canManageUsers && authType !== AuthType.SAML"
+    :action-disabled="!canManageJoinTokens"
     @confirm="handleCreate"
   >
     <div class="flex flex-col gap-tight">

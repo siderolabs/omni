@@ -51,6 +51,7 @@ import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { TCommonStatuses } from '@/constants'
 import { formatMemory, formatProcessors } from '@/lib/hardware'
 import { getStatus } from '@/methods'
+import { usePermissions } from '@/methods/auth'
 import { addMachineLabels, removeMachineLabels } from '@/methods/machine'
 import { clusterMachineShowsOperation, machineOperationProgress } from '@/methods/machineOperation'
 import { formatFullDateTime, formatSince } from '@/methods/time'
@@ -78,6 +79,7 @@ const { clusterMachine } = defineProps<{
 }>()
 
 const route = useRoute()
+const { canManageMachineConfigPatches } = usePermissions()
 
 // The machine page watches its containers for the Containers tab; the card sums them up
 const { data: containers } = injectMachineContainers()
@@ -550,8 +552,8 @@ useTitle('Overview')
           <div class="overview-data-row">
             <ItemLabels
               :resource="machineStatus"
-              :add-label-func="addMachineLabels"
-              :remove-label-func="removeMachineLabels"
+              :add-label-func="canManageMachineConfigPatches ? addMachineLabels : undefined"
+              :remove-label-func="canManageMachineConfigPatches ? removeMachineLabels : undefined"
             />
           </div>
         </li>

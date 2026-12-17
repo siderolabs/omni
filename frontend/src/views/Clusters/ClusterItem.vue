@@ -57,6 +57,7 @@ const {
   canDownloadTalosconfig,
   canAddClusterMachines,
   canRemoveClusterMachines,
+  canManageClusterFeatures,
 } = useClusterPermissions(computed(() => item.metadata.id))
 
 const kubernetesEnabled = computed(() => clusterRunsKubernetes(item))
@@ -213,8 +214,8 @@ const { data: features } = useFeatures()
       >
         <ItemLabels
           :resource="item"
-          :add-label-func="addClusterLabels"
-          :remove-label-func="removeClusterLabels"
+          :add-label-func="canManageClusterFeatures ? addClusterLabels : undefined"
+          :remove-label-func="canManageClusterFeatures ? removeClusterLabels : undefined"
           @select-label="(label) => $emit('filterLabels', label)"
         />
       </div>

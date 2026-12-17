@@ -24,6 +24,7 @@ import ConfigPatchEditModal from '@/components/Modals/ConfigPatchEditModal.vue'
 import TSelectList from '@/components/SelectList/TSelectList.vue'
 import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { formatMemory, formatProcessors } from '@/lib/hardware'
+import { usePermissions } from '@/methods/auth'
 import { getPatch } from '@/methods/getPatch'
 import type { InstallDiskSelectItem } from '@/methods/installdisk'
 import { installDiskFallbackItem, installDiskSelectItems } from '@/methods/installdisk'
@@ -252,6 +253,8 @@ const options = computed(() => {
   })
 })
 
+const { canManageMachineConfigPatches } = usePermissions()
+
 const machinePatchID = computed(() => `cm-${item.metadata.id}`)
 
 // The dropdown selection is a pending choice, recorded only when the user touches the
@@ -406,8 +409,8 @@ const onSavePatchConfig = (config: string) => {
     <template #secondary>
       <MachineItemLabels
         :resource="item"
-        :add-label-func="addMachineLabels"
-        :remove-label-func="removeMachineLabels"
+        :add-label-func="canManageMachineConfigPatches ? addMachineLabels : undefined"
+        :remove-label-func="canManageMachineConfigPatches ? removeMachineLabels : undefined"
         @select-label="(label) => $emit('filterLabel', label)"
       />
     </template>

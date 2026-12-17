@@ -24,6 +24,7 @@ import TableRoot from '@/components/Table/TableRoot.vue'
 import TableRow from '@/components/Table/TableRow.vue'
 import TAlert from '@/components/TAlert.vue'
 import TInput from '@/components/TInput/TInput.vue'
+import { usePermissions } from '@/methods/auth'
 import { useResourcePagination } from '@/methods/resource/useResourcePagination'
 import { useResourceSearch } from '@/methods/resource/useResourceSearch'
 import { useTitle } from '@/methods/title'
@@ -34,6 +35,8 @@ import MachineReject from '@/views/Machines/components/MachineReject.vue'
 import MachineUnreject from '@/views/Machines/components/MachineUnreject.vue'
 
 definePage({ name: 'MachinesPending' })
+
+const { canManageMachineConfigPatches, canRemoveMachines } = usePermissions()
 
 const selectedMachines = ref(new Set<string>())
 
@@ -105,7 +108,7 @@ useTitle(['Machines', 'Pending'])
             <TButton
               icon="check"
               variant="highlighted"
-              :disabled="!selectedMachines.size"
+              :disabled="!canManageMachineConfigPatches || !selectedMachines.size"
               @click="acceptModalOpen = true"
             >
               Accept
@@ -113,7 +116,7 @@ useTitle(['Machines', 'Pending'])
 
             <TButton
               icon="close"
-              :disabled="!selectedMachines.size"
+              :disabled="!canManageMachineConfigPatches || !selectedMachines.size"
               @click="rejectModalOpen = true"
             >
               Reject
@@ -124,7 +127,7 @@ useTitle(['Machines', 'Pending'])
             v-else
             icon="close"
             variant="highlighted"
-            :disabled="!selectedMachines.size"
+            :disabled="!canManageMachineConfigPatches || !selectedMachines.size"
             @click="unrejectModalOpen = true"
           >
             Unreject
@@ -133,7 +136,7 @@ useTitle(['Machines', 'Pending'])
           <TButton
             variant="primary"
             icon="delete"
-            :disabled="!selectedMachines.size"
+            :disabled="!canRemoveMachines || !selectedMachines.size"
             @click="deleteModalOpen = true"
           >
             Delete selected

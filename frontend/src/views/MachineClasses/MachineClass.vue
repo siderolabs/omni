@@ -36,6 +36,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
 import TAlert from '@/components/TAlert.vue'
 import TInput from '@/components/TInput/TInput.vue'
+import { usePermissions } from '@/methods/auth'
 import { sanitizeLabelValue } from '@/methods/labels'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 import { showError } from '@/notification'
@@ -77,6 +78,8 @@ const { data: infraProviders } = useResourceWatch<InfraProviderStatusSpec>({
   },
   runtime: Runtime.Omni,
 })
+
+const { canManageMachineConfigPatches, canReadMachines } = usePermissions()
 
 const router = useRouter()
 const lastFocused = ref(0)
@@ -316,7 +319,7 @@ const {
   loading: machinesLoading,
   err: machinesErr,
 } = useResourceWatch<MachineStatusSpec>(() => ({
-  skip: machineClassMode.value !== MachineClassMode.Manual,
+  skip: machineClassMode.value !== MachineClassMode.Manual || !canReadMachines.value,
   resource: {
     namespace: DefaultNamespace,
     type: MachineStatusType,
@@ -561,7 +564,11 @@ const submit = async () => {
     <div
       class="flex h-16 items-center justify-end gap-tight border-t border-border-strong bg-surface-chrome px-section py-base text-xs"
     >
-      <TButton variant="highlighted" :disabled="!canSubmit" @click="submit">
+      <TButton
+        variant="highlighted"
+        :disabled="!canManageMachineConfigPatches || !canSubmit"
+        @click="submit"
+      >
         {{ machineClassEditId ? 'Update Machine Class' : 'Create Machine Class' }}
       </TButton>
     </div>

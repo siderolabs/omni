@@ -9,8 +9,10 @@ import { useLocalStorage } from '@vueuse/core'
 
 import TButton from '@/components/Button/TButton.vue'
 import { getDocsLink } from '@/methods'
+import { usePermissions } from '@/methods/auth'
 
 const isDismissed = useLocalStorage('_home_clusters_tutorial_dismissed', false)
+const { canCreateClusters } = usePermissions()
 </script>
 
 <template>
@@ -59,6 +61,7 @@ const isDismissed = useLocalStorage('_home_clusters_tutorial_dismissed', false)
         is="router-link"
         icon="plus"
         icon-position="left"
+        :disabled="!canCreateClusters"
         :to="{ name: 'ClusterCreate' }"
         variant="highlighted"
       >

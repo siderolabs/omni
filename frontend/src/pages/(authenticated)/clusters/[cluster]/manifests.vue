@@ -26,6 +26,7 @@ import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
 import TAlert from '@/components/TAlert.vue'
+import { useClusterPermissions } from '@/methods/auth'
 import { useTitle } from '@/methods/title'
 import { showSuccess } from '@/notification'
 
@@ -34,6 +35,7 @@ definePage({ name: 'KubernetesManifestSync' })
 const textDecoder = new TextDecoder()
 
 const route = useRoute()
+const { canSyncKubernetesManifests } = useClusterPermissions(() => route.params.cluster)
 const context = computed<RuntimeContext>(() => ({
   cluster: route.params.cluster,
 }))
@@ -52,7 +54,13 @@ const syncParams: Ref<KubernetesSyncManifestRequest> = ref({
 })
 
 const applyChangesDisabled = computed(() => {
-  return !loaded.value || loading.value || !syncParams.value.dry_run || numChanges.value === 0
+  return (
+    !canSyncKubernetesManifests.value ||
+    !loaded.value ||
+    loading.value ||
+    !syncParams.value.dry_run ||
+    numChanges.value === 0
+  )
 })
 
 const numChanges = computed(() => {
@@ -111,6 +119,11 @@ const highlightDiff = (line: string) => {
 const error = ref<string>()
 
 watchEffect((onCleanup) => {
+  if (!canSyncKubernetesManifests.value) {
+    loading.value = false
+    return
+  }
+
   loading.value = true
   syncResults.value = []
   loaded.value = false

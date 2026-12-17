@@ -14,5 +14,5 @@ useTitle('Kernel Args')
 </script>
 
 <template>
-  <MachineKernelArgs :machine-id="$route.params.machine" />
+  <MachineKernelArgs :cluster-id="$route.params.cluster" :machine-id="$route.params.machine" />
 </template>

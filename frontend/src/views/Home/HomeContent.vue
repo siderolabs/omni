@@ -81,12 +81,10 @@ const showReleaseNotes = false
         }"
       >
         <div v-if="canReadClusters || canReadMachines" class="flex flex-col gap-compact">
-          <template
-            v-if="canReadClusters && canReadMachines && !machinesLoading && !clustersLoading"
-          >
-            <WelcomeToOmniCard v-if="!machines.length" />
-            <HomeClustersTutorialCard v-else-if="!clusters.length" />
-          </template>
+          <WelcomeToOmniCard v-if="canReadMachines && !machinesLoading && !machines.length" />
+          <HomeClustersTutorialCard
+            v-else-if="canReadClusters && !clustersLoading && !clusters.length"
+          />
 
           <div class="grid grid-cols-1 gap-tight">
             <HomeClustersChart v-if="canReadClusters" />

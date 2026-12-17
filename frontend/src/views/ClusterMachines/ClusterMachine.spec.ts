@@ -4,6 +4,7 @@
 // included in the LICENSE file.
 import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { ref } from 'vue'
 
 import type { Resource } from '@/api/grpc'
 import {
@@ -20,15 +21,20 @@ import ClusterMachineDryRunDescription from './ClusterMachineDryRunDescription.v
 import ClusterMachineDryRunResult from './ClusterMachineDryRunResult.vue'
 
 const push = vi.fn()
+const canManageMachineConfig = ref(true)
 
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
   useRouter: () => ({ push }),
 }))
+vi.mock('@/methods/auth', () => ({
+  useClusterPermissions: () => ({ canManageMachineConfig }),
+}))
 vi.mock('@/methods/machine', () => ({ updateMachineLock: vi.fn() }))
 
 beforeEach(() => {
   vi.clearAllMocks()
+  canManageMachineConfig.value = true
 })
 
 // with an href, so the link can take focus
@@ -289,5 +295,19 @@ describe('the machine row', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Unlock machine' }))
 
     expect(updateMachineLock).toHaveBeenCalledWith('machine-1', false)
+  })
+
+  test('the lock button is disabled without cluster machine config update access', async () => {
+    canManageMachineConfig.value = false
+
+    renderRow({ [LabelWorkerRole]: '' }, { outcome: DryRunStatusSpecOutcome.PASSED })
+
+    const lock = screen.getByTestId('cluster-machine-lock')
+
+    expect(lock).toBeDisabled()
+
+    await fireEvent.click(lock)
+
+    expect(updateMachineLock).not.toHaveBeenCalled()
   })
 })

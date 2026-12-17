@@ -17,6 +17,7 @@ import TButton from '@/components/Button/TButton.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { setupBackupStatus } from '@/methods'
+import { useClusterPermissions } from '@/methods/auth'
 import { triggerEtcdBackup } from '@/methods/cluster'
 import { useTitle } from '@/methods/title'
 import { useResourceGet } from '@/methods/useResourceGet'
@@ -30,6 +31,7 @@ const { copy } = useClipboard()
 const startingEtcdBackup = ref(false)
 const route = useRoute()
 const { status: backupStatus } = setupBackupStatus()
+const { canManageClusterFeatures } = useClusterPermissions(() => route.params.cluster)
 
 const { data } = useResourceGet<ClusterUUID>(() => ({
   runtime: Runtime.Omni,
@@ -68,7 +70,7 @@ useTitle('Backups')
         <TButton
           variant="highlighted"
           class="ml-tight"
-          :disabled="startingEtcdBackup || !backupStatus.enabled"
+          :disabled="!canManageClusterFeatures || startingEtcdBackup || !backupStatus.enabled"
           @click="runEtcdBackup"
         >
           Trigger Etcd Backup

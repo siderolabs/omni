@@ -27,6 +27,7 @@ import {
 import IconButton from '@/components/Button/IconButton.vue'
 import TIcon from '@/components/Icon/TIcon.vue'
 import Tooltip from '@/components/Tooltip/Tooltip.vue'
+import { useClusterPermissions } from '@/methods/auth'
 import { updateMachineLock } from '@/methods/machine'
 import { showError } from '@/notification'
 import NodeContextMenu from '@/views/common/NodeContextMenu.vue'
@@ -72,6 +73,7 @@ const nodeName = computed(
   () => machine.metadata.labels?.[ClusterMachineStatusLabelNodeName] || hostname.value,
 )
 const clusterName = computed(() => (machine.metadata?.labels || {})[LabelCluster])
+const { canManageMachineConfig } = useClusterPermissions(clusterName)
 
 const pendingUpdatesRoute = computed(() => ({
   name: 'NodePendingUpdates' as const,
@@ -205,11 +207,11 @@ const onLockClick = () => {
       >
         <!-- a disabled button gets no pointer events, so the wrapper opens the tooltip -->
         <span
-          v-if="clusterLocked"
+          v-if="clusterLocked || !canManageMachineConfig"
           class="flex shrink-0 rounded"
           tabindex="0"
           role="img"
-          aria-label="Locked on its own"
+          :aria-label="clusterLocked ? 'Locked on its own' : 'Lock machine config'"
           @click.stop
         >
           <IconButton :icon="lockIcon" disabled data-testid="cluster-machine-lock" />

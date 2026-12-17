@@ -49,11 +49,16 @@ import { useResourceWatch } from '@/methods/useResourceWatch'
 import { showError } from '@/notification'
 import ConfigPatchDestroyModal from '@/views/Config/components/ConfigPatchDestroyModal.vue'
 
-const { machineId, clusterId, patchRoute, canManage } = defineProps<{
+const { machineId, clusterId, patchRoute, canRead, canManage } = defineProps<{
   clusterId?: string
   machineId?: string
   /** Where a patch opens. The page decides this; `clusterId` and `machineId` only select patches. */
   patchRoute: (patch: string) => RouteLocationRaw
+  /**
+   * Whether the user can read all the patches of the page. Without it the page shows none, never a part of them.
+   * The page decides this, like `patchRoute`.
+   */
+  canRead: boolean
   /** Whether the user can manage the patches of the page. The page decides this, like `patchRoute`. */
   canManage: boolean
 }>()
@@ -63,10 +68,16 @@ const configPatchDestroyModalOpen = ref(false)
 const configPatchDestroyModalPatchId = ref<string>()
 
 const selectors = computed(() => {
+  if (!canRead) return
+
   const res: string[] = []
 
   if (machineId) {
-    res.push(`${LabelMachine}=${machineId}`, `${LabelClusterMachine}=${machineId}`)
+    res.push(`${LabelMachine}=${machineId}`)
+
+    if (clusterId) {
+      res.push(`${LabelCluster}=${clusterId},${LabelClusterMachine}=${machineId}`)
+    }
   } else if (clusterId) {
     res.push(`${LabelCluster}=${clusterId}`)
   } else {
@@ -88,13 +99,15 @@ const { data: patches, loading: patchesLoading } = useResourceWatch<ConfigPatchS
 }))
 
 const { data: machineStatuses, loading: machineStatusesLoading } =
-  useResourceWatch<ClusterMachineStatusSpec>({
+  useResourceWatch<ClusterMachineStatusSpec>(() => ({
+    skip: !canRead || !clusterId,
     runtime: Runtime.Omni,
     resource: {
       type: ClusterMachineStatusType,
       namespace: DefaultNamespace,
     },
-  })
+    selectors: clusterId ? [`${LabelCluster}=${clusterId}`] : undefined,
+  }))
 
 const loading = computed(() => patchesLoading.value || machineStatusesLoading.value)
 
@@ -241,7 +254,7 @@ const toggleDisabled = async (item: RouteItem) => {
       <TButton
         is="router-link"
         variant="highlighted"
-        :disabled="!canManage"
+        :disabled="!canManage || !canRead"
         :to="patchRoute(`500-${uuidv4()}`)"
       >
         Create Patch
@@ -251,6 +264,9 @@ const toggleDisabled = async (item: RouteItem) => {
       <div v-if="loading" class="flex h-full w-full items-center justify-center">
         <TSpinner class="h-6 w-6" />
       </div>
+      <TAlert v-else-if="!canRead" title="No Access" type="warn">
+        You do not have permission to read these config patches.
+      </TAlert>
       <TAlert v-else-if="patches.length === 0" title="No Config Patches" type="info">
         There are no config patches
         {{
@@ -325,7 +341,7 @@ const toggleDisabled = async (item: RouteItem) => {
                   {{ item.description }}
                 </div>
 
-                <TActionsBox aria-label="patch actions">
+                <TActionsBox v-if="canManage" aria-label="patch actions">
                   <TActionsBoxItem
                     :icon="item.disabled ? 'check-circle' : 'no-symbol'"
                     @select="toggleDisabled(item)"

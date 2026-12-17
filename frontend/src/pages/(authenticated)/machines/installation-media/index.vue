@@ -32,6 +32,7 @@ import TableRoot from '@/components/Table/TableRoot.vue'
 import TableRow from '@/components/Table/TableRow.vue'
 import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { TCommonStatuses } from '@/constants'
+import { usePermissions } from '@/methods/auth'
 import { useTitle } from '@/methods/title'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 import { showSuccess } from '@/notification'
@@ -43,22 +44,29 @@ definePage({ name: 'InstallationMedia' })
 
 const router = useRouter()
 const { formState } = useFormState()
+const { canReadInstallationMedia, canManageInstallationMedia, canReadJoinTokens } = usePermissions()
 
-const { data: presets, loading: presetsLoading } = useResourceWatch<InstallationMediaConfigSpec>({
-  runtime: Runtime.Omni,
-  resource: {
-    namespace: DefaultNamespace,
-    type: InstallationMediaConfigType,
-  },
-})
+const { data: presets, loading: presetsLoading } = useResourceWatch<InstallationMediaConfigSpec>(
+  () => ({
+    skip: !canReadInstallationMedia.value,
+    runtime: Runtime.Omni,
+    resource: {
+      namespace: DefaultNamespace,
+      type: InstallationMediaConfigType,
+    },
+  }),
+)
 
-const { data: joinTokens, loading: joinTokensLoading } = useResourceWatch<JoinTokenStatusSpec>({
-  runtime: Runtime.Omni,
-  resource: {
-    type: JoinTokenStatusType,
-    namespace: DefaultNamespace,
-  },
-})
+const { data: joinTokens, loading: joinTokensLoading } = useResourceWatch<JoinTokenStatusSpec>(
+  () => ({
+    skip: !canReadJoinTokens.value,
+    runtime: Runtime.Omni,
+    resource: {
+      type: JoinTokenStatusType,
+      namespace: DefaultNamespace,
+    },
+  }),
+)
 
 const loading = computed(() => presetsLoading.value || joinTokensLoading.value)
 const defaultToken = computed(() => joinTokens.value.find((t) => t.spec.is_default))
@@ -75,12 +83,15 @@ const presetList = computed(() => {
   }))
 })
 
-watch([presets, presetsLoading], ([presets, presetsLoading]) => {
-  if (presetsLoading) return
+watch(
+  [presets, presetsLoading, canManageInstallationMedia],
+  ([presets, presetsLoading, canManage]) => {
+    if (presetsLoading || !canManage) return
 
-  // Redirect to wizard immediately if no media have been created yet
-  if (!presets.length) router.replace({ name: 'InstallationMediaCreate' })
-})
+    // Redirect to wizard immediately if no media have been created yet
+    if (!presets.length) router.replace({ name: 'InstallationMediaCreate' })
+  },
+)
 
 const presetIdToDelete = ref<string>()
 const confirmDeleteModalOpen = ref(false)
@@ -130,6 +141,7 @@ useTitle(['Machines', 'Installation Media'])
       <TButton
         is="router-link"
         variant="highlighted"
+        :disabled="!canManageInstallationMedia"
         :to="{ name: 'InstallationMediaCreate' }"
         @click="formState = {}"
       >
@@ -155,6 +167,7 @@ useTitle(['Machines', 'Installation Media'])
         >
           <TableCell>
             <RouterLink
+              v-if="canManageInstallationMedia"
               class="list-item-link"
               :to="{
                 name: 'InstallationMediaReview',
@@ -163,6 +176,7 @@ useTitle(['Machines', 'Installation Media'])
             >
               {{ preset.metadata.id }}
             </RouterLink>
+            <span v-else>{{ preset.metadata.id }}</span>
           </TableCell>
           <TableCell>
             <div class="flex items-center gap-tight">
@@ -209,6 +223,7 @@ useTitle(['Machines', 'Installation Media'])
                   is="router-link"
                   aria-label="review"
                   icon="info"
+                  :disabled="!canManageInstallationMedia"
                   :to="{
                     name: 'InstallationMediaReview',
                     params: { presetId: preset.metadata.id! },
@@ -220,6 +235,7 @@ useTitle(['Machines', 'Installation Media'])
                 <IconButton
                   aria-label="clone"
                   icon="arrow-up-on-square-stack"
+                  :disabled="!canManageInstallationMedia"
                   @click="() => clonePreset(preset)"
                 />
               </Tooltip>
@@ -228,6 +244,7 @@ useTitle(['Machines', 'Installation Media'])
                 <IconButton
                   aria-label="download"
                   icon="arrow-down-tray"
+                  :disabled="!canManageInstallationMedia"
                   @click="() => openDownloadPresetModal(preset.metadata.id!)"
                 />
               </Tooltip>
@@ -237,6 +254,7 @@ useTitle(['Machines', 'Installation Media'])
                   aria-label="delete"
                   aria-haspopup="dialog"
                   icon="delete"
+                  :disabled="!canManageInstallationMedia"
                   class="ml-compact text-status-danger-text"
                   @click="() => openConfirmDeleteModal(preset.metadata.id!)"
                 />

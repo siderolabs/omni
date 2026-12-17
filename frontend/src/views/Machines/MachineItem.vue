@@ -61,12 +61,16 @@ const selected = defineModel<boolean>('selected')
 
 const { copy } = useClipboard()
 
-const { canAccessMaintenanceNodes, canReadClusters, canReadMachineLogs, canRemoveMachines } =
-  usePermissions()
+const {
+  canAccessMaintenanceNodes,
+  canManageMachineConfigPatches,
+  canReadClusters,
+  canReadMachineConfigPatches,
+  canReadMachineLogs,
+  canRemoveMachines,
+} = usePermissions()
 
-const { canManageKernelArgs, canReadConfigPatches } = useClusterPermissions(
-  () => machine.metadata.labels?.[LabelCluster],
-)
+const { canManageKernelArgs } = useClusterPermissions(() => machine.metadata.labels?.[LabelCluster])
 
 const machineName = computed(() => {
   return showUUID ? machine.metadata.id : getMachineName(machine)
@@ -261,7 +265,7 @@ const canUseLifecycleUpgrade = computed(() => {
 
             <TActionsBoxItem
               icon="settings"
-              :disabled="!canReadConfigPatches"
+              :disabled="!canReadMachineConfigPatches"
               @select="
                 $router.push({
                   name: 'MachineConfigPatches',
@@ -321,8 +325,10 @@ const canUseLifecycleUpgrade = computed(() => {
       <ItemLabels
         :resource="machine"
         hide-connection
-        :add-label-func="machine.spec.tearing_down ? undefined : addMachineLabels"
-        :remove-label-func="removeMachineLabels"
+        :add-label-func="
+          !canManageMachineConfigPatches || machine.spec.tearing_down ? undefined : addMachineLabels
+        "
+        :remove-label-func="canManageMachineConfigPatches ? removeMachineLabels : undefined"
         @select-label="(label) => $emit('filterLabels', label)"
       />
     </div>

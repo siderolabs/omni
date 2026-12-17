@@ -11,6 +11,12 @@ import { type HardwareType, useFormState } from '@/views/InstallationMedia/useFo
 
 import InstallationMediaCreate from './create.vue'
 
+const canManageInstallationMedia = ref(true)
+
+vi.mock('@/methods/auth', () => ({
+  usePermissions: () => ({ canManageInstallationMedia }),
+}))
+
 vi.mock('@/views/InstallationMedia/useFormState', () => ({
   useFormState: vi.fn(),
 }))
@@ -76,6 +82,7 @@ describe('InstallationMediaCreate', () => {
     // Clear session storage before each test
     sessionStorage.clear()
     vi.clearAllMocks()
+    canManageInstallationMedia.value = true
 
     vi.mocked(useFormState).mockReturnValue({
       formState: ref({}),
@@ -386,5 +393,32 @@ describe('InstallationMediaCreate', () => {
 
     // Should show Save button in footer when isSaved is false on last step
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
+  })
+
+  test('disables save button without installation media manage permission', async () => {
+    canManageInstallationMedia.value = false
+    useFormState().formState.value = {
+      hardwareType: 'metal',
+    }
+
+    await router.push({ name: 'InstallationMediaCreateConfirmation' })
+    await router.isReady()
+
+    render(InstallationMediaCreate, {
+      global: {
+        plugins: [router],
+        components: {
+          SavePresetModal: mockSavePresetModal,
+        },
+        stubs: {
+          TIcon: true,
+          TButton: { template: '<button v-bind="$attrs"><slot /></button>' },
+          Stepper: true,
+          Tooltip: true,
+        },
+      },
+    })
+
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 })

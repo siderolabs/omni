@@ -341,6 +341,8 @@ const {
   canDownloadSupportBundle,
   canAddClusterMachines,
   canRemoveClusterMachines,
+  canManageClusterFeatures,
+  canReadConfigPatches,
 } = useClusterPermissions(computed(() => clusterId))
 
 const talosMinor = computed(() => parseVersionContract(clusterStatus.value?.spec.talos_version))
@@ -420,7 +422,7 @@ const versionContractDisabledReason = computed(() => {
 
 const versionContractUpdateDisabled = computed(
   () =>
-    !canUpdateTalos.value ||
+    !canManageClusterFeatures.value ||
     versionContracts.value.length <= 1 ||
     !!versionContractDisabledReason.value,
 )
@@ -538,7 +540,11 @@ const exportClusterTemplateModalOpen = ref(false)
           <TIcon
             v-if="newTalosVersionsAvailable"
             class="h-4 w-4"
-            :class="talosUpdateDisabledReason ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'"
+            :class="
+              !canUpdateTalos || talosUpdateDisabledReason
+                ? 'cursor-not-allowed opacity-50'
+                : 'cursor-pointer'
+            "
             icon="upgrade-available"
             @click="openClusterUpdate(Update.Talos)"
           />
@@ -625,7 +631,9 @@ const exportClusterTemplateModalOpen = ref(false)
           <TIcon
             class="h-4 w-4"
             :class="
-              kubernetesUpdateDisabledReason ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+              !canUpdateKubernetes || kubernetesUpdateDisabledReason
+                ? 'cursor-not-allowed opacity-50'
+                : 'cursor-pointer'
             "
             icon="upgrade-available"
             @click="openClusterUpdate(Update.Kubernetes)"
@@ -663,7 +671,10 @@ const exportClusterTemplateModalOpen = ref(false)
                 <TIcon class="h-4 w-4 text-status-warning-default" icon="exclamation-triangle" />
               </Tooltip>
               {{ backupTime }}
-              <Tooltip v-if="etcdBackups?.enabled" description="Trigger Etcd Backup">
+              <Tooltip
+                v-if="etcdBackups?.enabled && canManageClusterFeatures"
+                description="Trigger Etcd Backup"
+              >
                 <TIcon
                   class="h-4 w-4 cursor-pointer text-status-success-text"
                   icon="play-circle"
@@ -743,6 +754,7 @@ const exportClusterTemplateModalOpen = ref(false)
           variant="primary"
           icon="kube-config"
           icon-position="left"
+          :disabled="!canReadConfigPatches"
           @click="exportClusterTemplateModalOpen = true"
         >
           Export Cluster Template
@@ -828,6 +840,7 @@ const exportClusterTemplateModalOpen = ref(false)
           variant="primary"
           icon="settings"
           icon-position="left"
+          :disabled="!canReadConfigPatches"
           :to="{
             name: 'ClusterConfigPatches',
             params: { cluster: clusterId },
@@ -840,6 +853,7 @@ const exportClusterTemplateModalOpen = ref(false)
           variant="primary"
           :icon="locked ? 'locked' : 'unlocked'"
           icon-position="left"
+          :disabled="!canManageClusterFeatures || updatingLock"
           @click="onLockClick"
         >
           {{ locked ? `Unlock ${kind}` : `Lock ${kind}` }}

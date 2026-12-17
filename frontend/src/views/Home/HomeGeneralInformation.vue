@@ -39,7 +39,7 @@ import DownloadTalosctl from '@/views/Home/components/DownloadTalosctl.vue'
 import HomeGeneralInformationCopyable from '@/views/Home/HomeGeneralInformationCopyable.vue'
 
 const features = useFeatures()
-const { canReadJoinTokens, canReadAuditLog } = usePermissions()
+const { canReadAuditLog, canReadInstallationMedia, canReadJoinTokens } = usePermissions()
 const auditLogAvailable = computed(() => !!features.data.value?.spec.audit_log_enabled)
 const downloadTalosctlOpen = ref(false)
 const downloadOmnictlModalOpen = ref(false)
@@ -59,27 +59,29 @@ const { data: sysData } = useResourceWatch<SysVersionSpec>({
   runtime: Runtime.Omni,
 })
 
-const { data: joinTokenData } = useResourceWatch<DefaultJoinTokenSpec>({
+const { data: joinTokenData } = useResourceWatch<DefaultJoinTokenSpec>(() => ({
+  skip: !canReadJoinTokens.value,
   resource: {
     type: DefaultJoinTokenType,
     namespace: DefaultNamespace,
     id: DefaultJoinTokenID,
   },
   runtime: Runtime.Omni,
-})
+}))
 
 const {
   data: apiConfigData,
   err: apiConfigErr,
   loading: apiConfigLoading,
-} = useResourceWatch<SiderolinkAPIConfigSpec>({
+} = useResourceWatch<SiderolinkAPIConfigSpec>(() => ({
+  skip: !canReadJoinTokens.value,
   resource: {
     type: APIConfigType,
     namespace: DefaultNamespace,
     id: ConfigID,
   },
   runtime: Runtime.Omni,
-})
+}))
 </script>
 
 <template>
@@ -98,11 +100,13 @@ const {
       />
 
       <HomeGeneralInformationCopyable
+        v-if="canReadJoinTokens"
         title="SideroLink API Endpoint"
         :value="apiConfigData?.spec.machine_api_advertised_url"
       />
 
       <HomeGeneralInformationCopyable
+        v-if="canReadJoinTokens"
         title="SideroLink Endpoint"
         :value="apiConfigData?.spec.wireguard_advertised_endpoint"
       />
@@ -121,6 +125,7 @@ const {
       <h3 id="add-machines-header" class="text-sm font-medium">Add Machines</h3>
 
       <TButton
+        v-if="canReadInstallationMedia"
         is="router-link"
         icon="long-arrow-down"
         icon-position="left"

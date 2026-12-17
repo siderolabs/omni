@@ -31,3 +31,16 @@ test('lets the interval preview be edited to a different value', async () => {
 
   expect(input).toHaveValue(5)
 })
+
+test('disables the checkbox and hides the interval edit button when disabled', () => {
+  render(ClusterEtcdBackupCheckbox, {
+    props: {
+      backupStatus,
+      cluster: { backup_configuration: { enabled: true, interval: '3600s' } },
+      disabled: true,
+    },
+  })
+
+  expect(screen.getByRole('checkbox')).toBeDisabled()
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+})

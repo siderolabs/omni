@@ -29,9 +29,10 @@ interface ClusterBackupConfiguration {
 
 interface Props {
   backupStatus: BackupsStatus
+  disabled?: boolean
 }
 
-defineProps<Props>()
+const { disabled } = defineProps<Props>()
 
 const cluster = defineModel<ClusterBackupConfiguration>('cluster', { required: true })
 
@@ -89,7 +90,7 @@ const updateBackupInterval = () => {
       :model-value="enabled"
       label="Control Plane Backups"
       class="flex-1"
-      :disabled="!backupStatus.enabled"
+      :disabled="disabled || !backupStatus.enabled"
       @update:model-value="toggleBackupsEnabled"
     />
     <div
@@ -113,7 +114,11 @@ const updateBackupInterval = () => {
       <span>Interval:</span>
       <template v-if="!editingBackupConfig">
         <span class="text-content-default">{{ formatDuration({ hours }) }}</span>
-        <IconButton v-if="!editingBackupConfig" icon="edit" @click="startEditingBackupInterval" />
+        <IconButton
+          v-if="!editingBackupConfig && !disabled"
+          icon="edit"
+          @click="startEditingBackupInterval"
+        />
       </template>
       <template v-else>
         <div class="w-12">

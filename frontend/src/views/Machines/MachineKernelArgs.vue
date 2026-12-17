@@ -13,12 +13,16 @@ import { DefaultNamespace, KernelArgsStatusType, KernelArgsType } from '@/api/re
 import IconButton from '@/components/Button/IconButton.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import Tooltip from '@/components/Tooltip/Tooltip.vue'
+import { useClusterPermissions } from '@/methods/auth'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 import EditKernelArgsModal from '@/views/Machines/EditKernelArgsModal.vue'
 
-const { machineId } = defineProps<{
+const { clusterId, machineId } = defineProps<{
+  clusterId?: string
   machineId: string
 }>()
+
+const { canReadKernelArgs, canManageKernelArgs } = useClusterPermissions(() => clusterId)
 
 const editKernelArgsModalOpen = ref(false)
 
@@ -32,6 +36,7 @@ const { data: status } = useResourceWatch<KernelArgsStatusSpec>(() => ({
 }))
 
 const { data: kernelArgs } = useResourceWatch<KernelArgsSpec>(() => ({
+  skip: !canReadKernelArgs.value,
   runtime: Runtime.Omni,
   resource: {
     id: machineId,
@@ -76,6 +81,7 @@ const currentCmdline = computed(() => status.value?.spec.current_cmdline ?? '')
           <IconButton
             aria-label="Edit Extra Kernel Args"
             icon="edit"
+            :disabled="!canManageKernelArgs"
             @click="editKernelArgsModalOpen = true"
           />
         </Tooltip>

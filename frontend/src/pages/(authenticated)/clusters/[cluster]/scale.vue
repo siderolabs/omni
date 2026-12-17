@@ -42,6 +42,7 @@ import Pagination from '@/components/Pagination/Pagination.vue'
 import TSelectList from '@/components/SelectList/TSelectList.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
 import TAlert from '@/components/TAlert.vue'
+import { useClusterPermissions, usePermissions } from '@/methods/auth'
 import { ClusterCommandError, clusterSync, reconcileInstallDiskConfigs } from '@/methods/cluster'
 import { machineCompatibleWithCluster } from '@/methods/compat'
 import { addLabel, type Label, selectors } from '@/methods/labels'
@@ -66,6 +67,10 @@ const { currentCluster } = defineProps<{
 }>()
 
 const router = useRouter()
+const { canReadMachines, canReadMachineConfigPatches } = usePermissions()
+const { canAddClusterMachines, canManageClusterFeatures } = useClusterPermissions(
+  () => currentCluster.metadata.id,
+)
 
 // a cluster without Kubernetes is a host pool
 const kind = useClusterKind(() => currentCluster.metadata.id)
@@ -162,6 +167,7 @@ const {
   err: machineStatusesErr,
 } = useResourceWatch<MachineStatusSpec>(
   () => ({
+    skip: !canReadMachines.value,
     resource: {
       namespace: DefaultNamespace,
       type: MachineStatusType,
@@ -188,6 +194,7 @@ const {
   loading: installDiskStatusesLoading,
   err: installDiskStatusesErr,
 } = useResourceWatch<MachineInstallDiskStatusSpec>(() => ({
+  skip: !canReadMachines.value,
   resource: {
     type: MachineInstallDiskStatusType,
     namespace: DefaultNamespace,
@@ -200,6 +207,7 @@ const {
   loading: installDiskConfigsLoading,
   err: installDiskConfigsErr,
 } = useResourceWatch<MachineInstallDiskConfigSpec>(() => ({
+  skip: !canReadMachineConfigPatches.value,
   resource: {
     type: MachineInstallDiskConfigType,
     namespace: DefaultNamespace,
@@ -332,7 +340,7 @@ useTitle('Scale')
         :control-planes="state.controlPlanesCount"
         :workers="state.workersCount"
         :on-submit="scaleCluster"
-        :disabled="!existingResources.length"
+        :disabled="!canAddClusterMachines || !canManageClusterFeatures || !existingResources.length"
         action="Update"
         :warning="quorumWarning"
       />

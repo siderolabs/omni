@@ -17,9 +17,11 @@ import {
 import TButton from '@/components/Button/TButton.vue'
 import CodeBlock from '@/components/CodeBlock/CodeBlock.vue'
 import { getDocsLink } from '@/methods'
+import { usePermissions } from '@/methods/auth'
 import { useIsEnterprise } from '@/methods/features'
 import { useResourceWatch } from '@/methods/useResourceWatch'
 
+const { canReadInstallationMedia } = usePermissions()
 const isEnterpriseFactory = useIsEnterprise()
 
 const isDismissed = useLocalStorage('_add_first_machine_tutorial_dismissed', false)
@@ -112,6 +114,7 @@ omnictl media download iso-amd64`
         is="router-link"
         icon="long-arrow-down"
         icon-position="left"
+        :disabled="!canReadInstallationMedia"
         :to="{ name: 'InstallationMedia' }"
         variant="highlighted"
       >

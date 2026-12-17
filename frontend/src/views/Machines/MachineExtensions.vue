@@ -75,7 +75,7 @@ const ready = computed(() => {
   return !machineExtensionsStatusWatchLoading.value
 })
 
-const { canUpdateTalos } = useClusterPermissions(() => clusterId)
+const { canManageMachineConfig } = useClusterPermissions(() => clusterId)
 
 const { data: machineStatus } = useResourceWatch<MachineStatusSpec>(() => ({
   resource: {
@@ -220,7 +220,7 @@ const extensionsLevel = computed(() => {
     >
       <TButton
         variant="highlighted"
-        :disabled="!canUpdateTalos || invalidSchematic"
+        :disabled="!canManageMachineConfig || invalidSchematic"
         @click="updateExtensionsModalOpen = true"
       >
         Update Extensions

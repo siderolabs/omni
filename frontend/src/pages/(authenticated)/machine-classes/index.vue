@@ -25,7 +25,7 @@ import MachineClassDestroyModal from '@/views/MachineClasses/components/MachineC
 
 definePage({ name: 'MachineClasses' })
 
-const { canRemoveMachines } = usePermissions()
+const { canManageMachineConfigPatches } = usePermissions()
 
 const machineClassDestroyModalOpen = ref(false)
 const machineClassDestroyModalClassId = ref<string>()
@@ -39,7 +39,7 @@ useTitle('Machine Classes')
       <PageHeader title="Machine Classes" class="flex-1" />
       <TButton
         is="router-link"
-        :disabled="!canRemoveMachines"
+        :disabled="!canManageMachineConfigPatches"
         variant="highlighted"
         :to="{ name: 'MachineClassCreate' }"
       >
@@ -62,10 +62,12 @@ useTitle('Machine Classes')
     >
       <template #norecords>
         <TAlert type="info" title="No classes found">
-          Create your first Machine Class to automate cluster provisioning and scaling from classes
-          of machines. Click "Create Machine Class" above or
-          <RouterLink class="link-primary" :to="{ name: 'MachineClassCreate' }">here</RouterLink>
-          to get started.
+          <template v-if="canManageMachineConfigPatches">
+            Create your first Machine Class to automate cluster provisioning and scaling from
+            classes of machines. Click "Create Machine Class" above or
+            <RouterLink class="link-primary" :to="{ name: 'MachineClassCreate' }">here</RouterLink>
+            to get started.
+          </template>
         </TAlert>
       </template>
 
@@ -82,6 +84,7 @@ useTitle('Machine Classes')
             <IconButton
               icon="delete"
               aria-label="delete"
+              :disabled="!canManageMachineConfigPatches"
               class="absolute top-0 right-0 bottom-0 my-auto"
               @click="
                 () => {

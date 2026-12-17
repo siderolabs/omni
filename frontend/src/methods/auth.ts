@@ -48,7 +48,7 @@ export const useCurrentUser = createSharedComposable(() => {
 })
 
 export const usePermissions = createSharedComposable(() => {
-  const { data } = useResourceGet<PermissionsSpec>(() => ({
+  const { data, loading } = useResourceGet<PermissionsSpec>(() => ({
     runtime: Runtime.Omni,
     resource: {
       namespace: VirtualNamespace,
@@ -60,6 +60,8 @@ export const usePermissions = createSharedComposable(() => {
   const spec = computed(() => data.value?.spec)
 
   return {
+    loading,
+    hasAnyPermission: computed(() => Object.values(spec.value ?? {}).some(Boolean)),
     canAccessMaintenanceNodes: computed(() => spec.value?.can_access_maintenance_nodes ?? false),
     canCreateClusters: computed(() => spec.value?.can_create_clusters ?? false),
     canManageBackupStore: computed(() => spec.value?.can_manage_backup_store ?? false),
@@ -86,7 +88,7 @@ const clusterPermissionScopes: Record<string, ReturnType<typeof createClusterPer
 
 function createClusterPermissions(clusterName?: string) {
   return effectScope(true).run(() => {
-    const { data } = useResourceGet<ClusterPermissionsSpec>({
+    return useResourceGet<ClusterPermissionsSpec>({
       runtime: Runtime.Omni,
       resource: {
         namespace: VirtualNamespace,
@@ -94,20 +96,21 @@ function createClusterPermissions(clusterName?: string) {
         id: clusterName,
       },
     })
-
-    return data
   })!
 }
 
 export function useClusterPermissions(cluster: MaybeRefOrGetter<string | undefined>) {
-  const spec = computed(() => {
+  const permissions = computed(() => {
     const clusterName = toValue(cluster)
     const cacheKey = clusterName ?? '__NO_CLUSTER'
 
-    return (clusterPermissionScopes[cacheKey] ??= createClusterPermissions(clusterName)).value?.spec
+    return (clusterPermissionScopes[cacheKey] ??= createClusterPermissions(clusterName))
   })
 
+  const spec = computed(() => permissions.value.data.value?.spec)
+
   return {
+    loading: computed(() => permissions.value.loading.value),
     canUpdateKubernetes: computed(() => spec.value?.can_update_kubernetes ?? false),
     canUpdateTalos: computed(() => spec.value?.can_update_talos ?? false),
     canDownloadKubeconfig: computed(() => spec.value?.can_download_kubeconfig ?? false),

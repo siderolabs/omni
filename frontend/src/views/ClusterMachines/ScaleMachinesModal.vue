@@ -20,6 +20,7 @@ import TCheckbox from '@/components/Checkbox/TCheckbox.vue'
 import ManagedByTemplatesWarning from '@/components/ManagedByTemplatesWarning.vue'
 import Modal from '@/components/Modals/Modal.vue'
 import TInput from '@/components/TInput/TInput.vue'
+import { usePermissions } from '@/methods/auth'
 import { scaleMachineSet } from '@/methods/machineset'
 import { useResourceGet } from '@/methods/useResourceGet'
 import { useResourceWatch } from '@/methods/useResourceWatch'
@@ -60,8 +61,10 @@ const { data: cluster } = useResourceWatch<ClusterSpec>(() => ({
   runtime: Runtime.Omni,
 }))
 
+const { canReadMachineConfigPatches } = usePermissions()
+
 const { data: machineClass } = useResourceGet<MachineClassSpec>(() => ({
-  skip: !open.value,
+  skip: !open.value || !canReadMachineConfigPatches.value,
   resource: {
     namespace: DefaultNamespace,
     type: MachineClassType,
