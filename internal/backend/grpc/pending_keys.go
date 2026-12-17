@@ -9,10 +9,23 @@ import (
 	"sync"
 	"time"
 
+	"github.com/siderolabs/go-api-signature/pkg/pgp"
+
 	authres "github.com/siderolabs/omni/client/pkg/omni/resources/auth"
 )
 
-const pendingKeysSweepInterval = time.Minute
+const (
+	pendingKeysSweepInterval = time.Minute
+
+	// pendingKeyApprovalWindow is how long a public key can be confirmed after it is registered.
+	pendingKeyApprovalWindow = awaitPublicKeyConfirmationTimeout
+
+	// pendingKeyRetention is how long we keep a pending key after it is registered.
+	//
+	// If we remove the key when its approval window closes, registering it again starts a new window for the same
+	// login link. We keep it even if it expires earlier, because the same key can be registered with new validity dates.
+	pendingKeyRetention = pgp.DefaultMaxAllowedLifetime
+)
 
 // pendingKeys holds the registered public keys until they are confirmed.
 type pendingKeys struct {
@@ -21,15 +34,13 @@ type pendingKeys struct {
 	mu        sync.Mutex
 }
 
-func (p *pendingKeys) add(key *authres.PublicKey) {
+func (p *pendingKeys) add(key *authres.PublicKey, now time.Time) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	now := time.Now()
-
 	if now.Sub(p.lastSweep) > pendingKeysSweepInterval {
 		for id, pending := range p.keys {
-			if expired(pending, now) {
+			if now.Sub(pending.Metadata().Created()) > pendingKeyRetention {
 				delete(p.keys, id)
 			}
 		}
@@ -42,18 +53,16 @@ func (p *pendingKeys) add(key *authres.PublicKey) {
 	}
 }
 
-func (p *pendingKeys) get(id string) (*authres.PublicKey, bool) {
+func (p *pendingKeys) get(id string, now time.Time) (*authres.PublicKey, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
 	key, ok := p.keys[id]
-	if ok && expired(key, time.Now()) {
-		delete(p.keys, id)
-
+	if !ok || expired(key, now) {
 		return nil, false
 	}
 
-	return key, ok
+	return key, true
 }
 
 func (p *pendingKeys) remove(id string) {
@@ -64,5 +73,5 @@ func (p *pendingKeys) remove(id string) {
 }
 
 func expired(key *authres.PublicKey, now time.Time) bool {
-	return key.TypedSpec().Value.GetExpiration().AsTime().Before(now)
+	return key.TypedSpec().Value.GetExpiration().AsTime().Before(now) || now.Sub(key.Metadata().Created()) > pendingKeyApprovalWindow
 }

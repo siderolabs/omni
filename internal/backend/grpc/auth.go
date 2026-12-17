@@ -170,7 +170,7 @@ func (s *authServer) RegisterPublicKey(ctx context.Context, request *authpb.Regi
 
 		// the login can create the user, the key is bound to it on confirmation
 		// we do not fail explicitly to prevent user enumeration
-		s.pending.add(newPubKey)
+		s.pending.add(newPubKey, time.Now())
 
 		return result, nil
 	}
@@ -181,7 +181,7 @@ func (s *authServer) RegisterPublicKey(ctx context.Context, request *authpb.Regi
 
 	newPubKey.Metadata().Labels().Set(authres.LabelPublicKeyUserID, identity.TypedSpec().Value.GetUserId())
 
-	s.pending.add(newPubKey) // stored once it is confirmed
+	s.pending.add(newPubKey, time.Now()) // stored once it is confirmed
 
 	s.logger.Info(
 		"new public key registered",
@@ -349,7 +349,7 @@ func (s *authServer) ConfirmPublicKey(ctx context.Context, request *authpb.Confi
 		return nil, err
 	}
 
-	pubKey, isPending := s.pending.get(request.GetPublicKeyId())
+	pubKey, isPending := s.pending.get(request.GetPublicKeyId(), time.Now())
 	if !isPending {
 		pubKey, err = safe.StateGet[*authres.PublicKey](ctx, s.state, authres.NewPublicKey(request.GetPublicKeyId()).Metadata())
 		if err != nil {
