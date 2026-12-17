@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"github.com/cosi-project/runtime/pkg/controller"
@@ -58,6 +59,7 @@ type KubernetesStatusController struct {
 
 	advertisedAPIURL       string
 	workloadProxySubdomain string
+	workers                sync.WaitGroup
 	workloadProxyEnabled   bool
 	useOmniSubdomain       bool
 }
@@ -122,12 +124,16 @@ func (ctrl *KubernetesStatusController) Outputs() []controller.Output {
 
 type kubernetesWatcherNotify struct {
 	status           *specs.KubernetesStatusSpec
-	cluster          string
+	watcher          *kubernetesWatcher
 	servicesOptional optional.Optional[[]*corev1.Service]
 }
 
 // Run implements controller.Controller interface.
 func (ctrl *KubernetesStatusController) Run(ctx context.Context, r controller.Runtime, logger *zap.Logger) error {
+	return ctrl.run(ctx, r, logger, make(chan kubernetesWatcherNotify))
+}
+
+func (ctrl *KubernetesStatusController) run(ctx context.Context, r controller.Runtime, logger *zap.Logger, notifyCh chan kubernetesWatcherNotify) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -135,13 +141,12 @@ func (ctrl *KubernetesStatusController) Run(ctx context.Context, r controller.Ru
 
 	defer func() {
 		for _, w := range ctrl.watchers {
-			w.stop()
+			w.stop(&ctrl.workers)
 		}
 
+		ctrl.workers.Wait()
 		ctrl.watchers = nil
 	}()
-
-	notifyCh := make(chan kubernetesWatcherNotify)
 
 	for {
 		select {
@@ -154,13 +159,13 @@ func (ctrl *KubernetesStatusController) Run(ctx context.Context, r controller.Ru
 
 			r.ResetRestartBackoff()
 		case ev := <-notifyCh:
-			if _, running := ctrl.watchers[ev.cluster]; !running {
-				// skip notifications for not running watchers (notification came late)
+			cluster := ev.watcher.cluster
+			if ctrl.watchers[cluster] != ev.watcher {
 				continue
 			}
 
 			if services, servicesUpdated := ev.servicesOptional.Get(); servicesUpdated {
-				if err := ctrl.updateExposedServices(ctx, r, ev.cluster, services, logger); err != nil {
+				if err := ctrl.updateExposedServices(ctx, r, cluster, services, logger); err != nil {
 					return fmt.Errorf("error updating exposed services: %w", err)
 				}
 
@@ -169,9 +174,9 @@ func (ctrl *KubernetesStatusController) Run(ctx context.Context, r controller.Ru
 
 			// services are not updated, which means the update was a status update.
 
-			if err := safe.WriterModify(ctx, r, omni.NewKubernetesStatus(ev.cluster),
+			if err := safe.WriterModify(ctx, r, omni.NewKubernetesStatus(cluster),
 				func(r *omni.KubernetesStatus) error {
-					r.Metadata().Labels().Set(omni.LabelCluster, ev.cluster)
+					r.Metadata().Labels().Set(omni.LabelCluster, cluster)
 
 					if ev.status.Nodes != nil {
 						r.TypedSpec().Value.Nodes = ev.status.Nodes
@@ -296,7 +301,7 @@ func (ctrl *KubernetesStatusController) reconcileRunners(ctx context.Context, r 
 		}
 
 		if !hasSecrets || isStopped || inRotation {
-			w.stop()
+			w.stop(&ctrl.workers)
 
 			delete(ctrl.watchers, cluster)
 
@@ -441,25 +446,6 @@ func (ctrl *KubernetesStatusController) startWatcher(ctx context.Context, logger
 		return err
 	}
 
-	ctx, w.ctxCancel = context.WithCancel(ctx)
-
-	w.nodeFactory.Start(ctx.Done())
-	w.podFactory.Start(ctx.Done())
-
-	panichandler.Go(func() {
-		w.nodeFactory.WaitForCacheSync(ctx.Done())
-		w.nodesSynced.Store(true)
-
-		w.nodesSync(ctx, notifyCh)
-	}, logger)
-
-	panichandler.Go(func() {
-		w.podFactory.WaitForCacheSync(ctx.Done())
-		w.podsSynced.Store(true)
-
-		w.podsSync(ctx, notifyCh)
-	}, logger)
-
 	if ctrl.workloadProxyEnabled {
 		w.serviceFactory = informers.NewSharedInformerFactory(w.client.Clientset(), 0)
 
@@ -472,15 +458,37 @@ func (ctrl *KubernetesStatusController) startWatcher(ctx context.Context, logger
 		}); err != nil {
 			return err
 		}
+	}
 
-		w.serviceFactory.Start(ctx.Done())
+	ctx, w.ctxCancel = context.WithCancel(ctx)
+
+	start := func(factory informers.SharedInformerFactory, synced *atomic.Bool, publish func(context.Context, chan<- kubernetesWatcherNotify)) {
+		factory.Start(ctx.Done())
+		ctrl.workers.Add(1)
 
 		panichandler.Go(func() {
-			w.serviceFactory.WaitForCacheSync(ctx.Done())
-			w.servicesSynced.Store(true)
+			defer ctrl.workers.Done()
 
-			w.servicesSync(ctx, notifyCh)
+			for _, ok := range factory.WaitForCacheSync(ctx.Done()) {
+				if !ok {
+					return
+				}
+			}
+
+			if ctx.Err() != nil {
+				return
+			}
+
+			synced.Store(true)
+			publish(ctx, notifyCh)
 		}, logger)
+	}
+
+	start(w.nodeFactory, &w.nodesSynced, w.nodesSync)
+	start(w.podFactory, &w.podsSynced, w.podsSync)
+
+	if w.serviceFactory != nil {
+		start(w.serviceFactory, &w.servicesSynced, w.servicesSync)
 	}
 
 	ctrl.watchers[cluster] = w
@@ -501,10 +509,22 @@ type kubernetesWatcher struct {
 	servicesSynced atomic.Bool
 }
 
-func (w *kubernetesWatcher) stop() {
+func (w *kubernetesWatcher) stop(workers *sync.WaitGroup) {
 	w.ctxCancel()
-	w.nodeFactory.Shutdown()
-	w.podFactory.Shutdown()
+
+	// An informer in retry backoff can take a while to exit after cancellation.
+	workers.Add(1)
+
+	panichandler.Go(func() {
+		defer workers.Done()
+
+		w.nodeFactory.Shutdown()
+		w.podFactory.Shutdown()
+
+		if w.serviceFactory != nil {
+			w.serviceFactory.Shutdown()
+		}
+	}, w.logger)
 }
 
 func (w *kubernetesWatcher) nodesSync(ctx context.Context, notifyCh chan<- kubernetesWatcherNotify) {
@@ -544,7 +564,7 @@ func (w *kubernetesWatcher) nodesSync(ctx context.Context, notifyCh chan<- kuber
 
 	channel.SendWithContext(ctx, notifyCh,
 		kubernetesWatcherNotify{
-			cluster: w.cluster,
+			watcher: w,
 			status:  status,
 		})
 }
@@ -620,7 +640,7 @@ func (w *kubernetesWatcher) podsSync(ctx context.Context, notifyCh chan<- kubern
 
 	channel.SendWithContext(ctx, notifyCh,
 		kubernetesWatcherNotify{
-			cluster: w.cluster,
+			watcher: w,
 			status:  status,
 		})
 }
@@ -644,7 +664,7 @@ func (w *kubernetesWatcher) servicesSync(ctx context.Context, notifyCh chan<- ku
 
 	channel.SendWithContext(ctx, notifyCh,
 		kubernetesWatcherNotify{
-			cluster:          w.cluster,
+			watcher:          w,
 			servicesOptional: optional.Some(services),
 		})
 }
