@@ -4,16 +4,12 @@
 // included in the LICENSE file.
 import { createWatchStreamHandler } from '@mocks/helpers'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { http, HttpResponse } from 'msw'
 import type { RouteLocationRaw } from 'vue-router'
 
 import type { Resource } from '@/api/grpc'
-import type { GetRequest, GetResponse } from '@/api/omni/resources/resources.pb'
 import type { ClusterMachineStatusSpec, ConfigPatchSpec } from '@/api/omni/specs/omni.pb'
-import type { ClusterPermissionsSpec, PermissionsSpec } from '@/api/omni/specs/virtual.pb'
 import {
   ClusterMachineStatusType,
-  ClusterPermissionsType,
   ConfigPatchDescription,
   ConfigPatchName,
   ConfigPatchType,
@@ -26,9 +22,6 @@ import {
   LabelHostname,
   LabelMachine,
   LabelMachineSet,
-  PermissionsID,
-  PermissionsType,
-  VirtualNamespace,
 } from '@/api/resources'
 
 import Patches from './Patches.vue'
@@ -139,52 +132,9 @@ const machineStatusesHandler = createWatchStreamHandler<ClusterMachineStatusSpec
   initialResources: clusterMachines.map((m) => machineStatus(m.id, m.hostname)),
 }).handler
 
-// Answers the ClusterPermissions Get for the cluster-scoped page.
-function clusterPermissionsHandler(canManage: boolean) {
-  return http.post<never, GetRequest, GetResponse>(
-    '/omni.resources.ResourceService/Get',
-    async ({ request }) => {
-      const { type, namespace } = await request.clone().json()
-
-      if (type !== ClusterPermissionsType || namespace !== VirtualNamespace) return
-
-      return HttpResponse.json({
-        body: JSON.stringify({
-          metadata: { namespace: VirtualNamespace, type: ClusterPermissionsType, id: CLUSTER },
-          spec: {
-            can_read_config_patches: true,
-            can_manage_config_patches: canManage,
-          },
-        } satisfies Resource<ClusterPermissionsSpec>),
-      })
-    },
-  )
-}
-
-// Answers the Permissions Get for the machine-scoped page.
-function machinePermissionsHandler(canManage: boolean) {
-  return http.post<never, GetRequest, GetResponse>(
-    '/omni.resources.ResourceService/Get',
-    async ({ request }) => {
-      const { type, namespace } = await request.clone().json()
-
-      if (type !== PermissionsType || namespace !== VirtualNamespace) return
-
-      return HttpResponse.json({
-        body: JSON.stringify({
-          metadata: { namespace: VirtualNamespace, type: PermissionsType, id: PermissionsID },
-          spec: {
-            can_read_machine_config_patches: true,
-            can_manage_machine_config_patches: canManage,
-          },
-        } satisfies Resource<PermissionsSpec>),
-      })
-    },
-  )
-}
-
 const clusterArgs = {
   clusterId: CLUSTER,
+  canManage: true,
   patchRoute: (patch: string): RouteLocationRaw => ({
     name: 'ClusterPatchEdit',
     params: { cluster: CLUSTER, patch },
@@ -193,6 +143,7 @@ const clusterArgs = {
 
 const machineArgs = {
   machineId: MACHINE,
+  canManage: true,
   patchRoute: (patch: string): RouteLocationRaw => ({
     name: 'MachinePatchEdit',
     params: { machine: MACHINE, patch },
@@ -219,16 +170,16 @@ export const Cluster: Story = {
   args: clusterArgs,
 
   beforeEach({ msw }) {
-    msw.use(clusterPatchesHandler(), machineStatusesHandler, clusterPermissionsHandler(true))
+    msw.use(clusterPatchesHandler(), machineStatusesHandler)
   },
 }
 
 /** Same data, but the user cannot manage patches — create, toggle and delete are disabled. */
 export const ClusterReadOnly: Story = {
-  args: clusterArgs,
+  args: { ...clusterArgs, canManage: false },
 
   beforeEach({ msw }) {
-    msw.use(clusterPatchesHandler(), machineStatusesHandler, clusterPermissionsHandler(false))
+    msw.use(clusterPatchesHandler(), machineStatusesHandler)
   },
 }
 
@@ -254,7 +205,6 @@ export const Machine: Story = {
         }),
       ]),
       machineStatusesHandler,
-      machinePermissionsHandler(true),
     )
   },
 }
@@ -264,7 +214,7 @@ export const Empty: Story = {
   args: clusterArgs,
 
   beforeEach({ msw }) {
-    msw.use(clusterPatchesHandler([]), machineStatusesHandler, clusterPermissionsHandler(true))
+    msw.use(clusterPatchesHandler([]), machineStatusesHandler)
   },
 }
 
@@ -282,7 +232,6 @@ export const Loading: Story = {
         skipBootstrap: true,
         expectedOptions: { namespace: DefaultNamespace, type: ClusterMachineStatusType },
       }).handler,
-      clusterPermissionsHandler(true),
     )
   },
 }

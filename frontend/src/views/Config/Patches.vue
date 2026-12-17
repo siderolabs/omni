@@ -37,7 +37,6 @@ import TStatus from '@/components/Status/TStatus.vue'
 import TAlert from '@/components/TAlert.vue'
 import TInput from '@/components/TInput/TInput.vue'
 import { TCommonStatuses } from '@/constants'
-import { useClusterPermissions, usePermissions } from '@/methods/auth'
 import { isConfigPatchDisabled, setConfigPatchDisabled } from '@/methods/config-patch'
 import {
   controlPlaneTitle,
@@ -50,21 +49,18 @@ import { useResourceWatch } from '@/methods/useResourceWatch'
 import { showError } from '@/notification'
 import ConfigPatchDestroyModal from '@/views/Config/components/ConfigPatchDestroyModal.vue'
 
-const { machineId, clusterId, patchRoute } = defineProps<{
+const { machineId, clusterId, patchRoute, canManage } = defineProps<{
   clusterId?: string
   machineId?: string
   /** Where a patch opens. The page decides this; `clusterId` and `machineId` only select patches. */
   patchRoute: (patch: string) => RouteLocationRaw
+  /** Whether the user can manage the patches of the page. The page decides this, like `patchRoute`. */
+  canManage: boolean
 }>()
 
 const filter = useRouteQuery('q', '')
 const configPatchDestroyModalOpen = ref(false)
 const configPatchDestroyModalPatchId = ref<string>()
-
-const { canManageMachineConfigPatches } = usePermissions()
-const { canManageConfigPatches: canManageClusterMachineConfigPatches } = useClusterPermissions(
-  () => clusterId,
-)
 
 const selectors = computed(() => {
   const res: string[] = []
@@ -218,13 +214,6 @@ const routes = computed(() => {
   return result
 })
 
-const canManageConfigPatches = computed(() => {
-  if (clusterId) return canManageClusterMachineConfigPatches.value
-  if (machineId) return canManageMachineConfigPatches.value
-
-  return false
-})
-
 const togglingPatchId = ref<string>()
 
 const toggleDisabled = async (item: RouteItem) => {
@@ -252,7 +241,7 @@ const toggleDisabled = async (item: RouteItem) => {
       <TButton
         is="router-link"
         variant="highlighted"
-        :disabled="!canManageConfigPatches"
+        :disabled="!canManage"
         :to="patchRoute(`500-${uuidv4()}`)"
       >
         Create Patch

@@ -9,6 +9,7 @@ import { useRoute } from 'vue-router'
 
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useClusterPermissions } from '@/methods/auth'
 import { useTitle } from '@/methods/title'
 import { useClusterKind } from '@/methods/useClusterKind'
 import Patches from '@/views/Config/Patches.vue'
@@ -17,8 +18,9 @@ definePage({ name: 'ClusterConfigPatches' })
 
 useTitle('Config Patches')
 
-const route = useRoute('ClusterConfigPatches')
+const route = useRoute()
 const kind = useClusterKind(() => route.params.cluster)
+const { canManageConfigPatches } = useClusterPermissions(() => route.params.cluster)
 </script>
 
 <template>
@@ -28,6 +30,7 @@ const kind = useClusterKind(() => route.params.cluster)
     </div>
     <Patches
       :cluster-id="$route.params.cluster"
+      :can-manage="canManageConfigPatches"
       :patch-route="(patch) => ({ name: 'ClusterPatchEdit', params: { ...$route.params, patch } })"
     />
   </PageContainer>
