@@ -1,3 +1,38 @@
+## [Omni 1.14.3](https://github.com/siderolabs/omni/releases/tag/v1.14.3) (2026-12-17)
+
+Welcome to the v1.14.3 release of Omni!
+
+
+
+Please try out the release binaries and report any issues at
+https://github.com/siderolabs/omni/issues.
+
+### Contributors
+
+* Utku Ozdemir
+* Edward Sammut Alessi
+
+### Changes
+<details><summary>7 commits</summary>
+<p>
+
+* [`6da665ce`](https://github.com/siderolabs/omni/commit/6da665ce9f56f63e13b752f0b026d5f49bbb5d12) chore: bump Go to 1.27.5 and golang.org/x/net to v0.64.0
+* [`9ebd4cd2`](https://github.com/siderolabs/omni/commit/9ebd4cd22669fa64935f45694742eb91bde18ac9) fix: limit CLI key approval to 5 minutes and warn on the consent page
+* [`d1871d16`](https://github.com/siderolabs/omni/commit/d1871d16f52ed5de78b6a85a84a94d843687adec) fix: refuse a service account with an empty name
+* [`df3ce697`](https://github.com/siderolabs/omni/commit/df3ce697b0bf4f19d4645e9bd0b4ccecfa20fe02) fix: apply the infra provider access checks to cached resource types
+* [`8f8ed5db`](https://github.com/siderolabs/omni/commit/8f8ed5dbcc3d7069d77ac1bc3af4d06a08ee0d63) fix: only forward explicit headers to talos
+* [`573c3106`](https://github.com/siderolabs/omni/commit/573c3106800ffc996526633eecfa56fc1275842c) fix: check the access to ongoing tasks per cluster
+* [`7e35bea4`](https://github.com/siderolabs/omni/commit/7e35bea4a6d8be9d15358b5bd3f6775ccfd08ccc) fix: give infra providers nothing from the access policy
+</p>
+</details>
+
+### Dependency Changes
+
+* **golang.org/x/crypto**  v0.59.0 -> v0.60.0
+* **golang.org/x/net**     v0.63.0 -> v0.64.0
+
+Previous release can be found at [v1.14.2](https://github.com/siderolabs/omni/releases/tag/v1.14.2)
+
 ## [Omni 1.14.2](https://github.com/siderolabs/omni/releases/tag/v1.14.2) (2026-12-04)
 
 Welcome to the v1.14.2 release of Omni!
