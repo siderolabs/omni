@@ -109,23 +109,35 @@ func main() {
 		fatalf("mkdir %s: %v", outDir, err)
 	}
 
+	enums := &enumLoader{
+		cfg:    cfg,
+		pkgs:   make(map[string]*packages.Package),
+		values: make(map[string][]string),
+	}
+
 	for _, pkg := range pkgs {
-		generate(pkg, outDir)
+		enums.pkgs[pkg.PkgPath] = pkg
+	}
+
+	for _, pkg := range pkgs {
+		generate(pkg, outDir, enums)
 	}
 }
 
 // generate emits a TypeScript file for one Go package.
-func generate(pkg *packages.Package, outDir string) {
+func generate(pkg *packages.Package, outDir string, enums *enumLoader) {
 	structs := findTaggedStructs(pkg)
 	if len(structs) == 0 {
 		return
 	}
 
 	g := &gen{
-		pkg:     pkg,
-		emitted: make(map[string]bool),
-		imports: make(map[string]map[string]bool),
-		output:  &strings.Builder{},
+		pkg:          pkg,
+		enums:        enums,
+		emitted:      make(map[string]bool),
+		emittedEnums: make(map[string]bool),
+		imports:      make(map[string]map[string]bool),
+		output:       &strings.Builder{},
 	}
 
 	for _, s := range structs {
@@ -243,10 +255,12 @@ func hasGenMarker(doc *ast.CommentGroup) bool {
 
 // gen holds per-package generation state.
 type gen struct {
-	pkg     *packages.Package
-	emitted map[string]bool            // struct names already emitted
-	imports map[string]map[string]bool // tsImportPath → set of type names
-	output  *strings.Builder
+	pkg          *packages.Package
+	enums        *enumLoader
+	emitted      map[string]bool            // struct names already emitted
+	emittedEnums map[string]bool            // enum names already emitted
+	imports      map[string]map[string]bool // tsImportPath → set of type names
+	output       *strings.Builder
 }
 
 // emitStruct writes one TypeScript type to the output, skipping it if it has
@@ -387,9 +401,25 @@ func (g *gen) namedToTS(named *types.Named) string {
 
 	// Any named type that implements TextMarshaler serializes as a string
 	// regardless of its underlying kind or package (covers cel.Expression,
-	// Talos enums, etc.).
+	// time.Time, etc.). Talos enums get a union of their names, emitted in the
+	// file that uses them like a cross-package struct.
 	if hasMarshalText(named) {
-		return "string"
+		values := g.enums.enumValues(named)
+		if values == nil {
+			return "string"
+		}
+
+		if !g.emittedEnums[typeName] {
+			g.emittedEnums[typeName] = true
+
+			fmt.Fprintf(g.output, "\nexport type %s =\n", typeName)
+
+			for _, v := range values {
+				fmt.Fprintf(g.output, "  | '%s'\n", v)
+			}
+		}
+
+		return typeName
 	}
 
 	switch underlying := named.Underlying().(type) {

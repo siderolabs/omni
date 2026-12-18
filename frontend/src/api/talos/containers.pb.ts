@@ -43,9 +43,13 @@ export type ContainerResourcesSpec = {
   swapLimit?: number
 }
 
+export type ContainerDependencyCondition =
+  | 'running'
+  | 'succeeded'
+
 export type ContainerDependencySpec = {
   name?: string
-  condition?: string
+  condition?: ContainerDependencyCondition
 }
 
 export type ContainerDependsOnSpec = {
@@ -61,8 +65,13 @@ export type ContainerDeviceSpec = {
   destination?: string
 }
 
+export type ContainerRestartPolicy =
+  | 'always'
+  | 'on-failure'
+  | 'never'
+
 export type ContainerRestartSpec = {
-  policy?: string
+  policy?: ContainerRestartPolicy
   maxRetries?: number
   delay?: string
   maxDelay?: string
@@ -107,8 +116,14 @@ export type ContainerHealthStatusSpec = {
   lastChange?: string
 }
 
+export type ContainerImagePhase =
+  | 'pending'
+  | 'pulling'
+  | 'ready'
+  | 'failed'
+
 export type ContainerImageStatusSpec = {
-  phase?: string
+  phase?: ContainerImagePhase
   image?: string
   digest?: string
   error?: string
@@ -150,10 +165,16 @@ export type ContainerInstanceSpecSpec = {
   executionHash?: string
 }
 
+export type ContainerInstancePhase =
+  | 'created'
+  | 'running'
+  | 'terminated'
+  | 'failed'
+
 export type ContainerInstanceStatusSpec = {
   containerID?: string
   generation?: number
-  phase?: string
+  phase?: ContainerInstancePhase
   pid?: number
   exitCode?: number
   error?: string
@@ -174,6 +195,17 @@ export type ContainerMountStatusSpec = {
   devices?: ResolvedDeviceSpec[]
 }
 
+export type ContainerState =
+  | 'pending'
+  | 'pulling'
+  | 'starting'
+  | 'running'
+  | 'exited'
+  | 'backoff'
+  | 'stopping'
+  | 'succeeded'
+  | 'failed'
+
 export type ContainerRunStatusSpec = {
   executionHash?: string
   nextGeneration?: number
@@ -181,14 +213,20 @@ export type ContainerRunStatusSpec = {
   backoffStep?: number
   restartedGeneration?: number
   restarted?: boolean
-  policy?: string
+  policy?: ContainerRestartPolicy
   finishedGeneration?: number
-  finishedState?: string
+  finishedState?: ContainerState
 }
 
+export type ContainerHealth =
+  | 'pending'
+  | 'pulling'
+  | 'healthy'
+  | 'degraded'
+
 export type ContainerStatusSpec = {
-  state?: string
-  health?: string
+  state?: ContainerState
+  health?: ContainerHealth
   image?: string
   pid?: number
   exitCode?: number

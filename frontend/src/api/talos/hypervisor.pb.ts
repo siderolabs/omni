@@ -10,6 +10,11 @@ export type CloudInitSpecSpec = {
   networkConfig?: string
 }
 
+export type CloudInitPhase =
+  | 'unknown'
+  | 'notReady'
+  | 'ready'
+
 export type CloudInitStatusSpec = {
   virtualMachine?: string
   pool?: string
@@ -20,14 +25,19 @@ export type CloudInitStatusSpec = {
   sizeBytes?: number
   inputDigest?: string
   observedGeneration?: string
-  phase?: string
+  phase?: CloudInitPhase
   error?: string
 }
+
+export type ContentLibraryPhase =
+  | 'unknown'
+  | 'notReady'
+  | 'ready'
 
 export type ContentLibraryStatusSpec = {
   volumeID?: string
   path?: string
-  phase?: string
+  phase?: ContentLibraryPhase
   error?: string
   fingerprint?: string
   volumeName?: string
@@ -38,6 +48,12 @@ export type VirtualMachineCPUPlacementSpec = {
   slice?: string
   exclusive?: boolean
 }
+
+export type VirtualMachineDiskPhase =
+  | 'unknown'
+  | 'notReady'
+  | 'ready'
+  | 'observationUnavailable'
 
 export type VirtualMachineDiskFromImageSpec = {
   library?: string
@@ -51,7 +67,7 @@ export type VirtualMachineDiskStatusSpec = {
   sourcePath?: string
   format?: string
   readOnly?: boolean
-  phase?: string
+  phase?: VirtualMachineDiskPhase
   error?: string
   image?: VirtualMachineDiskFromImageSpec
   pool?: string
@@ -70,6 +86,11 @@ export type VirtualMachineDomainSpecSpec = {
   stopRequest?: string
 }
 
+export type VirtualMachinePowerState =
+  | 'unknown'
+  | 'running'
+  | 'stopped'
+
 export type VirtualMachineGuestInterfaceSpec = {
   name?: string
   hardwareAddr?: string
@@ -78,7 +99,7 @@ export type VirtualMachineGuestInterfaceSpec = {
 
 export type VirtualMachineDomainStatusSpec = {
   uuid?: string
-  powerState?: string
+  powerState?: VirtualMachinePowerState
   error?: string
   state?: number
   maxMemoryKiB?: number
@@ -96,22 +117,46 @@ export type VirtualMachinePowerOverrideSpec = {
   stopRequest?: string
 }
 
+export type VirtualMachineProfileCPUMode =
+  | 'unknown'
+  | 'host-model'
+  | 'host-passthrough'
+  | 'custom'
+
+export type VirtualMachineProfileCPUFeaturePolicy =
+  | 'unknown'
+  | 'require'
+  | 'disable'
+  | 'optional'
+  | 'force'
+  | 'forbid'
+
 export type VirtualMachineProfileCPUFeatureSpec = {
   name?: string
-  policy?: string
+  policy?: VirtualMachineProfileCPUFeaturePolicy
 }
 
 export type VirtualMachineProfileCPUSpec = {
-  mode?: string
+  mode?: VirtualMachineProfileCPUMode
   model?: string
   fallback?: string
   features?: VirtualMachineProfileCPUFeatureSpec[]
 }
 
+export type VirtualMachineProfileRTCTickPolicy =
+  | 'unknown'
+  | 'catchup'
+  | 'delay'
+
+export type VirtualMachineProfilePITTickPolicy =
+  | 'unknown'
+  | 'delay'
+  | 'discard'
+
 export type VirtualMachineProfileTimersSpec = {
   hpet?: boolean
-  rtcTickPolicy?: string
-  pitTickPolicy?: string
+  rtcTickPolicy?: VirtualMachineProfileRTCTickPolicy
+  pitTickPolicy?: VirtualMachineProfilePITTickPolicy
 }
 
 export type VirtualMachineProfileSpecSpec = {
@@ -224,9 +269,15 @@ export type VirtualMachineSpecSpec = {
   profile?: string
 }
 
+export type VirtualMachineStage =
+  | 'unknown'
+  | 'pending'
+  | 'ready'
+  | 'error'
+
 export type VirtualMachineStatusSpec = {
-  powerState?: string
-  stage?: string
+  powerState?: VirtualMachinePowerState
+  stage?: VirtualMachineStage
   error?: string
   addresses?: string[]
   interfaces?: VirtualMachineGuestInterfaceSpec[]

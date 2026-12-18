@@ -78,7 +78,7 @@ const handlers = [
     initialResources: [
       {
         spec: {
-          type: 'wireguard',
+          type: 'nohdr',
           operationalState: 'unknown',
         },
         metadata: {

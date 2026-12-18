@@ -30,23 +30,23 @@ export interface CapturedMachine extends DiskTopologyInput {
  * A Talos 1.14 QEMU machine with an LVM RAID1 logical volume, data/data, over
  * vdc and vdd. vdb is the system disk.
  */
-export const talos114LvmRaid1: CapturedMachine = talos114LvmRaid1JSON
+export const talos114LvmRaid1 = talos114LvmRaid1JSON as CapturedMachine
 
 /**
  * A Talos 1.14 QEMU machine with two encrypted volumes on vda: a user volume,
  * u-secret, and a raw volume, r-lvmdata, holding an LVM physical volume for
  * the logical volume vg0/data. vdb is the system disk.
  */
-export const talos114LuksLvm: CapturedMachine = talos114LuksLvmJSON
+export const talos114LuksLvm = talos114LuksLvmJSON as CapturedMachine
 
 /**
  * A Talos 1.14 QEMU machine on which Talos failed to create an MD RAID1 array
  * over vdc and vdd, because an LVM volume group still held them.
  */
-export const talos114MdRaid1Failed: CapturedMachine = talos114MdRaid1FailedJSON
+export const talos114MdRaid1Failed = talos114MdRaid1FailedJSON as CapturedMachine
 
 /** A Talos 1.15 QEMU machine in maintenance mode. */
-export const talos115Maintenance: CapturedMachine = talos115MaintenanceJSON
+export const talos115Maintenance = talos115MaintenanceJSON as CapturedMachine
 
 /**
  * A Talos 1.15 QEMU machine with emulated NVMe and SATA disks: on vda, an
@@ -54,7 +54,7 @@ export const talos115Maintenance: CapturedMachine = talos115MaintenanceJSON
  * vg0/secure; LVM RAID1 data/data over sda and vdb; and a user volume on each
  * logical volume, with how full each filesystem is. nvme0n1 is the system disk.
  */
-export const talos115LuksLvmRaid1: CapturedMachine = talos115LuksLvmRaid1JSON
+export const talos115LuksLvmRaid1 = talos115LuksLvmRaid1JSON as CapturedMachine
 
 /**
  * A Talos 1.15 QEMU machine with emulated NVMe and SATA disks, monitored by
@@ -64,17 +64,17 @@ export const talos115LuksLvmRaid1: CapturedMachine = talos115LuksLvmRaid1JSON
  * a second member, and a user volume, u-nowhere, whose selector matches no
  * disk. nvme0n1 is the system disk.
  */
-export const talos115MdRaid1Smart: CapturedMachine = talos115MdRaid1SmartJSON
+export const talos115MdRaid1Smart = talos115MdRaid1SmartJSON as CapturedMachine
 
 /**
  * The machine of talos115MdRaid1Smart, rebuilding md127 after vdb was wiped and
  * the machine restarted. Its NVMe disk is healthy again.
  */
-export const talos115MdRaid1Rebuilding: CapturedMachine = talos115MdRaid1RebuildingJSON
+export const talos115MdRaid1Rebuilding = talos115MdRaid1RebuildingJSON as CapturedMachine
 
 /**
  * A Talos 1.15 QEMU machine whose LVM RAID1 logical volume, data/data, over sda
  * and vdb, is inactive after vdb was wiped and the machine restarted: its
  * volume group is missing a physical volume. nvme0n1 is the system disk.
  */
-export const talos115LvmRaid1Degraded: CapturedMachine = talos115LvmRaid1DegradedJSON
+export const talos115LvmRaid1Degraded = talos115LvmRaid1DegradedJSON as CapturedMachine

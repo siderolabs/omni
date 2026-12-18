@@ -48,8 +48,16 @@ export type MembershipSpecSpec = {
   autoBootstrap?: boolean
 }
 
+export type MembershipPhase =
+  | 'preparing'
+  | 'joining'
+  | 'learner'
+  | 'member'
+  | 'leaving'
+  | 'left'
+
 export type MembershipStatusSpec = {
-  phase?: string
+  phase?: MembershipPhase
   memberID?: string
   error?: string
 }

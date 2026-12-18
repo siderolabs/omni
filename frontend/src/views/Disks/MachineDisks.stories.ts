@@ -147,7 +147,13 @@ const mockedVolumeUsage = (
   )
 
 // A ready volume status, for a mocked volume Talos has mounted.
-const readyVolumeStatus = ({ volumeID, source }: { volumeID: string; source: string }) => ({
+const readyVolumeStatus = ({
+  volumeID,
+  source,
+}: {
+  volumeID: string
+  source: string
+}): Resource<VolumeStatusSpec> => ({
   metadata: { id: volumeID, namespace: TalosRuntimeNamespace, type: TalosVolumeStatusType },
   spec: { phase: 'ready', location: source, mountLocation: source, filesystem: 'xfs' },
 })

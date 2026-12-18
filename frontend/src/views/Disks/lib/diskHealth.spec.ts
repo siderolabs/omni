@@ -17,7 +17,7 @@ import {
 const members = ['/dev/sda', '/dev/sdb']
 
 describe('getMDArrayHealth', () => {
-  test.each([
+  test.each<[Parameters<typeof getMDArrayHealth>[0], string, string]>([
     [{ status: 'ready', syncAction: 'idle', raidDevices: 2, members }, 'Healthy', 'success'],
     // As Talos reports a degraded mirror: two slots, one member.
     [

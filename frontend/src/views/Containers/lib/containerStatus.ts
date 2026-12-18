@@ -21,9 +21,6 @@ export function stateName(state?: string) {
       return 'Backoff'
     case 'stopping':
       return 'Stopping'
-    case 'completed':
-      return 'Completed'
-    // completed's new name in Talos #14823
     case 'succeeded':
       return 'Succeeded'
     case 'failed':
@@ -54,7 +51,6 @@ export function stateAppearance(state?: string, health?: string): StatusAppearan
         ? { tone: 'warning', glyph: 'warning' }
         : { tone: 'info', glyph: 'working' }
     case 'running':
-    case 'completed':
     case 'succeeded':
       return health === 'degraded'
         ? { tone: 'warning', glyph: 'warning' }

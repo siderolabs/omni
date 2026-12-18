@@ -3,10 +3,16 @@
 // Source of truth: yaml struct tags on the Go types in
 // github.com/siderolabs/talos/pkg/machinery/resources/
 
+export type LVMLogicalVolumeType =
+  | 'linear'
+  | 'raid1'
+  | 'raid0'
+  | 'raid10'
+
 export type LVMLogicalVolumeSpecSpec = {
   vgName?: string
   name?: string
-  type?: string
+  type?: LVMLogicalVolumeType
   sizeBytes?: number
   sizePercentVG?: number
   mirrors?: number
@@ -129,18 +135,33 @@ export type LVMVolumeGroupStatusSpec = {
   prettyFree?: string
 }
 
+export type MDLevel =
+  | 'raid1'
+
+export type MDMetadata =
+  | '1.0'
+  | '1.2'
+
 export type MDArraySpecSpec = {
-  level?: string
+  level?: MDLevel
   volumeSelector?: string
-  metadata?: string
+  metadata?: MDMetadata
 }
 
+export type MDArrayPhase =
+  | 'unknown'
+  | 'waiting'
+  | 'rebuilding'
+  | 'ready'
+  | 'error'
+  | 'degraded'
+
 export type MDArrayStatusSpec = {
-  level?: string
+  level?: MDLevel
   device?: string
   members?: string[]
   error?: string
-  status?: string
+  status?: MDArrayPhase
   raidDevices?: number
   uuid?: string
   name?: string
@@ -160,10 +181,16 @@ export type StoragePoolSpecSpec = {
   volumeName?: string
 }
 
+export type StoragePoolPhase =
+  | 'unknown'
+  | 'notReady'
+  | 'ready'
+  | 'observationUnavailable'
+
 export type StoragePoolStatusSpec = {
   volumeID?: string
   targetPath?: string
-  phase?: string
+  phase?: StoragePoolPhase
   error?: string
   volumeName?: string
 }
@@ -185,8 +212,24 @@ export type StoragePoolVolumeSpecSpec = {
   copy?: StoragePoolVolumeCopySpec
 }
 
+export type StoragePoolVolumePhase =
+  | 'unknown'
+  | 'notReady'
+  | 'ready'
+  | 'observationUnavailable'
+
+export type StoragePoolVolumeCopyPhase =
+  | 'unknown'
+  | 'waiting'
+  | 'queued'
+  | 'running'
+  | 'cancelling'
+  | 'succeeded'
+  | 'failed'
+  | 'sourceRequired'
+
 export type StoragePoolVolumeCopyStatusSpec = {
-  phase?: string
+  phase?: StoragePoolVolumeCopyPhase
   intent?: string
 }
 
@@ -197,7 +240,7 @@ export type StoragePoolVolumeStatusSpec = {
   format?: string
   capacity?: number
   pendingCapacity?: number
-  phase?: string
+  phase?: StoragePoolVolumePhase
   error?: string
   copy?: StoragePoolVolumeCopyStatusSpec
 }

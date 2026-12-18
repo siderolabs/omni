@@ -11,9 +11,21 @@ export type CustomizationConfigSpec = {
   content?: string
 }
 
+export type ImageCacheStatus =
+  | 'unknown'
+  | 'disabled'
+  | 'preparing'
+  | 'ready'
+
+export type ImageCacheCopyStatus =
+  | 'unknown'
+  | 'skipped'
+  | 'copying'
+  | 'ready'
+
 export type ImageCacheConfigSpec = {
-  status?: string
-  copyStatus?: string
+  status?: ImageCacheStatus
+  copyStatus?: ImageCacheCopyStatus
   roots?: string[]
 }
 

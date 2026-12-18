@@ -94,12 +94,23 @@ export type KernelModuleSpecSpec = {
   parameters?: string[]
 }
 
+export type KernelModuleType =
+  | 'unknown'
+  | 'built-in'
+  | 'dynamic'
+
+export type KernelModuleState =
+  | 'live'
+  | 'loading'
+  | 'unloading'
+  | 'built-in'
+
 export type KernelModuleStatusSpec = {
-  type?: string
+  type?: KernelModuleType
   size?: number
   referenceCount?: number
   dependencies?: string[]
-  state?: string
+  state?: KernelModuleState
   address?: string
 }
 
@@ -132,6 +143,17 @@ export type LoadedKernelModuleSpec = {
   address?: string
 }
 
+export type MachineStage =
+  | 'unknown'
+  | 'booting'
+  | 'installing'
+  | 'maintenance'
+  | 'running'
+  | 'rebooting'
+  | 'shutting down'
+  | 'resetting'
+  | 'upgrading'
+
 export type UnmetCondition = {
   name?: string
   reason?: string
@@ -143,7 +165,7 @@ export type MachineStatusStatus = {
 }
 
 export type MachineStatusSpec = {
-  stage?: string
+  stage?: MachineStage
   status?: MachineStatusStatus
 }
 
@@ -200,15 +222,30 @@ export type SBOMItemSpec = {
   extension?: boolean
 }
 
+export type SELinuxState =
+  | 'disabled'
+  | 'enabled, permissive'
+  | 'enabled, enforcing'
+
+export type FIPSState =
+  | 'disabled'
+  | 'enabled'
+  | 'enabled, strict'
+
+export type LockdownState =
+  | 'none'
+  | 'integrity'
+  | 'confidentiality'
+
 export type SecurityStateSpec = {
   secureBoot?: boolean
   ukiSigningKeyFingerprint?: string
   pcrSigningKeyFingerprint?: string
-  selinuxState?: string
-  fipsState?: string
+  selinuxState?: SELinuxState
+  fipsState?: FIPSState
   bootedWithUKI?: boolean
   moduleSignatureEnforced?: boolean
-  lockdownState?: string
+  lockdownState?: LockdownState
   secureBootAuthorityFingerprints?: string[]
   selinuxCategories?: boolean
 }
@@ -218,9 +255,16 @@ export type ServicePIDSpec = {
   mountNamespace?: string
 }
 
+export type UnattendedInstallPhase =
+  | 'pending'
+  | 'installing'
+  | 'installed'
+  | 'waiting-for-reboot'
+  | 'failed'
+
 export type UnattendedInstallStatusSpec = {
   image?: string
-  phase?: string
+  phase?: UnattendedInstallPhase
   error?: string
 }
 

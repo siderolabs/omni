@@ -9,6 +9,6 @@
   "go.lintTool": "golangci-lint-v2",
   "go.lintOnSave": "package",
   "go.toolsEnvVars": {
-    "GOFLAGS": "-tags=integration"
+    "GOFLAGS": "-tags=integration,sidero.tools"
   }
 }

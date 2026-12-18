@@ -85,7 +85,6 @@ export function sinceTime({ status, instance }: Pick<ContainerRow, 'status' | 'i
       case 'exited':
       case 'backoff':
       case 'failed':
-      case 'completed':
       case 'succeeded':
         return instance?.finishedAt
     }

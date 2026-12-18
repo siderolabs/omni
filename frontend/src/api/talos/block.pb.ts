@@ -75,8 +75,20 @@ export type DiskSpec = {
   symlinks?: string[]
 }
 
+export type FilesystemType =
+  | 'none'
+  | 'xfs'
+  | 'vfat'
+  | 'ext4'
+  | 'iso9660'
+  | 'swapi'
+  | 'virtiofs'
+  | 'btrfs'
+  | 'nfs'
+  | 'tmpfs'
+
 export type FSScrubScheduleSpec = {
-  filesystem?: string
+  filesystem?: FilesystemType
   interval?: string
   nextScrub?: string
 }
@@ -101,12 +113,16 @@ export type MountRequestSpec = {
   requesterIDs?: string[]
 }
 
+export type EncryptionProviderType =
+  | 'none'
+  | 'luks2'
+
 export type MountStatusSpec = {
   spec?: MountRequestSpec
   source?: string
   target?: string
-  filesystem?: string
-  encryptionProvider?: string
+  filesystem?: FilesystemType
+  encryptionProvider?: EncryptionProviderType
   readOnly?: boolean
   projectQuotaSupport?: boolean
   detached?: boolean
@@ -162,6 +178,15 @@ export type UserDiskConfigStatusSpec = {
   tornDown?: boolean
 }
 
+export type VolumeType =
+  | 'partition'
+  | 'disk'
+  | 'tmpfs'
+  | 'directory'
+  | 'symlink'
+  | 'overlay'
+  | 'external'
+
 export type DiskSelector = {
   match?: string
   external?: string
@@ -178,7 +203,7 @@ export type PartitionSpec = {
 }
 
 export type FilesystemSpec = {
-  type?: string
+  type?: FilesystemType
   label?: string
   minAllocationGroupSize?: number
 }
@@ -190,9 +215,15 @@ export type ProvisioningSpec = {
   filesystemSpec?: FilesystemSpec
 }
 
+export type EncryptionKeyType =
+  | 'static'
+  | 'nodeID'
+  | 'kms'
+  | 'tpm'
+
 export type EncryptionKey = {
   slot?: number
-  type?: string
+  type?: EncryptionKeyType
   lockToState?: boolean
   staticPassphrase?: string
   kmsEndpoint?: string
@@ -202,7 +233,7 @@ export type EncryptionKey = {
 }
 
 export type EncryptionSpec = {
-  provider?: string
+  provider?: EncryptionProviderType
   keys?: EncryptionKey[]
   cipher?: string
   keySize?: number
@@ -216,8 +247,13 @@ export type LocatorSpec = {
   diskMatch?: string
 }
 
+export type FSParameterType =
+  | 'string'
+  | 'boolean'
+  | 'binary'
+
 export type ParameterSpec = {
-  type?: string
+  type?: FSParameterType
   name?: string
   string?: string
   binary?: string
@@ -251,7 +287,7 @@ export type TrimOptionsSpec = {
 
 export type VolumeConfigSpec = {
   parentId?: string
-  type?: string
+  type?: VolumeType
   provisioning?: ProvisioningSpec
   encryption?: EncryptionSpec
   locator?: LocatorSpec
@@ -285,15 +321,25 @@ export type VolumeMountStatusSpec = {
   noExec?: boolean
 }
 
+export type VolumePhase =
+  | 'waiting'
+  | 'failed'
+  | 'missing'
+  | 'located'
+  | 'provisioned'
+  | 'prepared'
+  | 'ready'
+  | 'closed'
+
 export type TPMEncryptionOptionsInfo = {
   pcrs?: number[]
   pubKeyPcrs?: number[]
 }
 
 export type VolumeStatusSpec = {
-  phase?: string
-  preFailPhase?: string
-  type?: string
+  phase?: VolumePhase
+  preFailPhase?: VolumePhase
+  type?: VolumeType
   parentID?: string
   location?: string
   mountLocation?: string
@@ -304,8 +350,8 @@ export type VolumeStatusSpec = {
   size?: number
   prettySize?: string
   grow?: boolean
-  filesystem?: string
-  encryptionProvider?: string
+  filesystem?: FilesystemType
+  encryptionProvider?: EncryptionProviderType
   encryptionFailedSyncs?: string[]
   configuredEncryptionKeys?: string[]
   encryptionLockedToState?: boolean
@@ -323,7 +369,7 @@ export type VolumeStatusSpec = {
 }
 
 export type VolumeTrimScheduleSpec = {
-  filesystem?: string
+  filesystem?: FilesystemType
   interval?: string
   nextTrim?: string
   options?: TrimOptionsSpec

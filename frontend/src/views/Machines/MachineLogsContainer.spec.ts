@@ -10,7 +10,7 @@ import { RequestError } from '@/api/fetch.pb'
 import { Code } from '@/api/google/rpc/code.pb'
 import type { Resource } from '@/api/grpc'
 import type { ContainerStatusSpec } from '@/api/talos/containers.pb'
-import type { VirtualMachineStatusSpec } from '@/api/talos/hypervisor.pb'
+import type { VirtualMachinePowerState, VirtualMachineStatusSpec } from '@/api/talos/hypervisor.pb'
 import { LogKind } from '@/api/talos/machine/machine.pb'
 
 const streamState = vi.hoisted(() => ({
@@ -116,7 +116,9 @@ test('streams a Talos container that is starting again after a restart', async (
   expect(streamState.opened).toBe(1)
 })
 
-const virtualMachine = (powerState: string): Resource<VirtualMachineStatusSpec> => ({
+const virtualMachine = (
+  powerState: VirtualMachinePowerState,
+): Resource<VirtualMachineStatusSpec> => ({
   metadata: { id: 'pos-gateway' },
   spec: { stage: 'ready', powerState },
 })

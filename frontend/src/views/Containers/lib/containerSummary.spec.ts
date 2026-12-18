@@ -5,7 +5,7 @@
 import { expect, test } from 'vitest'
 
 import type { Resource } from '@/api/grpc'
-import type { ContainerStatusSpec } from '@/api/talos/containers.pb'
+import type { ContainerHealth, ContainerStatusSpec } from '@/api/talos/containers.pb'
 
 import { containerSummary } from './containerSummary'
 
@@ -21,7 +21,8 @@ test('containerSummary counts worst first, with unknown healths after', () => {
       status('b', { health: 'pending' }),
       status('c', { health: 'healthy' }),
       status('d', { health: 'degraded' }),
-      status('e', { health: 'something-new' }),
+      // a health newer than this frontend
+      status('e', { health: 'something-new' as ContainerHealth }),
       status('f', {}),
     ]).map(({ health, count }) => ({ health, count })),
   ).toEqual([

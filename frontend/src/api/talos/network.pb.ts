@@ -5,15 +5,33 @@
 import type { PlatformMetadataSpec } from './runtime.pb'
 
 
+export type Family =
+  | 'inet4'
+  | 'inet6'
+
+export type Scope =
+  | 'global'
+  | 'site'
+  | 'link'
+  | 'host'
+  | 'nowhere'
+
+export type ConfigLayer =
+  | 'default'
+  | 'cmdline'
+  | 'platform'
+  | 'operator'
+  | 'configuration'
+
 export type AddressSpecSpec = {
   address?: string
   linkName?: string
-  family?: string
-  scope?: string
+  family?: Family
+  scope?: Scope
   flags?: string
   announceWithARP?: boolean
   priority?: number
-  layer?: string
+  layer?: ConfigLayer
 }
 
 export type AddressStatusSpec = {
@@ -24,8 +42,8 @@ export type AddressStatusSpec = {
   multicast?: string
   linkIndex?: number
   linkName?: string
-  family?: string
-  scope?: string
+  family?: Family
+  scope?: Scope
   flags?: string
   priority?: number
 }
@@ -58,6 +76,264 @@ export type BGPImportRouteSpec = {
   prefixes?: string[]
 }
 
+export type RoutingTable =
+  | 'unspec'
+  | '1'
+  | '2'
+  | '3'
+  | '4'
+  | '5'
+  | '6'
+  | '7'
+  | '8'
+  | '9'
+  | '10'
+  | '11'
+  | '12'
+  | '13'
+  | '14'
+  | '15'
+  | '16'
+  | '17'
+  | '18'
+  | '19'
+  | '20'
+  | '21'
+  | '22'
+  | '23'
+  | '24'
+  | '25'
+  | '26'
+  | '27'
+  | '28'
+  | '29'
+  | '30'
+  | '31'
+  | '32'
+  | '33'
+  | '34'
+  | '35'
+  | '36'
+  | '37'
+  | '38'
+  | '39'
+  | '40'
+  | '41'
+  | '42'
+  | '43'
+  | '44'
+  | '45'
+  | '46'
+  | '47'
+  | '48'
+  | '49'
+  | '50'
+  | '51'
+  | '52'
+  | '53'
+  | '54'
+  | '55'
+  | '56'
+  | '57'
+  | '58'
+  | '59'
+  | '60'
+  | '61'
+  | '62'
+  | '63'
+  | '64'
+  | '65'
+  | '66'
+  | '67'
+  | '68'
+  | '69'
+  | '70'
+  | '71'
+  | '72'
+  | '73'
+  | '74'
+  | '75'
+  | '76'
+  | '77'
+  | '78'
+  | '79'
+  | '80'
+  | '81'
+  | '82'
+  | '83'
+  | '84'
+  | '85'
+  | '86'
+  | '87'
+  | '88'
+  | '89'
+  | '90'
+  | '91'
+  | '92'
+  | '93'
+  | '94'
+  | '95'
+  | '96'
+  | '97'
+  | '98'
+  | '99'
+  | '100'
+  | '101'
+  | '102'
+  | '103'
+  | '104'
+  | '105'
+  | '106'
+  | '107'
+  | '108'
+  | '109'
+  | '110'
+  | '111'
+  | '112'
+  | '113'
+  | '114'
+  | '115'
+  | '116'
+  | '117'
+  | '118'
+  | '119'
+  | '120'
+  | '121'
+  | '122'
+  | '123'
+  | '124'
+  | '125'
+  | '126'
+  | '127'
+  | '128'
+  | '129'
+  | '130'
+  | '131'
+  | '132'
+  | '133'
+  | '134'
+  | '135'
+  | '136'
+  | '137'
+  | '138'
+  | '139'
+  | '140'
+  | '141'
+  | '142'
+  | '143'
+  | '144'
+  | '145'
+  | '146'
+  | '147'
+  | '148'
+  | '149'
+  | '150'
+  | '151'
+  | '152'
+  | '153'
+  | '154'
+  | '155'
+  | '156'
+  | '157'
+  | '158'
+  | '159'
+  | '160'
+  | '161'
+  | '162'
+  | '163'
+  | '164'
+  | '165'
+  | '166'
+  | '167'
+  | '168'
+  | '169'
+  | '170'
+  | '171'
+  | '172'
+  | '173'
+  | '174'
+  | '175'
+  | '176'
+  | '177'
+  | '178'
+  | '179'
+  | '180'
+  | '181'
+  | '182'
+  | '183'
+  | '184'
+  | '185'
+  | '186'
+  | '187'
+  | '188'
+  | '189'
+  | '190'
+  | '191'
+  | '192'
+  | '193'
+  | '194'
+  | '195'
+  | '196'
+  | '197'
+  | '198'
+  | '199'
+  | '200'
+  | '201'
+  | '202'
+  | '203'
+  | '204'
+  | '205'
+  | '206'
+  | '207'
+  | '208'
+  | '209'
+  | '210'
+  | '211'
+  | '212'
+  | '213'
+  | '214'
+  | '215'
+  | '216'
+  | '217'
+  | '218'
+  | '219'
+  | '220'
+  | '221'
+  | '222'
+  | '223'
+  | '224'
+  | '225'
+  | '226'
+  | '227'
+  | '228'
+  | '229'
+  | '230'
+  | '231'
+  | '232'
+  | '233'
+  | '234'
+  | '235'
+  | '236'
+  | '237'
+  | '238'
+  | '239'
+  | '240'
+  | '241'
+  | '242'
+  | '243'
+  | '244'
+  | '245'
+  | '246'
+  | '247'
+  | '248'
+  | '249'
+  | '250'
+  | '251'
+  | '252'
+  | 'default'
+  | 'main'
+  | 'local'
+
 export type BGPInstanceConfigSpec = {
   localASN?: number
   routerID?: string
@@ -67,16 +343,25 @@ export type BGPInstanceConfigSpec = {
   maxPaths?: number
   neighbors?: BGPNeighborConfigSpec[]
   vrf?: string
-  vrfTable?: string
+  vrfTable?: RoutingTable
   importRoutes?: BGPImportRouteSpec[]
   installRoutes?: boolean
 }
+
+export type BGPSessionState =
+  | 'UNKNOWN'
+  | 'IDLE'
+  | 'CONNECT'
+  | 'ACTIVE'
+  | 'OPEN_SENT'
+  | 'OPEN_CONFIRM'
+  | 'ESTABLISHED'
 
 export type BGPPeerStatusSpec = {
   peer?: string
   localASN?: number
   peerASN?: number
-  state?: string
+  state?: BGPSessionState
   routerID?: string
   since?: string
   received?: number
@@ -112,6 +397,15 @@ export type EthernetChannelsSpec = {
   combined?: number
 }
 
+export type WOLMode =
+  | 'phy'
+  | 'unicast'
+  | 'multicast'
+  | 'broadcast'
+  | 'magic'
+  | 'magicsecure'
+  | 'filter'
+
 export type EthernetFlowControlSpec = {
   rx?: boolean
   tx?: boolean
@@ -122,11 +416,26 @@ export type EthernetSpecSpec = {
   rings?: EthernetRingsSpec
   features?: {[key: string]: boolean}
   channels?: EthernetChannelsSpec
-  wakeOnLan?: string[]
+  wakeOnLan?: WOLMode[]
   flowControl?: EthernetFlowControlSpec
   linkName?: string
   fromSelector?: boolean
 }
+
+export type Port =
+  | 'TwistedPair'
+  | 'AUI'
+  | 'MII'
+  | ''
+  | 'BNC'
+  | 'DirectAttach'
+  | 'None'
+  | 'Other'
+
+export type Duplex =
+  | 'Half'
+  | 'Full'
+  | 'Unknown'
 
 export type EthernetRingsStatus = {
   'rx-max'?: number
@@ -171,14 +480,14 @@ export type EthernetFlowControlStatus = {
 export type EthernetStatusSpec = {
   linkState?: boolean
   speedMbit?: number
-  port?: string
-  duplex?: string
+  port?: Port
+  duplex?: Duplex
   ourModes?: string[]
   peerModes?: string[]
   rings?: EthernetRingsStatus
   features?: EthernetFeatureStatus[]
   channels?: EthernetChannelsStatus
-  wakeOnLAN?: string[]
+  wakeOnLAN?: WOLMode[]
   flowControl?: EthernetFlowControlStatus
 }
 
@@ -199,7 +508,7 @@ export type HostDNSConfigSpec = {
 export type HostnameSpecSpec = {
   hostname?: string
   domainname?: string
-  layer?: string
+  layer?: ConfigLayer
 }
 
 export type HostnameStatusSpec = {
@@ -207,13 +516,24 @@ export type HostnameStatusSpec = {
   domainname?: string
 }
 
+export type VLANProtocol =
+  | '802.1q'
+  | '802.1ad'
+
 export type VLANSpec = {
   vlanID?: number
-  vlanProtocol?: string
+  vlanProtocol?: VLANProtocol
 }
 
+export type MacvlanMode =
+  | 'private'
+  | 'vepa'
+  | 'bridge'
+  | 'passthru'
+  | 'source'
+
 export type MacVLANSpec = {
-  mode?: string
+  mode?: MacvlanMode
 }
 
 export type VXLANSpec = {
@@ -224,16 +544,68 @@ export type VXLANSpec = {
   learning?: boolean
 }
 
+export type BondMode =
+  | 'balance-rr'
+  | 'active-backup'
+  | 'balance-xor'
+  | 'broadcast'
+  | '802.3ad'
+  | 'balance-tlb'
+  | 'balance-alb'
+
+export type BondXmitHashPolicy =
+  | 'layer2'
+  | 'layer3+4'
+  | 'layer2+3'
+  | 'encap2+3'
+  | 'encap3+4'
+
+export type LACPRate =
+  | 'slow'
+  | 'fast'
+
+export type ARPValidate =
+  | 'none'
+  | 'active'
+  | 'backup'
+  | 'all'
+  | 'filter'
+  | 'filter-active'
+  | 'filter-backup'
+
+export type ARPAllTargets =
+  | 'any'
+  | 'all'
+
+export type PrimaryReselect =
+  | 'always'
+  | 'better'
+  | 'failure'
+
+export type FailOverMAC =
+  | 'none'
+  | 'active'
+  | 'follow'
+
+export type ADSelect =
+  | 'stable'
+  | 'bandwidth'
+  | 'count'
+
+export type ADLACPActive =
+  | 'off'
+  | 'on'
+
 export type BondMasterSpec = {
-  mode?: string
-  xmitHashPolicy?: string
-  lacpRate?: string
-  arpValidate?: string
-  arpAllTargets?: string
+  mode?: BondMode
+  xmitHashPolicy?: BondXmitHashPolicy
+  lacpRate?: LACPRate
+  arpValidate?: ARPValidate
+  arpAllTargets?: ARPAllTargets
   primaryIndex?: number
-  primaryReselect?: string
-  failOverMac?: string
-  adSelect?: string
+  primaryReselect?: PrimaryReselect
+  failOverMac?: FailOverMAC
+  adSelect?: ADSelect
   miimon?: number
   updelay?: number
   downdelay?: number
@@ -251,7 +623,7 @@ export type BondMasterSpec = {
   peerNotifyDelay?: number
   arpIpTargets?: string[]
   nsIp6Targets?: string[]
-  adLacpActive?: string
+  adLacpActive?: ADLACPActive
   missedMax?: number
   primary?: string
 }
@@ -270,7 +642,7 @@ export type BridgeMasterSpec = {
 }
 
 export type VRFMasterSpec = {
-  table?: string
+  table?: RoutingTable
 }
 
 export type WireguardPeer = {
@@ -298,6 +670,84 @@ export type LinkRefreshSpec = {
   generation?: number
 }
 
+export type LinkType =
+  | 'netrom'
+  | 'ether'
+  | 'eether'
+  | 'ax25'
+  | 'pronet'
+  | 'chaos'
+  | 'ieee802'
+  | 'arcnet'
+  | 'atalk'
+  | 'dlci'
+  | 'atm'
+  | 'metricom'
+  | 'ieee1394'
+  | 'eui64'
+  | 'infiniband'
+  | 'slip'
+  | 'cslip'
+  | 'slip6'
+  | 'cslip6'
+  | 'rsrvd'
+  | 'adapt'
+  | 'rose'
+  | 'x25'
+  | 'hwx25'
+  | 'can'
+  | 'ppp'
+  | 'cisco'
+  | 'lapb'
+  | 'ddcmp'
+  | 'rawhdlc'
+  | 'ipip'
+  | 'tunnel6'
+  | 'frad'
+  | 'skip'
+  | 'loopback'
+  | 'localtlk'
+  | 'fddi'
+  | 'bif'
+  | 'sit'
+  | 'ip/ddp'
+  | 'gre'
+  | 'pimreg'
+  | 'hippi'
+  | 'ash'
+  | 'econet'
+  | 'irda'
+  | 'fcpp'
+  | 'fcal'
+  | 'fcpl'
+  | 'fcfb_0'
+  | 'fcfb_1'
+  | 'fcfb_2'
+  | 'fcfb_3'
+  | 'fcfb_4'
+  | 'fcfb_5'
+  | 'fcfb_6'
+  | 'fcfb_7'
+  | 'fcfb_8'
+  | 'fcfb_9'
+  | 'fcfb_10'
+  | 'fcfb_11'
+  | 'fcfb_12'
+  | 'tr'
+  | 'ieee802.11'
+  | 'ieee802.11_prism'
+  | 'ieee802.11_radiotap'
+  | 'ieee802.15.4'
+  | 'ieee802.15.4_monitor'
+  | 'phonet'
+  | 'phonet_pipe'
+  | 'caif'
+  | 'ip6gre'
+  | 'netlink'
+  | '6lowpan'
+  | 'nohdr'
+  | 'void'
+
 export type BondSlave = {
   masterName?: string
   slaveIndex?: number
@@ -321,7 +771,7 @@ export type LinkSpecSpec = {
   up?: boolean
   mtu?: number
   kind?: string
-  type?: string
+  type?: LinkType
   hardwareAddr?: string
   parentName?: string
   bridgeSlave?: BridgeSlave
@@ -334,15 +784,24 @@ export type LinkSpecSpec = {
   wireguard?: WireguardSpec
   veth?: VethSpec
   vxlan?: VXLANSpec
-  layer?: string
+  layer?: ConfigLayer
   multicast?: boolean
 }
+
+export type OperationalState =
+  | 'unknown'
+  | 'notPresent'
+  | 'down'
+  | 'lowerLayerDown'
+  | 'testing'
+  | 'dormant'
+  | 'up'
 
 export type LinkStatusSpec = {
   alias?: string
   altNames?: string[]
   index?: number
-  type?: string
+  type?: LinkType
   linkIndex?: number
   flags?: string
   hardwareAddr?: string
@@ -351,7 +810,7 @@ export type LinkStatusSpec = {
   mtu?: number
   queueDisc?: string
   masterIndex?: number
-  operationalState?: string
+  operationalState?: OperationalState
   kind?: string
   slaveKind?: string
   busPath?: string
@@ -365,8 +824,8 @@ export type LinkStatusSpec = {
   vendor?: string
   linkState?: boolean
   speedMbit?: number
-  port?: string
-  duplex?: string
+  port?: Port
+  duplex?: Duplex
   vlan?: VLANSpec
   macvlan?: MacVLANSpec
   vxlan?: VXLANSpec
@@ -396,9 +855,39 @@ export type LLDPNeighborStatusSpec = {
   neighbors?: LLDPNeighborSpec[]
 }
 
+export type NfTablesChainHook =
+  | 'prerouting'
+  | 'input'
+  | 'forward'
+  | 'output'
+  | 'postrouting'
+
+export type NfTablesChainPriority =
+  | 'first'
+  | 'conntrack-defrag'
+  | 'raw'
+  | 'selinux-first'
+  | 'conntrack'
+  | 'mangle'
+  | 'nat-dest'
+  | 'filter'
+  | 'security'
+  | 'nat-source'
+  | 'selinux-last'
+  | 'conntrack-helper'
+  | 'last'
+
+export type NfTablesVerdict =
+  | 'drop'
+  | 'accept'
+
+export type MatchOperator =
+  | '=='
+  | '!='
+
 export type NfTablesIfNameMatch = {
   interfaceName?: string[]
-  operator?: string
+  operator?: MatchOperator
 }
 
 export type NfTablesMark = {
@@ -407,8 +896,14 @@ export type NfTablesMark = {
   value?: number
 }
 
+export type ConntrackState =
+  | 'invalid'
+  | 'established'
+  | 'related'
+  | 'new'
+
 export type NfTablesConntrackStateMatch = {
-  states?: string[]
+  states?: ConntrackState[]
 }
 
 export type NfTablesAddressMatch = {
@@ -416,6 +911,12 @@ export type NfTablesAddressMatch = {
   excludeSubnets?: string[]
   invert?: boolean
 }
+
+export type Protocol =
+  | 'icmp'
+  | 'tcp'
+  | 'udp'
+  | 'icmpv6'
 
 export type PortRange = {
   lo?: number
@@ -431,7 +932,7 @@ export type NfTablesICMPTypeMatch = {
 }
 
 export type NfTablesLayer4Match = {
-  protocol?: string
+  protocol?: Protocol
   matchSourcePort?: NfTablesPortMatch
   matchDestinationPort?: NfTablesPortMatch
   matchICMPType?: NfTablesICMPTypeMatch
@@ -462,20 +963,24 @@ export type NfTablesRule = {
   clampMSS?: NfTablesClampMSS
   setMark?: NfTablesMark
   anonymousCounter?: boolean
-  verdict?: string
+  verdict?: NfTablesVerdict
 }
 
 export type NfTablesChainSpec = {
   type?: string
-  hook?: string
-  priority?: string
-  policy?: string
+  hook?: NfTablesChainHook
+  priority?: NfTablesChainPriority
+  policy?: NfTablesVerdict
   rules?: NfTablesRule[]
 }
 
+export type AddressSortAlgorithm =
+  | 'v1'
+  | 'v2'
+
 export type NodeAddressSpec = {
   addresses?: string[]
-  sortAlgorithm?: string
+  sortAlgorithm?: AddressSortAlgorithm
 }
 
 export type NodeAddressFilterSpec = {
@@ -484,11 +989,22 @@ export type NodeAddressFilterSpec = {
 }
 
 export type NodeAddressSortAlgorithmSpec = {
-  algorithm?: string
+  algorithm?: AddressSortAlgorithm
 }
 
+export type Operator =
+  | 'dhcp4'
+  | 'dhcp6'
+  | 'vip'
+  | 'lldp'
+
+export type ClientIdentifier =
+  | 'none'
+  | 'mac'
+  | 'duid'
+
 export type ClientIdentifierSpec = {
-  clientIdentifier?: string
+  clientIdentifier?: ClientIdentifier
   duidRawHex?: string
 }
 
@@ -529,15 +1045,53 @@ export type LLDPOperatorSpec = {
 }
 
 export type OperatorSpecSpec = {
-  operator?: string
+  operator?: Operator
   linkName?: string
   requireUp?: boolean
   dhcp4?: DHCP4OperatorSpec
   dhcp6?: DHCP6OperatorSpec
   vip?: VIPOperatorSpec
   lldp?: LLDPOperatorSpec
-  layer?: string
+  layer?: ConfigLayer
 }
+
+export type RouteType =
+  | 'unspec'
+  | 'unicast'
+  | 'local'
+  | 'broadcast'
+  | 'anycast'
+  | 'multicast'
+  | 'blackhole'
+  | 'unreachable'
+  | 'prohibit'
+  | 'throw'
+  | 'nat'
+  | 'xresolve'
+
+export type RouteProtocol =
+  | 'unspec'
+  | 'redirect'
+  | 'kernel'
+  | 'boot'
+  | 'static'
+  | 'ra'
+  | 'mrt'
+  | 'zebra'
+  | 'bird'
+  | 'dnrouted'
+  | 'xorp'
+  | 'ntk'
+  | 'dhcp'
+  | 'mrtd'
+  | 'keepalived'
+  | 'babel'
+  | 'openr'
+  | 'bgp'
+  | 'isis'
+  | 'ospf'
+  | 'rip'
+  | 'eigrp'
 
 export type RouteNextHop = {
   gateway?: string
@@ -546,32 +1100,37 @@ export type RouteNextHop = {
 }
 
 export type RouteSpecSpec = {
-  family?: string
+  family?: Family
   dst?: string
   src?: string
   gateway?: string
   outLinkName?: string
-  table?: string
+  table?: RoutingTable
   priority?: number
-  scope?: string
-  type?: string
+  scope?: Scope
+  type?: RouteType
   flags?: string
-  protocol?: string
-  layer?: string
+  protocol?: RouteProtocol
+  layer?: ConfigLayer
   mtu?: number
   nextHops?: RouteNextHop[]
 }
 
+export type DNSProtocol =
+  | 'Do53'
+  | 'DoT'
+  | 'DoH'
+
 export type NameServerSpec = {
   addr?: string
-  protocol?: string
+  protocol?: DNSProtocol
   tlsServerName?: string
 }
 
 export type ResolverSpecSpec = {
   dnsServers?: string[]
   nameServers?: NameServerSpec[]
-  layer?: string
+  layer?: ConfigLayer
   searchDomains?: string[]
   searchDomainsOverridden?: boolean
 }
@@ -579,7 +1138,7 @@ export type ResolverSpecSpec = {
 export type TimeServerSpecSpec = {
   timeServers?: string[]
   useNTS?: boolean
-  layer?: string
+  layer?: ConfigLayer
 }
 
 export type TCPProbeSpec = {
@@ -596,7 +1155,7 @@ export type ProbeSpecSpec = {
   interval?: string
   failureThreshold?: number
   tcp?: TCPProbeSpec
-  layer?: string
+  layer?: ConfigLayer
   http?: HTTPProbeSpec
 }
 
@@ -625,43 +1184,50 @@ export type ResolverStatusSpec = {
 }
 
 export type RouteStatusSpec = {
-  family?: string
+  family?: Family
   dst?: string
   src?: string
   gateway?: string
   outLinkIndex?: number
   outLinkName?: string
-  table?: string
+  table?: RoutingTable
   priority?: number
-  scope?: string
-  type?: string
+  scope?: Scope
+  type?: RouteType
   flags?: string
-  protocol?: string
+  protocol?: RouteProtocol
   mtu?: number
   nextHops?: RouteNextHop[]
 }
 
+export type RoutingRuleAction =
+  | 'unspec'
+  | 'unicast'
+  | 'blackhole'
+  | 'unreachable'
+  | 'prohibit'
+
 export type RoutingRuleSpecSpec = {
-  family?: string
+  family?: Family
   src?: string
   dst?: string
-  table?: string
+  table?: RoutingTable
   priority?: number
-  action?: string
+  action?: RoutingRuleAction
   iifName?: string
   oifName?: string
   fwMark?: number
   fwMask?: number
-  layer?: string
+  layer?: ConfigLayer
 }
 
 export type RoutingRuleStatusSpec = {
-  family?: string
+  family?: Family
   src?: string
   dst?: string
-  table?: string
+  table?: RoutingTable
   priority?: number
-  action?: string
+  action?: RoutingRuleAction
   iifName?: string
   oifName?: string
   fwMark?: number

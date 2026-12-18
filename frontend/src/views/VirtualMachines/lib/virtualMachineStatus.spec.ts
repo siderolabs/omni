@@ -11,7 +11,7 @@ import {
 } from '@/views/VirtualMachines/lib/virtualMachineStatus'
 
 describe('virtualMachineState', () => {
-  test.each([
+  test.each<[Parameters<typeof virtualMachineState>[0], string]>([
     [{ stage: 'ready', powerState: 'running' }, 'running'],
     [{ stage: 'ready', powerState: 'stopped' }, 'stopped'],
     [{ stage: 'ready', powerState: 'unknown' }, 'unknown'],

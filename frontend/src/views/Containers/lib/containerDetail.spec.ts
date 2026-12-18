@@ -35,7 +35,7 @@ test.each([
   expect(limitsText(resources)).toBe(expected)
 })
 
-test.each([
+test.each<[Parameters<typeof restartText>[0], string]>([
   [undefined, 'Always, no retry limit'],
   [{ policy: 'never' }, 'Never'],
   [
@@ -118,7 +118,7 @@ test.each([
   expect(phaseName(phase)).toBe(expected)
 })
 
-test.each([
+test.each<[Parameters<typeof runExitCode>[0], number | undefined]>([
   [{ phase: 'terminated', exitCode: 1 }, 1],
   // zero is left out of the resource
   [{ phase: 'terminated' }, 0],
