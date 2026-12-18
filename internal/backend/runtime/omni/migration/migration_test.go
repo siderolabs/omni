@@ -36,6 +36,8 @@ import (
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/imagefactory"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/schematic"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/migration"
+	"github.com/siderolabs/omni/internal/pkg/authz"
+	"github.com/siderolabs/omni/internal/pkg/authz/grants"
 )
 
 type MigrationSuite struct {
@@ -542,6 +544,77 @@ func (suite *MigrationSuite) TestClusterConfigVersionsToContracts() {
 		suite.Assert().Equal(expected, clusterConfigVersion.TypedSpec().Value.Version, id)
 		suite.Assert().Equal(expected, clusterConfigVersion.TypedSpec().Value.InitialVersion, id)
 	}
+}
+
+func (suite *MigrationSuite) TestUserRolesToRoleBindings() {
+	ctx, cancel := context.WithTimeout(suite.T().Context(), 10*time.Second)
+	suite.T().Cleanup(cancel)
+
+	createAccount := func(identityID string, stored role.Role) {
+		user := authres.NewUser("user-of-" + identityID)
+		user.TypedSpec().Value.Role = string(stored)
+
+		identity := authres.NewIdentity(identityID)
+		identity.TypedSpec().Value.UserId = user.Metadata().ID()
+
+		suite.Require().NoError(suite.state.Create(ctx, user))
+		suite.Require().NoError(suite.state.Create(ctx, identity))
+	}
+
+	createAccount("admin@example.org", role.Admin)
+	createAccount("reader@example.org", role.Reader)
+	createAccount("none@example.org", role.None)
+	createAccount("ci@serviceaccount.omni.sidero.dev", role.Operator)
+	createAccount("aws@infra-provider.serviceaccount.omni.sidero.dev", role.InfraProvider)
+
+	// Check that the RoleBinding for team* does not grant Admin to team-ro.
+	createAccount("team*@serviceaccount.omni.sidero.dev", role.Admin)
+	createAccount("team-ro@serviceaccount.omni.sidero.dev", role.Reader)
+
+	// Check that the migration keeps an existing RoleBinding of an account with the role None.
+	createAccount("none-with-binding@example.org", role.None)
+	suite.Require().NoError(grants.SetAccountRole(ctx, suite.state, "none-with-binding@example.org", role.Operator))
+
+	// Include an Identity without a matching User.
+	orphan := authres.NewIdentity("orphan@example.org")
+	orphan.TypedSpec().Value.UserId = "no-such-user"
+
+	suite.Require().NoError(suite.state.Create(ctx, orphan))
+
+	suite.manager.SetFilter(filterWith("userRolesToRoleBindings"))
+
+	_, err := suite.manager.Run(ctx)
+	suite.Require().NoError(err)
+
+	bindings, err := safe.ReaderListAll[*authres.RoleBinding](ctx, suite.state)
+	suite.Require().NoError(err)
+
+	roles := map[string]string{}
+
+	for binding := range bindings.All() {
+		spec := binding.TypedSpec().Value
+
+		suite.Assert().True(spec.GetScope().GetGlobal(), binding.Metadata().ID())
+		suite.Assert().NoError(authz.ValidateRoleBinding(binding.Metadata().ID(), spec), binding.Metadata().ID())
+
+		roles[binding.Metadata().ID()] = spec.GetRole()
+	}
+
+	suite.Assert().Equal(map[string]string{
+		"user:admin@example.org":             "admin",
+		"user:reader@example.org":            "reader",
+		"user:none-with-binding@example.org": "operator",
+		"serviceaccount:ci":                  "operator",
+		"serviceaccount:team*":               "admin",
+		"serviceaccount:team-ro":             "reader",
+	}, roles)
+
+	teamReadOnly, err := grants.FromRoleBindings(slices.Collect(bindings.All()), func(name string) (*authz.Role, error) {
+		return authz.BuiltInRole(name), nil
+	}, authres.NewIdentity("team-ro@serviceaccount.omni.sidero.dev").Metadata())
+	suite.Require().NoError(err)
+	suite.Require().Len(teamReadOnly, 1)
+	suite.Assert().Equal("reader", teamReadOnly[0].Role.Name)
 }
 
 func (suite *MigrationSuite) TestDropSchematicResource() {
