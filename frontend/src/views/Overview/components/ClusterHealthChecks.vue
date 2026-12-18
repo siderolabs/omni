@@ -45,7 +45,18 @@ const GLYPH_STATES: Record<
   [State.UNKNOWN]: { glyph: 'unknown', class: 'text-status-info-default', label: 'Not run' },
 }
 
-const glyphForStatus = ({ state = State.UNKNOWN }) => GLYPH_STATES[state]
+// a running check whose pod can't be scheduled won't make progress on its own, so it is flagged as a warning
+const PENDING_GLYPH = {
+  glyph: 'warning' as const,
+  class: 'text-status-warning-default',
+  label: 'Not scheduled',
+}
+
+const glyphForStatus = ({
+  state = State.UNKNOWN,
+  pending_reason,
+}: KubernetesHealthCheckStatusSpec) =>
+  state === State.RUNNING && pending_reason ? PENDING_GLYPH : GLYPH_STATES[state]
 
 // the healthcheck whose output is shown in the modal. The ID is kept while the modal animates closed,
 // so its content does not flash as it disappears
@@ -69,7 +80,7 @@ const kubectlLogs = (spec: KubernetesHealthCheckStatusSpec) =>
 <template>
   <div
     v-if="healthChecks.length"
-    class="mb-base rounded border border-border-default bg-surface-card pt-base"
+    class="rounded border border-border-default bg-surface-card pt-base"
   >
     <div class="flex items-center gap-micro px-base pb-compact">
       <span class="flex-1 text-sm text-content-default">Health Checks</span>
@@ -88,7 +99,15 @@ const kubectlLogs = (spec: KubernetesHealthCheckStatusSpec) =>
           role="img"
           class="size-6 shrink-0"
         />
-        <span class="min-w-0 flex-1 truncate text-content-default">{{ check.metadata.id }}</span>
+        <div class="flex min-w-0 flex-1 flex-col">
+          <span class="truncate text-content-default">{{ check.metadata.id }}</span>
+          <span
+            v-if="check.spec.state === State.RUNNING && check.spec.pending_reason"
+            class="wrap-break-word text-status-warning-text"
+          >
+            Can't be scheduled: {{ check.spec.pending_reason }}
+          </span>
+        </div>
         <TButton
           v-if="check.spec.output"
           variant="secondary"
