@@ -4,7 +4,7 @@
 // included in the LICENSE file.
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
-import { handlers } from './HomeClustersChart.mocks'
+import { destroyingOnlyHandlers, handlers } from './HomeClustersChart.mocks'
 import HomeClustersChart from './HomeClustersChart.vue'
 
 const meta: Meta<typeof HomeClustersChart> = {
@@ -17,5 +17,11 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {
   beforeEach({ msw }) {
     msw.use(...handlers)
+  },
+}
+
+export const DestroyingOnly: Story = {
+  beforeEach({ msw }) {
+    msw.use(...destroyingOnlyHandlers)
   },
 }

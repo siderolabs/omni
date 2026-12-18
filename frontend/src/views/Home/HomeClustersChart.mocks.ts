@@ -11,30 +11,42 @@ import {
   EphemeralNamespace,
 } from '@/api/resources'
 
-export const handlers = [
-  createWatchStreamHandler<ClusterStatusMetricsSpec>({
-    expectedOptions: {
-      namespace: EphemeralNamespace,
-      type: ClusterStatusMetricsType,
-      id: ClusterStatusMetricsID,
-    },
-    initialResources: [
-      {
-        spec: {
-          not_ready_count: 3,
-          phases: {
-            [ClusterStatusSpecPhase.DESTROYING]: 1,
-            [ClusterStatusSpecPhase.RUNNING]: 24,
-            [ClusterStatusSpecPhase.SCALING_DOWN]: 2,
-            [ClusterStatusSpecPhase.SCALING_UP]: 3,
+function createHandlers(spec: ClusterStatusMetricsSpec) {
+  return [
+    createWatchStreamHandler<ClusterStatusMetricsSpec>({
+      expectedOptions: {
+        namespace: EphemeralNamespace,
+        type: ClusterStatusMetricsType,
+        id: ClusterStatusMetricsID,
+      },
+      initialResources: [
+        {
+          spec,
+          metadata: {
+            namespace: EphemeralNamespace,
+            type: ClusterStatusMetricsType,
+            id: ClusterStatusMetricsID,
           },
         },
-        metadata: {
-          namespace: EphemeralNamespace,
-          type: ClusterStatusMetricsType,
-          id: ClusterStatusMetricsID,
-        },
-      },
-    ],
-  }).handler,
-]
+      ],
+    }).handler,
+  ]
+}
+
+export const handlers = createHandlers({
+  not_ready_count: 9,
+  running_not_ready_count: 3,
+  phases: {
+    [ClusterStatusSpecPhase.DESTROYING]: 1,
+    [ClusterStatusSpecPhase.RUNNING]: 24,
+    [ClusterStatusSpecPhase.SCALING_DOWN]: 2,
+    [ClusterStatusSpecPhase.SCALING_UP]: 3,
+  },
+})
+
+export const destroyingOnlyHandlers = createHandlers({
+  not_ready_count: 1,
+  phases: {
+    [ClusterStatusSpecPhase.DESTROYING]: 1,
+  },
+})

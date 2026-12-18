@@ -8194,11 +8194,14 @@ func (x *ClusterMetricsSpec) GetFeatures() map[string]uint32 {
 // ClusterStatusMetricsSpec provides aggregated state of the number of clusters in not ready phase.
 // and the number of clusters in each phase.
 type ClusterStatusMetricsSpec struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	NotReadyCount uint32                 `protobuf:"varint,1,opt,name=not_ready_count,json=notReadyCount,proto3" json:"not_ready_count,omitempty"`
-	Phases        map[int32]uint32       `protobuf:"bytes,2,rep,name=phases,proto3" json:"phases,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// NotReadyCount is the number of clusters that are not ready, in any phase.
+	NotReadyCount uint32           `protobuf:"varint,1,opt,name=not_ready_count,json=notReadyCount,proto3" json:"not_ready_count,omitempty"`
+	Phases        map[int32]uint32 `protobuf:"bytes,2,rep,name=phases,proto3" json:"phases,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	// RunningNotReadyCount is the number of clusters in the running phase that are not ready.
+	RunningNotReadyCount uint32 `protobuf:"varint,3,opt,name=running_not_ready_count,json=runningNotReadyCount,proto3" json:"running_not_ready_count,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *ClusterStatusMetricsSpec) Reset() {
@@ -8243,6 +8246,13 @@ func (x *ClusterStatusMetricsSpec) GetPhases() map[int32]uint32 {
 		return x.Phases
 	}
 	return nil
+}
+
+func (x *ClusterStatusMetricsSpec) GetRunningNotReadyCount() uint32 {
+	if x != nil {
+		return x.RunningNotReadyCount
+	}
+	return 0
 }
 
 // ClusterKubernetesNodesSpec describes the list of nodes in a Kubernetes cluster.
@@ -14239,10 +14249,11 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"\bfeatures\x18\x03 \x03(\v2'.specs.ClusterMetricsSpec.FeaturesEntryR\bfeatures\x1a;\n" +
 	"\rFeaturesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\rR\x05value:\x028\x01\"\xc2\x01\n" +
+	"\x05value\x18\x02 \x01(\rR\x05value:\x028\x01\"\xf9\x01\n" +
 	"\x18ClusterStatusMetricsSpec\x12&\n" +
 	"\x0fnot_ready_count\x18\x01 \x01(\rR\rnotReadyCount\x12C\n" +
-	"\x06phases\x18\x02 \x03(\v2+.specs.ClusterStatusMetricsSpec.PhasesEntryR\x06phases\x1a9\n" +
+	"\x06phases\x18\x02 \x03(\v2+.specs.ClusterStatusMetricsSpec.PhasesEntryR\x06phases\x125\n" +
+	"\x17running_not_ready_count\x18\x03 \x01(\rR\x14runningNotReadyCount\x1a9\n" +
 	"\vPhasesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x05R\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\rR\x05value:\x028\x01\"2\n" +

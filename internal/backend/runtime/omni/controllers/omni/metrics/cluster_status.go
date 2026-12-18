@@ -99,6 +99,10 @@ func (ctrl *ClusterStatusMetricsController) Run(ctx context.Context, r controlle
 
 			if !val.TypedSpec().Value.Ready {
 				res.TypedSpec().Value.NotReadyCount++
+
+				if phase == specs.ClusterStatusSpec_RUNNING {
+					res.TypedSpec().Value.RunningNotReadyCount++
+				}
 			}
 		}
 

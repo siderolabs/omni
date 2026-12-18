@@ -1702,8 +1702,11 @@ message ClusterMetricsSpec {
 // ClusterStatusMetricsSpec provides aggregated state of the number of clusters in not ready phase.
 // and the number of clusters in each phase.
 message ClusterStatusMetricsSpec {
+  // NotReadyCount is the number of clusters that are not ready, in any phase.
   uint32 not_ready_count = 1;
   map<int32, uint32> phases = 2;
+  // RunningNotReadyCount is the number of clusters in the running phase that are not ready.
+  uint32 running_not_ready_count = 3;
 }
 
 // ClusterKubernetesNodesSpec describes the list of nodes in a Kubernetes cluster.

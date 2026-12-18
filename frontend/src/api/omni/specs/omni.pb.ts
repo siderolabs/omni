@@ -1110,6 +1110,7 @@ export type ClusterMetricsSpec = {
 export type ClusterStatusMetricsSpec = {
   not_ready_count?: number
   phases?: {[key: number]: number}
+  running_not_ready_count?: number
 }
 
 export type ClusterKubernetesNodesSpec = {

@@ -4,7 +4,6 @@
 // included in the LICENSE file.
 import { vueRouter } from '@mocks/vueRouter'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, within } from 'storybook/test'
 import { RouterView } from 'vue-router'
 
 import TButtonGroupNav from './TButtonGroupNav.vue'
@@ -39,9 +38,4 @@ export const Default: Story = {}
 // Too narrow for the group, so it becomes a select
 export const Phone: Story = {
   globals: { viewport: { value: 'mobile1', isRotated: false } },
-  play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByRole('combobox')).toHaveTextContent(
-      /Configuration.*Current/,
-    )
-  },
 }

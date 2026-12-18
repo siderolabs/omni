@@ -29,24 +29,26 @@ const { data } = useResourceWatch<ClusterStatusMetricsSpec>({
 
 const items = computed(() => {
   const spec = data.value?.spec
+  const phases = spec?.phases
 
-  const notReadyCount = spec?.not_ready_count ?? 0
-  const runningCount = spec?.phases?.[ClusterStatusSpecPhase.RUNNING] ?? 0
+  const runningCount = phases?.[ClusterStatusSpecPhase.RUNNING] ?? 0
+  const runningNotReadyCount = spec?.running_not_ready_count ?? 0
 
   return [
     {
       label: 'Healthy',
-      value: Math.max(runningCount - notReadyCount, 0),
+      value: runningCount - runningNotReadyCount,
       color: 'var(--color-status-success-chart)',
     },
-    { label: 'Unhealthy', value: notReadyCount, color: 'var(--color-status-danger-chart)' },
+    { label: 'Unhealthy', value: runningNotReadyCount, color: 'var(--color-status-danger-chart)' },
     {
-      // Scaling and destroying share a colour in the status pill, so they share a segment here.
-      label: 'Scaling or destroying',
+      // Scaling, destroying and unknown share a colour in the status pill, so they share a segment here.
+      label: 'Scaling, destroying or unknown',
       value:
-        (spec?.phases?.[ClusterStatusSpecPhase.SCALING_UP] ?? 0) +
-        (spec?.phases?.[ClusterStatusSpecPhase.SCALING_DOWN] ?? 0) +
-        (spec?.phases?.[ClusterStatusSpecPhase.DESTROYING] ?? 0),
+        (phases?.[ClusterStatusSpecPhase.SCALING_UP] ?? 0) +
+        (phases?.[ClusterStatusSpecPhase.SCALING_DOWN] ?? 0) +
+        (phases?.[ClusterStatusSpecPhase.DESTROYING] ?? 0) +
+        (phases?.[ClusterStatusSpecPhase.UNKNOWN] ?? 0),
       color: 'var(--color-status-info-chart)',
     },
   ]

@@ -2717,6 +2717,7 @@ func (m *ClusterStatusMetricsSpec) CloneVT() *ClusterStatusMetricsSpec {
 	}
 	r := new(ClusterStatusMetricsSpec)
 	r.NotReadyCount = m.NotReadyCount
+	r.RunningNotReadyCount = m.RunningNotReadyCount
 	if rhs := m.Phases; rhs != nil {
 		tmpContainer := make(map[int32]uint32, len(rhs))
 		for k, v := range rhs {
@@ -7515,6 +7516,9 @@ func (this *ClusterStatusMetricsSpec) EqualVT(that *ClusterStatusMetricsSpec) bo
 		if vx != vy {
 			return false
 		}
+	}
+	if this.RunningNotReadyCount != that.RunningNotReadyCount {
+		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
@@ -16519,6 +16523,11 @@ func (m *ClusterStatusMetricsSpec) MarshalToSizedBufferVT(dAtA []byte) (int, err
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
+	if m.RunningNotReadyCount != 0 {
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(m.RunningNotReadyCount))
+		i--
+		dAtA[i] = 0x18
+	}
 	if len(m.Phases) > 0 {
 		for k := range m.Phases {
 			v := m.Phases[k]
@@ -22185,6 +22194,9 @@ func (m *ClusterStatusMetricsSpec) SizeVT() (n int) {
 			mapEntrySize := 1 + protohelpers.SizeOfVarint(uint64(k)) + 1 + protohelpers.SizeOfVarint(uint64(v))
 			n += mapEntrySize + 1 + protohelpers.SizeOfVarint(uint64(mapEntrySize))
 		}
+	}
+	if m.RunningNotReadyCount != 0 {
+		n += 1 + protohelpers.SizeOfVarint(uint64(m.RunningNotReadyCount))
 	}
 	n += len(m.unknownFields)
 	return n
@@ -43206,6 +43218,25 @@ func (m *ClusterStatusMetricsSpec) UnmarshalVT(dAtA []byte) error {
 			}
 			m.Phases[mapkey] = mapvalue
 			iNdEx = postIndex
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field RunningNotReadyCount", wireType)
+			}
+			m.RunningNotReadyCount = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.RunningNotReadyCount |= uint32(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := protohelpers.Skip(dAtA[iNdEx:])

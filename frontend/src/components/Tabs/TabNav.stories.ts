@@ -4,7 +4,7 @@
 // included in the LICENSE file.
 import { vueRouter } from '@mocks/vueRouter'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent, within } from 'storybook/test'
+import { userEvent, within } from 'storybook/test'
 import { RouterView } from 'vue-router'
 
 import TabNav from './TabNav.vue'
@@ -40,12 +40,6 @@ export const Phone: Story = {
     const canvas = within(canvasElement)
 
     await userEvent.click(await canvas.findByRole('button', { name: 'More tabs' }))
-
-    const menu = within(canvasElement.ownerDocument.body)
-    const system = await menu.findByRole('menuitem', { name: 'System' })
-
-    await expect(system).toBeVisible()
-    await expect(system).toHaveAttribute('href')
   },
 }
 

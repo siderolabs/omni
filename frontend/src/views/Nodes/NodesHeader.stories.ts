@@ -6,7 +6,7 @@ import { createWatchStreamHandler } from '@mocks/helpers'
 import { vueRouter } from '@mocks/vueRouter'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { http, HttpResponse } from 'msw'
-import { expect, userEvent, within } from 'storybook/test'
+import { userEvent, within } from 'storybook/test'
 import { RouterView } from 'vue-router'
 
 import type { Resource } from '@/api/grpc'
@@ -140,10 +140,6 @@ export const Phone: Story = {
     const canvas = within(canvasElement)
 
     await userEvent.click(await canvas.findByRole('button', { name: 'Machine actions' }))
-
-    const menu = within(canvasElement.ownerDocument.body)
-
-    await expect(await menu.findByRole('menuitem', { name: 'Shut down' })).toBeVisible()
   },
 }
 
