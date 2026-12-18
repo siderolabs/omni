@@ -22,10 +22,7 @@ import {
 import { JsonForms } from '@jsonforms/vue'
 import { vanillaRenderers } from '@jsonforms/vue-vanilla'
 import { type ErrorObject } from 'ajv'
-import { dump } from 'js-yaml'
 import { computed, ref, watch } from 'vue'
-
-import { ManagementService } from '@/api/omni/management/management.pb'
 
 import ArrayRenderer from './ArrayRenderer.vue'
 import BooleanRenderer from './BooleanRenderer.vue'
@@ -37,8 +34,7 @@ import IntegerRenderer from './IntegerRenderer.vue'
 import NumberRenderer from './NumberRenderer.vue'
 import StringRenderer from './StringRenderer.vue'
 import TimeControlRenderer from './TimeControlRenderer.vue'
-
-const errors = ref<ErrorObject[]>([])
+import { createValidator } from './validation'
 
 const onChange = (event: { data: Record<string, unknown>; errors: unknown }) => {
   modelValue.value = event.data
@@ -107,30 +103,10 @@ const renderSchema = () => {
   }
 }
 
-const updateErrors = async (data: unknown) => {
-  if (!jsonSchema) {
-    return
-  }
-
-  const response = await ManagementService.ValidateJSONSchema({
-    schema: jsonSchema,
-    data: dump(data),
-  })
-
-  errors.value =
-    response.errors?.map<ErrorObject>((item) => ({
-      // TODO: Required props for ErrorObject, but possible that this error feature is not working currently
-      keyword: '',
-      instancePath: '',
-      params: {},
-      schemaPath: item.schema_path!,
-      dataPath: item.data_path!,
-      message: item.cause,
-    })) ?? []
-}
-
 watch(() => jsonSchema, renderSchema, { immediate: true })
-watch(modelValue, updateErrors, { immediate: true })
+
+const validate = computed(() => schema.value && createValidator(schema.value))
+const errors = computed<ErrorObject[]>(() => validate.value?.(modelValue.value) ?? [])
 
 const uiSchema = computed(() => {
   if (!schema.value) {

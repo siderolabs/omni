@@ -6,28 +6,18 @@
 package grpc
 
 import (
-	"context"
 	"errors"
-	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 	pgpcrypto "github.com/ProtonMail/gopenpgp/v3/crypto"
-	"github.com/santhosh-tekuri/jsonschema/v6"
-	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 	authpb "github.com/siderolabs/go-api-signature/api/auth"
 	"github.com/siderolabs/go-api-signature/pkg/pgp"
 	"github.com/siderolabs/go-api-signature/pkg/plain"
-	"golang.org/x/text/language"
-	"golang.org/x/text/message"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/siderolabs/omni/client/api/omni/management"
 	"github.com/siderolabs/omni/client/api/omni/specs"
-	"github.com/siderolabs/omni/internal/pkg/auth"
-	omnijsonschema "github.com/siderolabs/omni/internal/pkg/jsonschema"
 )
 
 type publicKey struct {
@@ -125,84 +115,4 @@ func validatePGPPublicKey(armored []byte, opts ...pgp.ValidationOption) (publicK
 		expiration: expiration,
 		keyType:    specs.PublicKeySpec_PGP,
 	}, nil
-}
-
-const (
-	maxValidateSchemaSize = 1 << 20
-	maxValidateDataSize   = 4 << 20
-)
-
-func (s *managementServer) ValidateJSONSchema(ctx context.Context, request *management.ValidateJsonSchemaRequest) (*management.ValidateJsonSchemaResponse, error) {
-	if _, err := auth.CheckGRPC(ctx, auth.WithValidSignature(true)); err != nil {
-		return nil, err
-	}
-
-	if len(request.Schema) > maxValidateSchemaSize {
-		return nil, status.Errorf(codes.InvalidArgument, "json schema size %d exceeds maximum allowed size %d", len(request.Schema), maxValidateSchemaSize)
-	}
-
-	if len(request.Data) > maxValidateDataSize {
-		return nil, status.Errorf(codes.InvalidArgument, "json data size %d exceeds maximum allowed size %d", len(request.Data), maxValidateDataSize)
-	}
-
-	schema, err := omnijsonschema.Parse("untitled", request.Schema)
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
-	}
-
-	err = schema.Validate(request.Data)
-	if err != nil {
-		var validationError *jsonschema.ValidationError
-		if !errors.As(err, &validationError) {
-			return nil, status.Error(codes.InvalidArgument, err.Error())
-		}
-
-		res := &management.ValidateJsonSchemaResponse{}
-
-		res.Errors = handleValidationErrors(validationError)
-
-		return res, nil
-	}
-
-	return &management.ValidateJsonSchemaResponse{}, nil
-}
-
-// handleValidationErrors processes the validation errors and appends them to the response.
-func handleValidationErrors(validationError *jsonschema.ValidationError) []*management.ValidateJsonSchemaResponse_Error {
-	var res []*management.ValidateJsonSchemaResponse_Error
-
-	formatError := func(k jsonschema.ErrorKind) string {
-		p := message.NewPrinter(language.English)
-
-		return k.LocalizedString(p)
-	}
-
-	for _, nestedError := range validationError.Causes {
-		schemaPath := nestedError.SchemaURL
-		dataPath := "/" + strings.Join(nestedError.InstanceLocation, "/")
-
-		switch k := nestedError.ErrorKind.(type) {
-		case *kind.Required:
-			for _, path := range k.Missing {
-				res = append(res, &management.ValidateJsonSchemaResponse_Error{
-					SchemaPath: schemaPath,
-					Cause:      "property is required",
-					DataPath:   filepath.Join(dataPath, path),
-				})
-			}
-		default:
-			res = append(res, &management.ValidateJsonSchemaResponse_Error{
-				SchemaPath: schemaPath,
-				Cause:      formatError(k),
-				DataPath:   dataPath,
-			})
-		}
-
-		if len(nestedError.Causes) > 0 {
-			// Recursively process any nested errors (if any)
-			res = append(res, handleValidationErrors(nestedError)...)
-		}
-	}
-
-	return res
 }

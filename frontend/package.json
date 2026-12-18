@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@auth0/auth0-vue": "^2.15.0",
+    "@cfworker/json-schema": "^4.1.9",
     "@headlessui/vue": "^1.7.23",
     "@internationalized/date": "^3.12.4",
     "@jsonforms/vue": "^3.8.0",

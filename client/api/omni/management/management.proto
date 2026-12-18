@@ -372,23 +372,6 @@ message ReadAuditLogResponse {
   int64 id = 2;
 }
 
-message ValidateJsonSchemaRequest {
-  string data = 1;
-  string schema = 2;
-}
-
-message ValidateJsonSchemaResponse {
-  message Error {
-    repeated Error errors = 1;
-
-    string schema_path = 2;
-    string data_path = 3;
-    string cause = 4;
-  }
-
-  repeated Error errors = 1;
-}
-
 message MaintenanceUpgradeRequest {
   string machine_id = 1;
   string version = 2;
@@ -503,7 +486,6 @@ service ManagementService {
   rpc Omniconfig(google.protobuf.Empty) returns (OmniconfigResponse);
   rpc MachineLogs(MachineLogsRequest) returns (stream common.Data);
   rpc ValidateConfig(ValidateConfigRequest) returns (google.protobuf.Empty);
-  rpc ValidateJSONSchema(ValidateJsonSchemaRequest) returns (ValidateJsonSchemaResponse);
   rpc CreateServiceAccount(CreateServiceAccountRequest) returns (CreateServiceAccountResponse);
   rpc RenewServiceAccount(RenewServiceAccountRequest) returns (RenewServiceAccountResponse);
   rpc ListServiceAccounts(google.protobuf.Empty) returns (ListServiceAccountsResponse);

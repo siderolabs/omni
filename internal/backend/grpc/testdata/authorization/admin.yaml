@@ -81,5 +81,4 @@ Talosconfig:
 UpdateUser: allowed
 VEXDocument: allowed
 ValidateConfig: allowed
-ValidateJSONSchema: allowed
 VulnerabilityReport: allowed

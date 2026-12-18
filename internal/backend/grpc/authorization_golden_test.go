@@ -103,7 +103,6 @@ var rpcCalls = map[string][]rpcCall{
 		return &management.MachineLogsRequest{MachineId: id}
 	}),
 	"ValidateConfig":             once(&management.ValidateConfigRequest{Config: "machine: {}"}),
-	"ValidateJSONSchema":         once(&management.ValidateJsonSchemaRequest{Data: "{}", Schema: "{}"}),
 	"CreateServiceAccount":       once(&management.CreateServiceAccountRequest{Name: "test", Role: string(role.Reader), ArmoredPgpPublicKey: "invalid"}),
 	"RenewServiceAccount":        once(&management.RenewServiceAccountRequest{Name: "test", ArmoredPgpPublicKey: "invalid"}),
 	"ListServiceAccounts":        once(&emptypb.Empty{}),

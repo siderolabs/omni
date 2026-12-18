@@ -519,7 +519,7 @@ func (x MaintenanceLifecycleRequest_Operation) Number() protoreflect.EnumNumber 
 
 // Deprecated: Use MaintenanceLifecycleRequest_Operation.Descriptor instead.
 func (MaintenanceLifecycleRequest_Operation) EnumDescriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{32, 0}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{30, 0}
 }
 
 type KubeconfigResponse struct {
@@ -2369,102 +2369,6 @@ func (x *ReadAuditLogResponse) GetId() int64 {
 	return 0
 }
 
-type ValidateJsonSchemaRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Data          string                 `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
-	Schema        string                 `protobuf:"bytes,2,opt,name=schema,proto3" json:"schema,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ValidateJsonSchemaRequest) Reset() {
-	*x = ValidateJsonSchemaRequest{}
-	mi := &file_omni_management_management_proto_msgTypes[28]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ValidateJsonSchemaRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ValidateJsonSchemaRequest) ProtoMessage() {}
-
-func (x *ValidateJsonSchemaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[28]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ValidateJsonSchemaRequest.ProtoReflect.Descriptor instead.
-func (*ValidateJsonSchemaRequest) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{28}
-}
-
-func (x *ValidateJsonSchemaRequest) GetData() string {
-	if x != nil {
-		return x.Data
-	}
-	return ""
-}
-
-func (x *ValidateJsonSchemaRequest) GetSchema() string {
-	if x != nil {
-		return x.Schema
-	}
-	return ""
-}
-
-type ValidateJsonSchemaResponse struct {
-	state         protoimpl.MessageState              `protogen:"open.v1"`
-	Errors        []*ValidateJsonSchemaResponse_Error `protobuf:"bytes,1,rep,name=errors,proto3" json:"errors,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ValidateJsonSchemaResponse) Reset() {
-	*x = ValidateJsonSchemaResponse{}
-	mi := &file_omni_management_management_proto_msgTypes[29]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ValidateJsonSchemaResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ValidateJsonSchemaResponse) ProtoMessage() {}
-
-func (x *ValidateJsonSchemaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[29]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ValidateJsonSchemaResponse.ProtoReflect.Descriptor instead.
-func (*ValidateJsonSchemaResponse) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{29}
-}
-
-func (x *ValidateJsonSchemaResponse) GetErrors() []*ValidateJsonSchemaResponse_Error {
-	if x != nil {
-		return x.Errors
-	}
-	return nil
-}
-
 type MaintenanceUpgradeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	MachineId     string                 `protobuf:"bytes,1,opt,name=machine_id,json=machineId,proto3" json:"machine_id,omitempty"`
@@ -2475,7 +2379,7 @@ type MaintenanceUpgradeRequest struct {
 
 func (x *MaintenanceUpgradeRequest) Reset() {
 	*x = MaintenanceUpgradeRequest{}
-	mi := &file_omni_management_management_proto_msgTypes[30]
+	mi := &file_omni_management_management_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2487,7 +2391,7 @@ func (x *MaintenanceUpgradeRequest) String() string {
 func (*MaintenanceUpgradeRequest) ProtoMessage() {}
 
 func (x *MaintenanceUpgradeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[30]
+	mi := &file_omni_management_management_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2500,7 +2404,7 @@ func (x *MaintenanceUpgradeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MaintenanceUpgradeRequest.ProtoReflect.Descriptor instead.
 func (*MaintenanceUpgradeRequest) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{30}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *MaintenanceUpgradeRequest) GetMachineId() string {
@@ -2525,7 +2429,7 @@ type MaintenanceUpgradeResponse struct {
 
 func (x *MaintenanceUpgradeResponse) Reset() {
 	*x = MaintenanceUpgradeResponse{}
-	mi := &file_omni_management_management_proto_msgTypes[31]
+	mi := &file_omni_management_management_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2537,7 +2441,7 @@ func (x *MaintenanceUpgradeResponse) String() string {
 func (*MaintenanceUpgradeResponse) ProtoMessage() {}
 
 func (x *MaintenanceUpgradeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[31]
+	mi := &file_omni_management_management_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2550,7 +2454,7 @@ func (x *MaintenanceUpgradeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MaintenanceUpgradeResponse.ProtoReflect.Descriptor instead.
 func (*MaintenanceUpgradeResponse) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{31}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{29}
 }
 
 type MaintenanceLifecycleRequest struct {
@@ -2568,7 +2472,7 @@ type MaintenanceLifecycleRequest struct {
 
 func (x *MaintenanceLifecycleRequest) Reset() {
 	*x = MaintenanceLifecycleRequest{}
-	mi := &file_omni_management_management_proto_msgTypes[32]
+	mi := &file_omni_management_management_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2580,7 +2484,7 @@ func (x *MaintenanceLifecycleRequest) String() string {
 func (*MaintenanceLifecycleRequest) ProtoMessage() {}
 
 func (x *MaintenanceLifecycleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[32]
+	mi := &file_omni_management_management_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2593,7 +2497,7 @@ func (x *MaintenanceLifecycleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MaintenanceLifecycleRequest.ProtoReflect.Descriptor instead.
 func (*MaintenanceLifecycleRequest) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{32}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *MaintenanceLifecycleRequest) GetMachineId() string {
@@ -2634,7 +2538,7 @@ type MaintenanceLifecycleResponse struct {
 
 func (x *MaintenanceLifecycleResponse) Reset() {
 	*x = MaintenanceLifecycleResponse{}
-	mi := &file_omni_management_management_proto_msgTypes[33]
+	mi := &file_omni_management_management_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2646,7 +2550,7 @@ func (x *MaintenanceLifecycleResponse) String() string {
 func (*MaintenanceLifecycleResponse) ProtoMessage() {}
 
 func (x *MaintenanceLifecycleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[33]
+	mi := &file_omni_management_management_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2659,7 +2563,7 @@ func (x *MaintenanceLifecycleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MaintenanceLifecycleResponse.ProtoReflect.Descriptor instead.
 func (*MaintenanceLifecycleResponse) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{33}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *MaintenanceLifecycleResponse) GetMessage() string {
@@ -2683,7 +2587,7 @@ type GetMachineJoinConfigRequest struct {
 
 func (x *GetMachineJoinConfigRequest) Reset() {
 	*x = GetMachineJoinConfigRequest{}
-	mi := &file_omni_management_management_proto_msgTypes[34]
+	mi := &file_omni_management_management_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2695,7 +2599,7 @@ func (x *GetMachineJoinConfigRequest) String() string {
 func (*GetMachineJoinConfigRequest) ProtoMessage() {}
 
 func (x *GetMachineJoinConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[34]
+	mi := &file_omni_management_management_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2708,7 +2612,7 @@ func (x *GetMachineJoinConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMachineJoinConfigRequest.ProtoReflect.Descriptor instead.
 func (*GetMachineJoinConfigRequest) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{34}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetMachineJoinConfigRequest) GetUseGrpcTunnel() bool {
@@ -2742,7 +2646,7 @@ type GetMachineJoinConfigResponse struct {
 
 func (x *GetMachineJoinConfigResponse) Reset() {
 	*x = GetMachineJoinConfigResponse{}
-	mi := &file_omni_management_management_proto_msgTypes[35]
+	mi := &file_omni_management_management_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2754,7 +2658,7 @@ func (x *GetMachineJoinConfigResponse) String() string {
 func (*GetMachineJoinConfigResponse) ProtoMessage() {}
 
 func (x *GetMachineJoinConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[35]
+	mi := &file_omni_management_management_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2767,7 +2671,7 @@ func (x *GetMachineJoinConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMachineJoinConfigResponse.ProtoReflect.Descriptor instead.
 func (*GetMachineJoinConfigResponse) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{35}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetMachineJoinConfigResponse) GetKernelArgs() []string {
@@ -2793,7 +2697,7 @@ type GenJoinTokenResponse struct {
 
 func (x *GenJoinTokenResponse) Reset() {
 	*x = GenJoinTokenResponse{}
-	mi := &file_omni_management_management_proto_msgTypes[36]
+	mi := &file_omni_management_management_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2805,7 +2709,7 @@ func (x *GenJoinTokenResponse) String() string {
 func (*GenJoinTokenResponse) ProtoMessage() {}
 
 func (x *GenJoinTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[36]
+	mi := &file_omni_management_management_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2818,7 +2722,7 @@ func (x *GenJoinTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenJoinTokenResponse.ProtoReflect.Descriptor instead.
 func (*GenJoinTokenResponse) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{36}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *GenJoinTokenResponse) GetToken() string {
@@ -2838,7 +2742,7 @@ type CreateJoinTokenRequest struct {
 
 func (x *CreateJoinTokenRequest) Reset() {
 	*x = CreateJoinTokenRequest{}
-	mi := &file_omni_management_management_proto_msgTypes[37]
+	mi := &file_omni_management_management_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2850,7 +2754,7 @@ func (x *CreateJoinTokenRequest) String() string {
 func (*CreateJoinTokenRequest) ProtoMessage() {}
 
 func (x *CreateJoinTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[37]
+	mi := &file_omni_management_management_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2863,7 +2767,7 @@ func (x *CreateJoinTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateJoinTokenRequest.ProtoReflect.Descriptor instead.
 func (*CreateJoinTokenRequest) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{37}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *CreateJoinTokenRequest) GetName() string {
@@ -2889,7 +2793,7 @@ type CreateJoinTokenResponse struct {
 
 func (x *CreateJoinTokenResponse) Reset() {
 	*x = CreateJoinTokenResponse{}
-	mi := &file_omni_management_management_proto_msgTypes[38]
+	mi := &file_omni_management_management_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2901,7 +2805,7 @@ func (x *CreateJoinTokenResponse) String() string {
 func (*CreateJoinTokenResponse) ProtoMessage() {}
 
 func (x *CreateJoinTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[38]
+	mi := &file_omni_management_management_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2914,7 +2818,7 @@ func (x *CreateJoinTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateJoinTokenResponse.ProtoReflect.Descriptor instead.
 func (*CreateJoinTokenResponse) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{38}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *CreateJoinTokenResponse) GetId() string {
@@ -2933,7 +2837,7 @@ type ResetNodeUniqueTokenRequest struct {
 
 func (x *ResetNodeUniqueTokenRequest) Reset() {
 	*x = ResetNodeUniqueTokenRequest{}
-	mi := &file_omni_management_management_proto_msgTypes[39]
+	mi := &file_omni_management_management_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2945,7 +2849,7 @@ func (x *ResetNodeUniqueTokenRequest) String() string {
 func (*ResetNodeUniqueTokenRequest) ProtoMessage() {}
 
 func (x *ResetNodeUniqueTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[39]
+	mi := &file_omni_management_management_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2958,7 +2862,7 @@ func (x *ResetNodeUniqueTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetNodeUniqueTokenRequest.ProtoReflect.Descriptor instead.
 func (*ResetNodeUniqueTokenRequest) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{39}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ResetNodeUniqueTokenRequest) GetId() string {
@@ -2976,7 +2880,7 @@ type ResetNodeUniqueTokenResponse struct {
 
 func (x *ResetNodeUniqueTokenResponse) Reset() {
 	*x = ResetNodeUniqueTokenResponse{}
-	mi := &file_omni_management_management_proto_msgTypes[40]
+	mi := &file_omni_management_management_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2988,7 +2892,7 @@ func (x *ResetNodeUniqueTokenResponse) String() string {
 func (*ResetNodeUniqueTokenResponse) ProtoMessage() {}
 
 func (x *ResetNodeUniqueTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[40]
+	mi := &file_omni_management_management_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3001,7 +2905,7 @@ func (x *ResetNodeUniqueTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetNodeUniqueTokenResponse.ProtoReflect.Descriptor instead.
 func (*ResetNodeUniqueTokenResponse) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{40}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{38}
 }
 
 type CreateUserRequest struct {
@@ -3014,7 +2918,7 @@ type CreateUserRequest struct {
 
 func (x *CreateUserRequest) Reset() {
 	*x = CreateUserRequest{}
-	mi := &file_omni_management_management_proto_msgTypes[41]
+	mi := &file_omni_management_management_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3026,7 +2930,7 @@ func (x *CreateUserRequest) String() string {
 func (*CreateUserRequest) ProtoMessage() {}
 
 func (x *CreateUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[41]
+	mi := &file_omni_management_management_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3039,7 +2943,7 @@ func (x *CreateUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateUserRequest.ProtoReflect.Descriptor instead.
 func (*CreateUserRequest) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{41}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *CreateUserRequest) GetEmail() string {
@@ -3065,7 +2969,7 @@ type CreateUserResponse struct {
 
 func (x *CreateUserResponse) Reset() {
 	*x = CreateUserResponse{}
-	mi := &file_omni_management_management_proto_msgTypes[42]
+	mi := &file_omni_management_management_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3077,7 +2981,7 @@ func (x *CreateUserResponse) String() string {
 func (*CreateUserResponse) ProtoMessage() {}
 
 func (x *CreateUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[42]
+	mi := &file_omni_management_management_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3090,7 +2994,7 @@ func (x *CreateUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateUserResponse.ProtoReflect.Descriptor instead.
 func (*CreateUserResponse) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{42}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *CreateUserResponse) GetUserId() string {
@@ -3110,7 +3014,7 @@ type UpdateUserRequest struct {
 
 func (x *UpdateUserRequest) Reset() {
 	*x = UpdateUserRequest{}
-	mi := &file_omni_management_management_proto_msgTypes[43]
+	mi := &file_omni_management_management_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3122,7 +3026,7 @@ func (x *UpdateUserRequest) String() string {
 func (*UpdateUserRequest) ProtoMessage() {}
 
 func (x *UpdateUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[43]
+	mi := &file_omni_management_management_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3135,7 +3039,7 @@ func (x *UpdateUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateUserRequest.ProtoReflect.Descriptor instead.
 func (*UpdateUserRequest) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{43}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *UpdateUserRequest) GetEmail() string {
@@ -3161,7 +3065,7 @@ type DestroyUserRequest struct {
 
 func (x *DestroyUserRequest) Reset() {
 	*x = DestroyUserRequest{}
-	mi := &file_omni_management_management_proto_msgTypes[44]
+	mi := &file_omni_management_management_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3173,7 +3077,7 @@ func (x *DestroyUserRequest) String() string {
 func (*DestroyUserRequest) ProtoMessage() {}
 
 func (x *DestroyUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[44]
+	mi := &file_omni_management_management_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3186,7 +3090,7 @@ func (x *DestroyUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DestroyUserRequest.ProtoReflect.Descriptor instead.
 func (*DestroyUserRequest) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{44}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *DestroyUserRequest) GetEmail() string {
@@ -3206,7 +3110,7 @@ type MachinePowerOffRequest struct {
 
 func (x *MachinePowerOffRequest) Reset() {
 	*x = MachinePowerOffRequest{}
-	mi := &file_omni_management_management_proto_msgTypes[45]
+	mi := &file_omni_management_management_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3218,7 +3122,7 @@ func (x *MachinePowerOffRequest) String() string {
 func (*MachinePowerOffRequest) ProtoMessage() {}
 
 func (x *MachinePowerOffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[45]
+	mi := &file_omni_management_management_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3231,7 +3135,7 @@ func (x *MachinePowerOffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MachinePowerOffRequest.ProtoReflect.Descriptor instead.
 func (*MachinePowerOffRequest) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{45}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *MachinePowerOffRequest) GetMachineId() string {
@@ -3249,7 +3153,7 @@ type MachinePowerOffResponse struct {
 
 func (x *MachinePowerOffResponse) Reset() {
 	*x = MachinePowerOffResponse{}
-	mi := &file_omni_management_management_proto_msgTypes[46]
+	mi := &file_omni_management_management_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3261,7 +3165,7 @@ func (x *MachinePowerOffResponse) String() string {
 func (*MachinePowerOffResponse) ProtoMessage() {}
 
 func (x *MachinePowerOffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[46]
+	mi := &file_omni_management_management_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3274,7 +3178,7 @@ func (x *MachinePowerOffResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MachinePowerOffResponse.ProtoReflect.Descriptor instead.
 func (*MachinePowerOffResponse) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{46}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{44}
 }
 
 type MachinePowerOnRequest struct {
@@ -3287,7 +3191,7 @@ type MachinePowerOnRequest struct {
 
 func (x *MachinePowerOnRequest) Reset() {
 	*x = MachinePowerOnRequest{}
-	mi := &file_omni_management_management_proto_msgTypes[47]
+	mi := &file_omni_management_management_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3299,7 +3203,7 @@ func (x *MachinePowerOnRequest) String() string {
 func (*MachinePowerOnRequest) ProtoMessage() {}
 
 func (x *MachinePowerOnRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[47]
+	mi := &file_omni_management_management_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3312,7 +3216,7 @@ func (x *MachinePowerOnRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MachinePowerOnRequest.ProtoReflect.Descriptor instead.
 func (*MachinePowerOnRequest) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{47}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *MachinePowerOnRequest) GetMachineId() string {
@@ -3330,7 +3234,7 @@ type MachinePowerOnResponse struct {
 
 func (x *MachinePowerOnResponse) Reset() {
 	*x = MachinePowerOnResponse{}
-	mi := &file_omni_management_management_proto_msgTypes[48]
+	mi := &file_omni_management_management_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3342,7 +3246,7 @@ func (x *MachinePowerOnResponse) String() string {
 func (*MachinePowerOnResponse) ProtoMessage() {}
 
 func (x *MachinePowerOnResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[48]
+	mi := &file_omni_management_management_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3355,7 +3259,7 @@ func (x *MachinePowerOnResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MachinePowerOnResponse.ProtoReflect.Descriptor instead.
 func (*MachinePowerOnResponse) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{48}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{46}
 }
 
 type ListUsersResponse struct {
@@ -3367,7 +3271,7 @@ type ListUsersResponse struct {
 
 func (x *ListUsersResponse) Reset() {
 	*x = ListUsersResponse{}
-	mi := &file_omni_management_management_proto_msgTypes[49]
+	mi := &file_omni_management_management_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3379,7 +3283,7 @@ func (x *ListUsersResponse) String() string {
 func (*ListUsersResponse) ProtoMessage() {}
 
 func (x *ListUsersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[49]
+	mi := &file_omni_management_management_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3392,7 +3296,7 @@ func (x *ListUsersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsersResponse.ProtoReflect.Descriptor instead.
 func (*ListUsersResponse) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{49}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ListUsersResponse) GetUsers() []*ListUsersResponse_User {
@@ -3414,7 +3318,7 @@ type ListServiceAccountsResponse_ServiceAccount struct {
 
 func (x *ListServiceAccountsResponse_ServiceAccount) Reset() {
 	*x = ListServiceAccountsResponse_ServiceAccount{}
-	mi := &file_omni_management_management_proto_msgTypes[50]
+	mi := &file_omni_management_management_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3426,7 +3330,7 @@ func (x *ListServiceAccountsResponse_ServiceAccount) String() string {
 func (*ListServiceAccountsResponse_ServiceAccount) ProtoMessage() {}
 
 func (x *ListServiceAccountsResponse_ServiceAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[50]
+	mi := &file_omni_management_management_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3483,7 +3387,7 @@ type ListServiceAccountsResponse_ServiceAccount_PgpPublicKey struct {
 
 func (x *ListServiceAccountsResponse_ServiceAccount_PgpPublicKey) Reset() {
 	*x = ListServiceAccountsResponse_ServiceAccount_PgpPublicKey{}
-	mi := &file_omni_management_management_proto_msgTypes[51]
+	mi := &file_omni_management_management_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3495,7 +3399,7 @@ func (x *ListServiceAccountsResponse_ServiceAccount_PgpPublicKey) String() strin
 func (*ListServiceAccountsResponse_ServiceAccount_PgpPublicKey) ProtoMessage() {}
 
 func (x *ListServiceAccountsResponse_ServiceAccount_PgpPublicKey) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[51]
+	mi := &file_omni_management_management_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3557,7 +3461,7 @@ type CreateSchematicRequest_Overlay struct {
 
 func (x *CreateSchematicRequest_Overlay) Reset() {
 	*x = CreateSchematicRequest_Overlay{}
-	mi := &file_omni_management_management_proto_msgTypes[52]
+	mi := &file_omni_management_management_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3569,7 +3473,7 @@ func (x *CreateSchematicRequest_Overlay) String() string {
 func (*CreateSchematicRequest_Overlay) ProtoMessage() {}
 
 func (x *CreateSchematicRequest_Overlay) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[52]
+	mi := &file_omni_management_management_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3619,7 +3523,7 @@ type GetSupportBundleResponse_Progress struct {
 
 func (x *GetSupportBundleResponse_Progress) Reset() {
 	*x = GetSupportBundleResponse_Progress{}
-	mi := &file_omni_management_management_proto_msgTypes[55]
+	mi := &file_omni_management_management_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3631,7 +3535,7 @@ func (x *GetSupportBundleResponse_Progress) String() string {
 func (*GetSupportBundleResponse_Progress) ProtoMessage() {}
 
 func (x *GetSupportBundleResponse_Progress) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[55]
+	mi := &file_omni_management_management_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3682,74 +3586,6 @@ func (x *GetSupportBundleResponse_Progress) GetValue() int32 {
 	return 0
 }
 
-type ValidateJsonSchemaResponse_Error struct {
-	state         protoimpl.MessageState              `protogen:"open.v1"`
-	Errors        []*ValidateJsonSchemaResponse_Error `protobuf:"bytes,1,rep,name=errors,proto3" json:"errors,omitempty"`
-	SchemaPath    string                              `protobuf:"bytes,2,opt,name=schema_path,json=schemaPath,proto3" json:"schema_path,omitempty"`
-	DataPath      string                              `protobuf:"bytes,3,opt,name=data_path,json=dataPath,proto3" json:"data_path,omitempty"`
-	Cause         string                              `protobuf:"bytes,4,opt,name=cause,proto3" json:"cause,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ValidateJsonSchemaResponse_Error) Reset() {
-	*x = ValidateJsonSchemaResponse_Error{}
-	mi := &file_omni_management_management_proto_msgTypes[56]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ValidateJsonSchemaResponse_Error) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ValidateJsonSchemaResponse_Error) ProtoMessage() {}
-
-func (x *ValidateJsonSchemaResponse_Error) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[56]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ValidateJsonSchemaResponse_Error.ProtoReflect.Descriptor instead.
-func (*ValidateJsonSchemaResponse_Error) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{29, 0}
-}
-
-func (x *ValidateJsonSchemaResponse_Error) GetErrors() []*ValidateJsonSchemaResponse_Error {
-	if x != nil {
-		return x.Errors
-	}
-	return nil
-}
-
-func (x *ValidateJsonSchemaResponse_Error) GetSchemaPath() string {
-	if x != nil {
-		return x.SchemaPath
-	}
-	return ""
-}
-
-func (x *ValidateJsonSchemaResponse_Error) GetDataPath() string {
-	if x != nil {
-		return x.DataPath
-	}
-	return ""
-}
-
-func (x *ValidateJsonSchemaResponse_Error) GetCause() string {
-	if x != nil {
-		return x.Cause
-	}
-	return ""
-}
-
 type ListUsersResponse_User struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -3763,7 +3599,7 @@ type ListUsersResponse_User struct {
 
 func (x *ListUsersResponse_User) Reset() {
 	*x = ListUsersResponse_User{}
-	mi := &file_omni_management_management_proto_msgTypes[58]
+	mi := &file_omni_management_management_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3775,7 +3611,7 @@ func (x *ListUsersResponse_User) String() string {
 func (*ListUsersResponse_User) ProtoMessage() {}
 
 func (x *ListUsersResponse_User) ProtoReflect() protoreflect.Message {
-	mi := &file_omni_management_management_proto_msgTypes[58]
+	mi := &file_omni_management_management_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3788,7 +3624,7 @@ func (x *ListUsersResponse_User) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsersResponse_User.ProtoReflect.Descriptor instead.
 func (*ListUsersResponse_User) Descriptor() ([]byte, []int) {
-	return file_omni_management_management_proto_rawDescGZIP(), []int{49, 0}
+	return file_omni_management_management_proto_rawDescGZIP(), []int{47, 0}
 }
 
 func (x *ListUsersResponse_User) GetId() string {
@@ -4029,18 +3865,7 @@ const file_omni_management_management_proto_rawDesc = "" +
 	"\tclient_ip\x18\x0e \x01(\tR\bclientIp\"C\n" +
 	"\x14ReadAuditLogResponse\x12\x1b\n" +
 	"\taudit_log\x18\x01 \x01(\fR\bauditLog\x12\x0e\n" +
-	"\x02id\x18\x02 \x01(\x03R\x02id\"G\n" +
-	"\x19ValidateJsonSchemaRequest\x12\x12\n" +
-	"\x04data\x18\x01 \x01(\tR\x04data\x12\x16\n" +
-	"\x06schema\x18\x02 \x01(\tR\x06schema\"\x86\x02\n" +
-	"\x1aValidateJsonSchemaResponse\x12D\n" +
-	"\x06errors\x18\x01 \x03(\v2,.management.ValidateJsonSchemaResponse.ErrorR\x06errors\x1a\xa1\x01\n" +
-	"\x05Error\x12D\n" +
-	"\x06errors\x18\x01 \x03(\v2,.management.ValidateJsonSchemaResponse.ErrorR\x06errors\x12\x1f\n" +
-	"\vschema_path\x18\x02 \x01(\tR\n" +
-	"schemaPath\x12\x1b\n" +
-	"\tdata_path\x18\x03 \x01(\tR\bdataPath\x12\x14\n" +
-	"\x05cause\x18\x04 \x01(\tR\x05cause\"T\n" +
+	"\x02id\x18\x02 \x01(\x03R\x02id\"T\n" +
 	"\x19MaintenanceUpgradeRequest\x12\x1d\n" +
 	"\n" +
 	"machine_id\x18\x01 \x01(\tR\tmachineId\x12\x18\n" +
@@ -4142,7 +3967,7 @@ const file_omni_management_management_proto_rawDesc = "" +
 	"\x12AuditLogOrderByDir\x12&\n" +
 	"\"AUDIT_LOG_ORDER_BY_DIR_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aAUDIT_LOG_ORDER_BY_DIR_ASC\x10\x01\x12\x1f\n" +
-	"\x1bAUDIT_LOG_ORDER_BY_DIR_DESC\x10\x022\xfd\x14\n" +
+	"\x1bAUDIT_LOG_ORDER_BY_DIR_DESC\x10\x022\x98\x14\n" +
 	"\x11ManagementService\x12K\n" +
 	"\n" +
 	"Kubeconfig\x12\x1d.management.KubeconfigRequest\x1a\x1e.management.KubeconfigResponse\x12N\n" +
@@ -4150,8 +3975,7 @@ const file_omni_management_management_proto_rawDesc = "" +
 	"\n" +
 	"Omniconfig\x12\x16.google.protobuf.Empty\x1a\x1e.management.OmniconfigResponse\x12=\n" +
 	"\vMachineLogs\x12\x1e.management.MachineLogsRequest\x1a\f.common.Data0\x01\x12K\n" +
-	"\x0eValidateConfig\x12!.management.ValidateConfigRequest\x1a\x16.google.protobuf.Empty\x12c\n" +
-	"\x12ValidateJSONSchema\x12%.management.ValidateJsonSchemaRequest\x1a&.management.ValidateJsonSchemaResponse\x12i\n" +
+	"\x0eValidateConfig\x12!.management.ValidateConfigRequest\x1a\x16.google.protobuf.Empty\x12i\n" +
 	"\x14CreateServiceAccount\x12'.management.CreateServiceAccountRequest\x1a(.management.CreateServiceAccountResponse\x12f\n" +
 	"\x13RenewServiceAccount\x12&.management.RenewServiceAccountRequest\x1a'.management.RenewServiceAccountResponse\x12V\n" +
 	"\x13ListServiceAccounts\x12\x16.google.protobuf.Empty\x1a'.management.ListServiceAccountsResponse\x12Y\n" +
@@ -4191,7 +4015,7 @@ func file_omni_management_management_proto_rawDescGZIP() []byte {
 }
 
 var file_omni_management_management_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_omni_management_management_proto_msgTypes = make([]protoimpl.MessageInfo, 60)
+var file_omni_management_management_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
 var file_omni_management_management_proto_goTypes = []any{
 	(SchematicBootloader)(0),                                        // 0: management.SchematicBootloader
 	(AuditLogEventType)(0),                                          // 1: management.AuditLogEventType
@@ -4230,136 +4054,129 @@ var file_omni_management_management_proto_goTypes = []any{
 	(*GetSupportBundleResponse)(nil),                                // 34: management.GetSupportBundleResponse
 	(*ReadAuditLogRequest)(nil),                                     // 35: management.ReadAuditLogRequest
 	(*ReadAuditLogResponse)(nil),                                    // 36: management.ReadAuditLogResponse
-	(*ValidateJsonSchemaRequest)(nil),                               // 37: management.ValidateJsonSchemaRequest
-	(*ValidateJsonSchemaResponse)(nil),                              // 38: management.ValidateJsonSchemaResponse
-	(*MaintenanceUpgradeRequest)(nil),                               // 39: management.MaintenanceUpgradeRequest
-	(*MaintenanceUpgradeResponse)(nil),                              // 40: management.MaintenanceUpgradeResponse
-	(*MaintenanceLifecycleRequest)(nil),                             // 41: management.MaintenanceLifecycleRequest
-	(*MaintenanceLifecycleResponse)(nil),                            // 42: management.MaintenanceLifecycleResponse
-	(*GetMachineJoinConfigRequest)(nil),                             // 43: management.GetMachineJoinConfigRequest
-	(*GetMachineJoinConfigResponse)(nil),                            // 44: management.GetMachineJoinConfigResponse
-	(*GenJoinTokenResponse)(nil),                                    // 45: management.GenJoinTokenResponse
-	(*CreateJoinTokenRequest)(nil),                                  // 46: management.CreateJoinTokenRequest
-	(*CreateJoinTokenResponse)(nil),                                 // 47: management.CreateJoinTokenResponse
-	(*ResetNodeUniqueTokenRequest)(nil),                             // 48: management.ResetNodeUniqueTokenRequest
-	(*ResetNodeUniqueTokenResponse)(nil),                            // 49: management.ResetNodeUniqueTokenResponse
-	(*CreateUserRequest)(nil),                                       // 50: management.CreateUserRequest
-	(*CreateUserResponse)(nil),                                      // 51: management.CreateUserResponse
-	(*UpdateUserRequest)(nil),                                       // 52: management.UpdateUserRequest
-	(*DestroyUserRequest)(nil),                                      // 53: management.DestroyUserRequest
-	(*MachinePowerOffRequest)(nil),                                  // 54: management.MachinePowerOffRequest
-	(*MachinePowerOffResponse)(nil),                                 // 55: management.MachinePowerOffResponse
-	(*MachinePowerOnRequest)(nil),                                   // 56: management.MachinePowerOnRequest
-	(*MachinePowerOnResponse)(nil),                                  // 57: management.MachinePowerOnResponse
-	(*ListUsersResponse)(nil),                                       // 58: management.ListUsersResponse
-	(*ListServiceAccountsResponse_ServiceAccount)(nil),              // 59: management.ListServiceAccountsResponse.ServiceAccount
-	(*ListServiceAccountsResponse_ServiceAccount_PgpPublicKey)(nil), // 60: management.ListServiceAccountsResponse.ServiceAccount.PgpPublicKey
-	(*CreateSchematicRequest_Overlay)(nil),                          // 61: management.CreateSchematicRequest.Overlay
-	nil,                                                             // 62: management.CreateSchematicRequest.MetaValuesEntry
-	nil,                                                             // 63: management.InstallationMediaURLResponse.HeadersEntry
-	(*GetSupportBundleResponse_Progress)(nil),                       // 64: management.GetSupportBundleResponse.Progress
-	(*ValidateJsonSchemaResponse_Error)(nil),                        // 65: management.ValidateJsonSchemaResponse.Error
-	nil,                                                             // 66: management.GetMachineJoinConfigRequest.MachineLabelsEntry
-	(*ListUsersResponse_User)(nil),                                  // 67: management.ListUsersResponse.User
-	nil,                                                             // 68: management.ListUsersResponse.User.SamlLabelsEntry
-	(*durationpb.Duration)(nil),                                     // 69: google.protobuf.Duration
-	(*timestamppb.Timestamp)(nil),                                   // 70: google.protobuf.Timestamp
-	(*emptypb.Empty)(nil),                                           // 71: google.protobuf.Empty
-	(*common.Data)(nil),                                             // 72: common.Data
+	(*MaintenanceUpgradeRequest)(nil),                               // 37: management.MaintenanceUpgradeRequest
+	(*MaintenanceUpgradeResponse)(nil),                              // 38: management.MaintenanceUpgradeResponse
+	(*MaintenanceLifecycleRequest)(nil),                             // 39: management.MaintenanceLifecycleRequest
+	(*MaintenanceLifecycleResponse)(nil),                            // 40: management.MaintenanceLifecycleResponse
+	(*GetMachineJoinConfigRequest)(nil),                             // 41: management.GetMachineJoinConfigRequest
+	(*GetMachineJoinConfigResponse)(nil),                            // 42: management.GetMachineJoinConfigResponse
+	(*GenJoinTokenResponse)(nil),                                    // 43: management.GenJoinTokenResponse
+	(*CreateJoinTokenRequest)(nil),                                  // 44: management.CreateJoinTokenRequest
+	(*CreateJoinTokenResponse)(nil),                                 // 45: management.CreateJoinTokenResponse
+	(*ResetNodeUniqueTokenRequest)(nil),                             // 46: management.ResetNodeUniqueTokenRequest
+	(*ResetNodeUniqueTokenResponse)(nil),                            // 47: management.ResetNodeUniqueTokenResponse
+	(*CreateUserRequest)(nil),                                       // 48: management.CreateUserRequest
+	(*CreateUserResponse)(nil),                                      // 49: management.CreateUserResponse
+	(*UpdateUserRequest)(nil),                                       // 50: management.UpdateUserRequest
+	(*DestroyUserRequest)(nil),                                      // 51: management.DestroyUserRequest
+	(*MachinePowerOffRequest)(nil),                                  // 52: management.MachinePowerOffRequest
+	(*MachinePowerOffResponse)(nil),                                 // 53: management.MachinePowerOffResponse
+	(*MachinePowerOnRequest)(nil),                                   // 54: management.MachinePowerOnRequest
+	(*MachinePowerOnResponse)(nil),                                  // 55: management.MachinePowerOnResponse
+	(*ListUsersResponse)(nil),                                       // 56: management.ListUsersResponse
+	(*ListServiceAccountsResponse_ServiceAccount)(nil),              // 57: management.ListServiceAccountsResponse.ServiceAccount
+	(*ListServiceAccountsResponse_ServiceAccount_PgpPublicKey)(nil), // 58: management.ListServiceAccountsResponse.ServiceAccount.PgpPublicKey
+	(*CreateSchematicRequest_Overlay)(nil),                          // 59: management.CreateSchematicRequest.Overlay
+	nil,                                                             // 60: management.CreateSchematicRequest.MetaValuesEntry
+	nil,                                                             // 61: management.InstallationMediaURLResponse.HeadersEntry
+	(*GetSupportBundleResponse_Progress)(nil),                       // 62: management.GetSupportBundleResponse.Progress
+	nil,                            // 63: management.GetMachineJoinConfigRequest.MachineLabelsEntry
+	(*ListUsersResponse_User)(nil), // 64: management.ListUsersResponse.User
+	nil,                            // 65: management.ListUsersResponse.User.SamlLabelsEntry
+	(*durationpb.Duration)(nil),    // 66: google.protobuf.Duration
+	(*timestamppb.Timestamp)(nil),  // 67: google.protobuf.Timestamp
+	(*emptypb.Empty)(nil),          // 68: google.protobuf.Empty
+	(*common.Data)(nil),            // 69: common.Data
 }
 var file_omni_management_management_proto_depIdxs = []int32{
-	59, // 0: management.ListServiceAccountsResponse.service_accounts:type_name -> management.ListServiceAccountsResponse.ServiceAccount
-	69, // 1: management.KubeconfigRequest.service_account_ttl:type_name -> google.protobuf.Duration
+	57, // 0: management.ListServiceAccountsResponse.service_accounts:type_name -> management.ListServiceAccountsResponse.ServiceAccount
+	66, // 1: management.KubeconfigRequest.service_account_ttl:type_name -> google.protobuf.Duration
 	4,  // 2: management.KubernetesSSAOptions.inventory_policy:type_name -> management.KubernetesSSAOptions.InventoryPolicy
-	69, // 3: management.KubernetesSSAOptions.reconcile_timeout:type_name -> google.protobuf.Duration
+	66, // 3: management.KubernetesSSAOptions.reconcile_timeout:type_name -> google.protobuf.Duration
 	25, // 4: management.KubernetesSyncManifestRequest.ssa:type_name -> management.KubernetesSSAOptions
 	5,  // 5: management.KubernetesSyncManifestResponse.response_type:type_name -> management.KubernetesSyncManifestResponse.ResponseType
-	62, // 6: management.CreateSchematicRequest.meta_values:type_name -> management.CreateSchematicRequest.MetaValuesEntry
+	60, // 6: management.CreateSchematicRequest.meta_values:type_name -> management.CreateSchematicRequest.MetaValuesEntry
 	6,  // 7: management.CreateSchematicRequest.siderolink_grpc_tunnel_mode:type_name -> management.CreateSchematicRequest.SiderolinkGRPCTunnelMode
-	61, // 8: management.CreateSchematicRequest.overlay:type_name -> management.CreateSchematicRequest.Overlay
+	59, // 8: management.CreateSchematicRequest.overlay:type_name -> management.CreateSchematicRequest.Overlay
 	0,  // 9: management.CreateSchematicRequest.bootloader:type_name -> management.SchematicBootloader
 	7,  // 10: management.InstallationMediaURLRequest.installation_media_kind:type_name -> management.InstallationMediaURLRequest.InstallationMediaKind
-	69, // 11: management.InstallationMediaURLRequest.download_token_ttl:type_name -> google.protobuf.Duration
-	63, // 12: management.InstallationMediaURLResponse.headers:type_name -> management.InstallationMediaURLResponse.HeadersEntry
-	70, // 13: management.InstallationMediaURLResponse.expires_at:type_name -> google.protobuf.Timestamp
-	64, // 14: management.GetSupportBundleResponse.progress:type_name -> management.GetSupportBundleResponse.Progress
+	66, // 11: management.InstallationMediaURLRequest.download_token_ttl:type_name -> google.protobuf.Duration
+	61, // 12: management.InstallationMediaURLResponse.headers:type_name -> management.InstallationMediaURLResponse.HeadersEntry
+	67, // 13: management.InstallationMediaURLResponse.expires_at:type_name -> google.protobuf.Timestamp
+	62, // 14: management.GetSupportBundleResponse.progress:type_name -> management.GetSupportBundleResponse.Progress
 	2,  // 15: management.ReadAuditLogRequest.order_by_field:type_name -> management.AuditLogOrderByField
 	3,  // 16: management.ReadAuditLogRequest.order_by_dir:type_name -> management.AuditLogOrderByDir
 	1,  // 17: management.ReadAuditLogRequest.event_type:type_name -> management.AuditLogEventType
-	65, // 18: management.ValidateJsonSchemaResponse.errors:type_name -> management.ValidateJsonSchemaResponse.Error
-	8,  // 19: management.MaintenanceLifecycleRequest.operation:type_name -> management.MaintenanceLifecycleRequest.Operation
-	66, // 20: management.GetMachineJoinConfigRequest.machine_labels:type_name -> management.GetMachineJoinConfigRequest.MachineLabelsEntry
-	70, // 21: management.CreateJoinTokenRequest.expiration_time:type_name -> google.protobuf.Timestamp
-	67, // 22: management.ListUsersResponse.users:type_name -> management.ListUsersResponse.User
-	60, // 23: management.ListServiceAccountsResponse.ServiceAccount.pgp_public_keys:type_name -> management.ListServiceAccountsResponse.ServiceAccount.PgpPublicKey
-	70, // 24: management.ListServiceAccountsResponse.ServiceAccount.PgpPublicKey.expiration:type_name -> google.protobuf.Timestamp
-	70, // 25: management.ListServiceAccountsResponse.ServiceAccount.PgpPublicKey.created:type_name -> google.protobuf.Timestamp
-	70, // 26: management.ListServiceAccountsResponse.ServiceAccount.PgpPublicKey.last_used:type_name -> google.protobuf.Timestamp
-	65, // 27: management.ValidateJsonSchemaResponse.Error.errors:type_name -> management.ValidateJsonSchemaResponse.Error
-	68, // 28: management.ListUsersResponse.User.saml_labels:type_name -> management.ListUsersResponse.User.SamlLabelsEntry
-	22, // 29: management.ManagementService.Kubeconfig:input_type -> management.KubeconfigRequest
-	14, // 30: management.ManagementService.Talosconfig:input_type -> management.TalosconfigRequest
-	71, // 31: management.ManagementService.Omniconfig:input_type -> google.protobuf.Empty
-	12, // 32: management.ManagementService.MachineLogs:input_type -> management.MachineLogsRequest
-	13, // 33: management.ManagementService.ValidateConfig:input_type -> management.ValidateConfigRequest
-	37, // 34: management.ManagementService.ValidateJSONSchema:input_type -> management.ValidateJsonSchemaRequest
-	15, // 35: management.ManagementService.CreateServiceAccount:input_type -> management.CreateServiceAccountRequest
-	17, // 36: management.ManagementService.RenewServiceAccount:input_type -> management.RenewServiceAccountRequest
-	71, // 37: management.ManagementService.ListServiceAccounts:input_type -> google.protobuf.Empty
-	19, // 38: management.ManagementService.DestroyServiceAccount:input_type -> management.DestroyServiceAccountRequest
-	20, // 39: management.ManagementService.RevokeServiceAccountKey:input_type -> management.RevokeServiceAccountKeyRequest
-	23, // 40: management.ManagementService.KubernetesUpgradePreChecks:input_type -> management.KubernetesUpgradePreChecksRequest
-	26, // 41: management.ManagementService.KubernetesSyncManifests:input_type -> management.KubernetesSyncManifestRequest
-	28, // 42: management.ManagementService.CreateSchematic:input_type -> management.CreateSchematicRequest
-	29, // 43: management.ManagementService.CreateSchematicFromRaw:input_type -> management.CreateSchematicFromRawRequest
-	31, // 44: management.ManagementService.GetInstallationMediaURL:input_type -> management.InstallationMediaURLRequest
-	33, // 45: management.ManagementService.GetSupportBundle:input_type -> management.GetSupportBundleRequest
-	35, // 46: management.ManagementService.ReadAuditLog:input_type -> management.ReadAuditLogRequest
-	39, // 47: management.ManagementService.MaintenanceUpgrade:input_type -> management.MaintenanceUpgradeRequest
-	41, // 48: management.ManagementService.MaintenanceLifecycle:input_type -> management.MaintenanceLifecycleRequest
-	43, // 49: management.ManagementService.GetMachineJoinConfig:input_type -> management.GetMachineJoinConfigRequest
-	46, // 50: management.ManagementService.CreateJoinToken:input_type -> management.CreateJoinTokenRequest
-	48, // 51: management.ManagementService.ResetNodeUniqueToken:input_type -> management.ResetNodeUniqueTokenRequest
-	50, // 52: management.ManagementService.CreateUser:input_type -> management.CreateUserRequest
-	71, // 53: management.ManagementService.ListUsers:input_type -> google.protobuf.Empty
-	52, // 54: management.ManagementService.UpdateUser:input_type -> management.UpdateUserRequest
-	53, // 55: management.ManagementService.DestroyUser:input_type -> management.DestroyUserRequest
-	54, // 56: management.ManagementService.MachinePowerOff:input_type -> management.MachinePowerOffRequest
-	56, // 57: management.ManagementService.MachinePowerOn:input_type -> management.MachinePowerOnRequest
-	9,  // 58: management.ManagementService.Kubeconfig:output_type -> management.KubeconfigResponse
-	10, // 59: management.ManagementService.Talosconfig:output_type -> management.TalosconfigResponse
-	11, // 60: management.ManagementService.Omniconfig:output_type -> management.OmniconfigResponse
-	72, // 61: management.ManagementService.MachineLogs:output_type -> common.Data
-	71, // 62: management.ManagementService.ValidateConfig:output_type -> google.protobuf.Empty
-	38, // 63: management.ManagementService.ValidateJSONSchema:output_type -> management.ValidateJsonSchemaResponse
-	16, // 64: management.ManagementService.CreateServiceAccount:output_type -> management.CreateServiceAccountResponse
-	18, // 65: management.ManagementService.RenewServiceAccount:output_type -> management.RenewServiceAccountResponse
-	21, // 66: management.ManagementService.ListServiceAccounts:output_type -> management.ListServiceAccountsResponse
-	71, // 67: management.ManagementService.DestroyServiceAccount:output_type -> google.protobuf.Empty
-	71, // 68: management.ManagementService.RevokeServiceAccountKey:output_type -> google.protobuf.Empty
-	24, // 69: management.ManagementService.KubernetesUpgradePreChecks:output_type -> management.KubernetesUpgradePreChecksResponse
-	27, // 70: management.ManagementService.KubernetesSyncManifests:output_type -> management.KubernetesSyncManifestResponse
-	30, // 71: management.ManagementService.CreateSchematic:output_type -> management.CreateSchematicResponse
-	30, // 72: management.ManagementService.CreateSchematicFromRaw:output_type -> management.CreateSchematicResponse
-	32, // 73: management.ManagementService.GetInstallationMediaURL:output_type -> management.InstallationMediaURLResponse
-	34, // 74: management.ManagementService.GetSupportBundle:output_type -> management.GetSupportBundleResponse
-	36, // 75: management.ManagementService.ReadAuditLog:output_type -> management.ReadAuditLogResponse
-	40, // 76: management.ManagementService.MaintenanceUpgrade:output_type -> management.MaintenanceUpgradeResponse
-	42, // 77: management.ManagementService.MaintenanceLifecycle:output_type -> management.MaintenanceLifecycleResponse
-	44, // 78: management.ManagementService.GetMachineJoinConfig:output_type -> management.GetMachineJoinConfigResponse
-	47, // 79: management.ManagementService.CreateJoinToken:output_type -> management.CreateJoinTokenResponse
-	49, // 80: management.ManagementService.ResetNodeUniqueToken:output_type -> management.ResetNodeUniqueTokenResponse
-	51, // 81: management.ManagementService.CreateUser:output_type -> management.CreateUserResponse
-	58, // 82: management.ManagementService.ListUsers:output_type -> management.ListUsersResponse
-	71, // 83: management.ManagementService.UpdateUser:output_type -> google.protobuf.Empty
-	71, // 84: management.ManagementService.DestroyUser:output_type -> google.protobuf.Empty
-	55, // 85: management.ManagementService.MachinePowerOff:output_type -> management.MachinePowerOffResponse
-	57, // 86: management.ManagementService.MachinePowerOn:output_type -> management.MachinePowerOnResponse
-	58, // [58:87] is the sub-list for method output_type
-	29, // [29:58] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	8,  // 18: management.MaintenanceLifecycleRequest.operation:type_name -> management.MaintenanceLifecycleRequest.Operation
+	63, // 19: management.GetMachineJoinConfigRequest.machine_labels:type_name -> management.GetMachineJoinConfigRequest.MachineLabelsEntry
+	67, // 20: management.CreateJoinTokenRequest.expiration_time:type_name -> google.protobuf.Timestamp
+	64, // 21: management.ListUsersResponse.users:type_name -> management.ListUsersResponse.User
+	58, // 22: management.ListServiceAccountsResponse.ServiceAccount.pgp_public_keys:type_name -> management.ListServiceAccountsResponse.ServiceAccount.PgpPublicKey
+	67, // 23: management.ListServiceAccountsResponse.ServiceAccount.PgpPublicKey.expiration:type_name -> google.protobuf.Timestamp
+	67, // 24: management.ListServiceAccountsResponse.ServiceAccount.PgpPublicKey.created:type_name -> google.protobuf.Timestamp
+	67, // 25: management.ListServiceAccountsResponse.ServiceAccount.PgpPublicKey.last_used:type_name -> google.protobuf.Timestamp
+	65, // 26: management.ListUsersResponse.User.saml_labels:type_name -> management.ListUsersResponse.User.SamlLabelsEntry
+	22, // 27: management.ManagementService.Kubeconfig:input_type -> management.KubeconfigRequest
+	14, // 28: management.ManagementService.Talosconfig:input_type -> management.TalosconfigRequest
+	68, // 29: management.ManagementService.Omniconfig:input_type -> google.protobuf.Empty
+	12, // 30: management.ManagementService.MachineLogs:input_type -> management.MachineLogsRequest
+	13, // 31: management.ManagementService.ValidateConfig:input_type -> management.ValidateConfigRequest
+	15, // 32: management.ManagementService.CreateServiceAccount:input_type -> management.CreateServiceAccountRequest
+	17, // 33: management.ManagementService.RenewServiceAccount:input_type -> management.RenewServiceAccountRequest
+	68, // 34: management.ManagementService.ListServiceAccounts:input_type -> google.protobuf.Empty
+	19, // 35: management.ManagementService.DestroyServiceAccount:input_type -> management.DestroyServiceAccountRequest
+	20, // 36: management.ManagementService.RevokeServiceAccountKey:input_type -> management.RevokeServiceAccountKeyRequest
+	23, // 37: management.ManagementService.KubernetesUpgradePreChecks:input_type -> management.KubernetesUpgradePreChecksRequest
+	26, // 38: management.ManagementService.KubernetesSyncManifests:input_type -> management.KubernetesSyncManifestRequest
+	28, // 39: management.ManagementService.CreateSchematic:input_type -> management.CreateSchematicRequest
+	29, // 40: management.ManagementService.CreateSchematicFromRaw:input_type -> management.CreateSchematicFromRawRequest
+	31, // 41: management.ManagementService.GetInstallationMediaURL:input_type -> management.InstallationMediaURLRequest
+	33, // 42: management.ManagementService.GetSupportBundle:input_type -> management.GetSupportBundleRequest
+	35, // 43: management.ManagementService.ReadAuditLog:input_type -> management.ReadAuditLogRequest
+	37, // 44: management.ManagementService.MaintenanceUpgrade:input_type -> management.MaintenanceUpgradeRequest
+	39, // 45: management.ManagementService.MaintenanceLifecycle:input_type -> management.MaintenanceLifecycleRequest
+	41, // 46: management.ManagementService.GetMachineJoinConfig:input_type -> management.GetMachineJoinConfigRequest
+	44, // 47: management.ManagementService.CreateJoinToken:input_type -> management.CreateJoinTokenRequest
+	46, // 48: management.ManagementService.ResetNodeUniqueToken:input_type -> management.ResetNodeUniqueTokenRequest
+	48, // 49: management.ManagementService.CreateUser:input_type -> management.CreateUserRequest
+	68, // 50: management.ManagementService.ListUsers:input_type -> google.protobuf.Empty
+	50, // 51: management.ManagementService.UpdateUser:input_type -> management.UpdateUserRequest
+	51, // 52: management.ManagementService.DestroyUser:input_type -> management.DestroyUserRequest
+	52, // 53: management.ManagementService.MachinePowerOff:input_type -> management.MachinePowerOffRequest
+	54, // 54: management.ManagementService.MachinePowerOn:input_type -> management.MachinePowerOnRequest
+	9,  // 55: management.ManagementService.Kubeconfig:output_type -> management.KubeconfigResponse
+	10, // 56: management.ManagementService.Talosconfig:output_type -> management.TalosconfigResponse
+	11, // 57: management.ManagementService.Omniconfig:output_type -> management.OmniconfigResponse
+	69, // 58: management.ManagementService.MachineLogs:output_type -> common.Data
+	68, // 59: management.ManagementService.ValidateConfig:output_type -> google.protobuf.Empty
+	16, // 60: management.ManagementService.CreateServiceAccount:output_type -> management.CreateServiceAccountResponse
+	18, // 61: management.ManagementService.RenewServiceAccount:output_type -> management.RenewServiceAccountResponse
+	21, // 62: management.ManagementService.ListServiceAccounts:output_type -> management.ListServiceAccountsResponse
+	68, // 63: management.ManagementService.DestroyServiceAccount:output_type -> google.protobuf.Empty
+	68, // 64: management.ManagementService.RevokeServiceAccountKey:output_type -> google.protobuf.Empty
+	24, // 65: management.ManagementService.KubernetesUpgradePreChecks:output_type -> management.KubernetesUpgradePreChecksResponse
+	27, // 66: management.ManagementService.KubernetesSyncManifests:output_type -> management.KubernetesSyncManifestResponse
+	30, // 67: management.ManagementService.CreateSchematic:output_type -> management.CreateSchematicResponse
+	30, // 68: management.ManagementService.CreateSchematicFromRaw:output_type -> management.CreateSchematicResponse
+	32, // 69: management.ManagementService.GetInstallationMediaURL:output_type -> management.InstallationMediaURLResponse
+	34, // 70: management.ManagementService.GetSupportBundle:output_type -> management.GetSupportBundleResponse
+	36, // 71: management.ManagementService.ReadAuditLog:output_type -> management.ReadAuditLogResponse
+	38, // 72: management.ManagementService.MaintenanceUpgrade:output_type -> management.MaintenanceUpgradeResponse
+	40, // 73: management.ManagementService.MaintenanceLifecycle:output_type -> management.MaintenanceLifecycleResponse
+	42, // 74: management.ManagementService.GetMachineJoinConfig:output_type -> management.GetMachineJoinConfigResponse
+	45, // 75: management.ManagementService.CreateJoinToken:output_type -> management.CreateJoinTokenResponse
+	47, // 76: management.ManagementService.ResetNodeUniqueToken:output_type -> management.ResetNodeUniqueTokenResponse
+	49, // 77: management.ManagementService.CreateUser:output_type -> management.CreateUserResponse
+	56, // 78: management.ManagementService.ListUsers:output_type -> management.ListUsersResponse
+	68, // 79: management.ManagementService.UpdateUser:output_type -> google.protobuf.Empty
+	68, // 80: management.ManagementService.DestroyUser:output_type -> google.protobuf.Empty
+	53, // 81: management.ManagementService.MachinePowerOff:output_type -> management.MachinePowerOffResponse
+	55, // 82: management.ManagementService.MachinePowerOn:output_type -> management.MachinePowerOnResponse
+	55, // [55:83] is the sub-list for method output_type
+	27, // [27:55] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_omni_management_management_proto_init() }
@@ -4373,7 +4190,7 @@ func file_omni_management_management_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_omni_management_management_proto_rawDesc), len(file_omni_management_management_proto_rawDesc)),
 			NumEnums:      9,
-			NumMessages:   60,
+			NumMessages:   57,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
