@@ -328,6 +328,7 @@ func TestCheckKubernetesGroups(t *testing.T) {
 		{name: "own groups", cluster: "a", subject: developerOnA, groups: []string{"deployers", "developers"}},
 		{name: "one of its own groups", cluster: "a", subject: developerOnA, groups: []string{"developers"}},
 		{name: "no groups", cluster: "a", subject: developerOnA},
+		{name: "own groups and system:authenticated", cluster: "a", subject: developerOnA, groups: []string{authz.AuthenticatedKubernetesGroup, "developers"}},
 		{name: "kubernetes-user with no groups", cluster: "a", subject: userWithoutGroupsOnA},
 		{name: "kubernetes-user with system:authenticated", cluster: "a", subject: userWithoutGroupsOnA, groups: []string{authz.AuthenticatedKubernetesGroup}},
 		{name: "kubernetes-user with another group", cluster: "a", subject: userWithoutGroupsOnA, groups: []string{"developers"}, code: codes.PermissionDenied},

@@ -187,6 +187,7 @@ func CheckOperation(subject Subject, operation Operation, target Target) error {
 //
 // The subject needs access to the Kubernetes API of the cluster, and it can give a token only the groups it has there itself.
 // A subject with system:masters has full access to the Kubernetes API of the cluster, so it can give any group.
+// Every subject with access can give system:authenticated, because Kubernetes adds every authenticated user to this group.
 func CheckKubernetesGroups(subject Subject, cluster string, groups []string) error {
 	if err := CheckOperation(subject, KubernetesAccess, Target{Cluster: cluster}); err != nil {
 		return err
@@ -198,6 +199,10 @@ func CheckKubernetesGroups(subject Subject, cluster string, groups []string) err
 	}
 
 	for _, group := range groups {
+		if group == AuthenticatedKubernetesGroup {
+			continue
+		}
+
 		if !slices.Contains(ownGroups, group) {
 			return status.Errorf(codes.PermissionDenied, "the Kubernetes group %q is not among the groups of the caller on the cluster", group)
 		}
