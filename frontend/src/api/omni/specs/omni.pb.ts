@@ -1357,6 +1357,7 @@ export type KubernetesHealthCheckStatusSpec = {
   output?: string
   job_namespace?: string
   job_name?: string
+  pending_reason?: string
 }
 
 export type MachineConfigExtractionStatusSpec = {

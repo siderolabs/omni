@@ -764,6 +764,13 @@ func TestStatusController(t *testing.T) {
 						assertions.Equal(specs.TalosUpgradeStatusSpec_Upgrading, res.TypedSpec().Value.Phase)
 					})
 
+				// no machine may start upgrading while the health checks are skipped: the slot the lock holder frees
+				// must not be taken before the health checks run again
+				rtestutils.AssertResource(ctx, t, st, clusterName,
+					func(res *omni.UpgradeRollout, assertions *assert.Assertions) {
+						assertions.Empty(res.TypedSpec().Value.MachineSetsUpgradeQuota)
+					})
+
 				assert.Zero(t, kubernetesRuntime.getClientCalls.Load())
 
 				require.NoError(t, st.RemoveFinalizer(ctx, lockHolder.Metadata(), machineconfig.UpgradeFinalizer))
@@ -1363,6 +1370,46 @@ func TestFailedContainerMessage(t *testing.T) {
 
 	// no terminated containers -> empty
 	assert.Empty(t, talosupgrade.FailedContainerMessage([]corev1.Pod{{}}))
+}
+
+func TestUnschedulablePodMessage(t *testing.T) {
+	t.Parallel()
+
+	pod := func(phase corev1.PodPhase, conditions ...corev1.PodCondition) corev1.Pod {
+		return corev1.Pod{Status: corev1.PodStatus{Phase: phase, Conditions: conditions}}
+	}
+
+	unschedulable := func(message string) corev1.PodCondition {
+		return corev1.PodCondition{
+			Type:    corev1.PodScheduled,
+			Status:  corev1.ConditionFalse,
+			Reason:  corev1.PodReasonUnschedulable,
+			Message: message,
+		}
+	}
+
+	assert.Equal(t, "0/1 nodes are available: 1 node(s) had untolerated taint(s).", talosupgrade.UnschedulablePodMessage([]corev1.Pod{
+		pod(corev1.PodPending, unschedulable("0/1 nodes are available:\n1 node(s) had untolerated taint(s).")),
+	}), "the scheduler's message is collapsed into a single line")
+
+	assert.Equal(t, corev1.PodReasonUnschedulable, talosupgrade.UnschedulablePodMessage([]corev1.Pod{
+		pod(corev1.PodPending, unschedulable("")),
+	}), "the reason stands in for a missing message")
+
+	assert.Equal(t, "no nodes", talosupgrade.UnschedulablePodMessage([]corev1.Pod{
+		pod(corev1.PodSucceeded),
+		pod(corev1.PodPending, unschedulable("no nodes")),
+	}), "a pod of an earlier attempt doesn't hide a stuck one")
+
+	assert.Empty(t, talosupgrade.UnschedulablePodMessage([]corev1.Pod{
+		pod(corev1.PodPending, corev1.PodCondition{Type: corev1.PodScheduled, Status: corev1.ConditionTrue}),
+	}), "a scheduled pod still pulling its image is not stuck on scheduling")
+
+	assert.Empty(t, talosupgrade.UnschedulablePodMessage([]corev1.Pod{
+		pod(corev1.PodPending, corev1.PodCondition{Type: corev1.PodScheduled, Status: corev1.ConditionFalse, Reason: "SchedulingGated"}),
+	}), "only unschedulable pods are reported")
+
+	assert.Empty(t, talosupgrade.UnschedulablePodMessage(nil))
 }
 
 func TestComposeHealthCheckJob_KeepsPodTemplateLabels(t *testing.T) {

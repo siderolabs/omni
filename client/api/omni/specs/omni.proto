@@ -2159,6 +2159,9 @@ message KubernetesHealthCheckStatusSpec {
   // be inspected with `kubectl logs -n <job_namespace> job/<job_name>`.
   string job_namespace = 4;
   string job_name = 5;
+  // PendingReason explains why a RUNNING check's runner pod has not started yet, e.g. the scheduler's message when
+  // no node can run it. Empty once the pod is scheduled.
+  string pending_reason = 6;
 }
 
 // MachineConfigExtractionStatusSpec tracks whether the config a machine arrived with has been extracted into a config patch.
