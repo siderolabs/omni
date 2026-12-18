@@ -159,6 +159,12 @@ Verify various omnictl commands.`)
 			"OmnictlUserCLIShouldWork",
 			AssertUserCLI(t.Context(), options.omniClient, options.OmnictlPath, options.HTTPEndpoint),
 		)
+
+		t.Run(
+			"OmnictlResourceSpecFormatsShouldWork",
+			AssertResourceSpecFormatsCLI(t.Context(), options.omniClient, options.OmnictlPath, options.HTTPEndpoint,
+				options.MachineOptions.TalosVersion, options.MachineOptions.KubernetesVersion),
+		)
 	}
 }
 

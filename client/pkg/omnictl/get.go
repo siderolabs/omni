@@ -60,7 +60,7 @@ func getResources(args []string) func(ctx context.Context, client *client.Client
 			return err
 		}
 
-		out, err := output.NewWriter(getCmdFlags.output, os.Stdout) //nolint:forbidigo // wrapped per format inside
+		out, err := output.NewWriter(getCmdFlags.output, os.Stdout, prettySpecFlag) //nolint:forbidigo // wrapped per format inside
 		if err != nil {
 			return err
 		}
@@ -276,6 +276,7 @@ func init() {
 	getCmd.PersistentFlags().StringVarP(&getCmdFlags.output, "output", "o", "table", "Output format (json, table, yaml, jsonpath).")
 	getCmd.PersistentFlags().StringVarP(&getCmdFlags.selector, "selector", "l", "", "Selector (label query) to filter on, supports '=' and '==' (e.g. -l key1=value1,key2=value2)")
 	getCmd.PersistentFlags().StringVar(&getCmdFlags.idRegexp, "id-match-regexp", "", "Match resource ID against a regular expression.")
+	addPrettySpecFlag(getCmd)
 
 	if err := getCmd.RegisterFlagCompletionFunc("output", output.CompleteOutputArg); err != nil {
 		panic(err)
