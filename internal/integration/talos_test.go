@@ -640,7 +640,7 @@ func assertUpgradeHeldByHealthCheck(ctx context.Context, t *testing.T, st state.
 	// after the runner job and its pod are deleted
 	rtestutils.AssertResources(ctx, t, st, []resource.ID{healthCheckID}, func(r *omni.KubernetesHealthCheckStatus, assert *assert.Assertions) {
 		assert.Equal(specs.KubernetesHealthCheckStatusSpec_FAILED, r.TypedSpec().Value.State, resourceDetails(r))
-		assert.Contains(r.TypedSpec().Value.Output, upgradeGateClosedMessage, resourceDetails(r))
+		assert.Contains(r.TypedSpec().Value.LastOutput, upgradeGateClosedMessage, resourceDetails(r))
 		assert.Equal(corev1.NamespaceDefault, r.TypedSpec().Value.JobNamespace, resourceDetails(r))
 		assert.NotEmpty(r.TypedSpec().Value.JobName, resourceDetails(r))
 	})

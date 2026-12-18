@@ -18,6 +18,8 @@ const { searchOption, logs } = defineProps<{
   logs: LogLine[]
   searchOption: string
   withoutDate?: boolean
+  /** Keep each log line on a single row and scroll horizontally instead of wrapping it. */
+  noWrap?: boolean
 }>()
 
 const { copy, copied } = useClipboard()
@@ -76,13 +78,14 @@ watch(
           :key="virtualRow.index"
           :ref="(el) => virtualizer.measureElement(el as HTMLElement)"
           :data-index="virtualRow.index"
-          class="absolute top-0 left-0 flex w-full gap-section py-micro pl-compact font-mono text-xs"
+          class="absolute top-0 left-0 flex gap-section py-micro pl-compact font-mono text-xs"
+          :class="noWrap ? 'w-max min-w-full pr-compact' : 'w-full'"
           :style="{ transform: `translateY(${virtualRow.start}px)` }"
         >
           <div v-if="!withoutDate" class="w-35 shrink-0">
             {{ filteredLogs[virtualRow.index].date }}
           </div>
-          <div class="grow break-all">
+          <div class="grow" :class="noWrap ? 'whitespace-pre' : 'break-all'">
             <WordHighlighter
               :query="searchOption"
               :text-to-highlight="filteredLogs[virtualRow.index].msg"

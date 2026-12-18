@@ -3564,10 +3564,11 @@ func (m *KubernetesHealthCheckStatusSpec) CloneVT() *KubernetesHealthCheckStatus
 	}
 	r := new(KubernetesHealthCheckStatusSpec)
 	r.State = m.State
-	r.Error = m.Error
-	r.Output = m.Output
+	r.LastError = m.LastError
+	r.LastOutput = m.LastOutput
 	r.JobNamespace = m.JobNamespace
 	r.JobName = m.JobName
+	r.PendingReason = m.PendingReason
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = make([]byte, len(m.unknownFields))
 		copy(r.unknownFields, m.unknownFields)
@@ -8677,16 +8678,19 @@ func (this *KubernetesHealthCheckStatusSpec) EqualVT(that *KubernetesHealthCheck
 	if this.State != that.State {
 		return false
 	}
-	if this.Error != that.Error {
+	if this.LastError != that.LastError {
 		return false
 	}
-	if this.Output != that.Output {
+	if this.LastOutput != that.LastOutput {
 		return false
 	}
 	if this.JobNamespace != that.JobNamespace {
 		return false
 	}
 	if this.JobName != that.JobName {
+		return false
+	}
+	if this.PendingReason != that.PendingReason {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -18812,6 +18816,13 @@ func (m *KubernetesHealthCheckStatusSpec) MarshalToSizedBufferVT(dAtA []byte) (i
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
+	if len(m.PendingReason) > 0 {
+		i -= len(m.PendingReason)
+		copy(dAtA[i:], m.PendingReason)
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.PendingReason)))
+		i--
+		dAtA[i] = 0x32
+	}
 	if len(m.JobName) > 0 {
 		i -= len(m.JobName)
 		copy(dAtA[i:], m.JobName)
@@ -18826,17 +18837,17 @@ func (m *KubernetesHealthCheckStatusSpec) MarshalToSizedBufferVT(dAtA []byte) (i
 		i--
 		dAtA[i] = 0x22
 	}
-	if len(m.Output) > 0 {
-		i -= len(m.Output)
-		copy(dAtA[i:], m.Output)
-		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.Output)))
+	if len(m.LastOutput) > 0 {
+		i -= len(m.LastOutput)
+		copy(dAtA[i:], m.LastOutput)
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.LastOutput)))
 		i--
 		dAtA[i] = 0x1a
 	}
-	if len(m.Error) > 0 {
-		i -= len(m.Error)
-		copy(dAtA[i:], m.Error)
-		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.Error)))
+	if len(m.LastError) > 0 {
+		i -= len(m.LastError)
+		copy(dAtA[i:], m.LastError)
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.LastError)))
 		i--
 		dAtA[i] = 0x12
 	}
@@ -23099,11 +23110,11 @@ func (m *KubernetesHealthCheckStatusSpec) SizeVT() (n int) {
 	if m.State != 0 {
 		n += 1 + protohelpers.SizeOfVarint(uint64(m.State))
 	}
-	l = len(m.Error)
+	l = len(m.LastError)
 	if l > 0 {
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
-	l = len(m.Output)
+	l = len(m.LastOutput)
 	if l > 0 {
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
@@ -23112,6 +23123,10 @@ func (m *KubernetesHealthCheckStatusSpec) SizeVT() (n int) {
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
 	l = len(m.JobName)
+	if l > 0 {
+		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
+	l = len(m.PendingReason)
 	if l > 0 {
 		n += 1 + l + protohelpers.SizeOfVarint(uint64(l))
 	}
@@ -49216,7 +49231,7 @@ func (m *KubernetesHealthCheckStatusSpec) UnmarshalVT(dAtA []byte) error {
 			}
 		case 2:
 			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Error", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field LastError", wireType)
 			}
 			var stringLen uint64
 			for shift := uint(0); ; shift += 7 {
@@ -49244,11 +49259,11 @@ func (m *KubernetesHealthCheckStatusSpec) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			m.Error = string(dAtA[iNdEx:postIndex])
+			m.LastError = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
 		case 3:
 			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Output", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field LastOutput", wireType)
 			}
 			var stringLen uint64
 			for shift := uint(0); ; shift += 7 {
@@ -49276,7 +49291,7 @@ func (m *KubernetesHealthCheckStatusSpec) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			m.Output = string(dAtA[iNdEx:postIndex])
+			m.LastOutput = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
 		case 4:
 			if wireType != 2 {
@@ -49341,6 +49356,38 @@ func (m *KubernetesHealthCheckStatusSpec) UnmarshalVT(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			m.JobName = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 6:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field PendingReason", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.PendingReason = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
 		default:
 			iNdEx = preIndex

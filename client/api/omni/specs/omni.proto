@@ -2150,15 +2150,20 @@ message KubernetesHealthCheckStatusSpec {
   }
 
   State state = 1;
-  // Error is a short, single-line description of the last failure, suitable for a table cell.
-  string error = 2;
-  // Output is the full output of the last failed run: the tail of the failing container's output, captured by
-  // the kubelet as the pod's termination message. Empty when the check has never failed or produced no output.
-  string output = 3;
+  // LastError is a short, single-line description of the last failure, suitable for a table cell. It is kept while the
+  // check is retried and after it passes, and cleared when a check which has passed runs again, so it only describes the
+  // current state when the state is FAILED.
+  string last_error = 2;
+  // LastOutput is the full output of the last failed run: the tail of the failing container's output, captured by
+  // the kubelet as the pod's termination message. It is kept and cleared together with LastError.
+  string last_output = 3;
   // JobNamespace and JobName locate the runner job in the workload cluster, so a running check's progress can
   // be inspected with `kubectl logs -n <job_namespace> job/<job_name>`.
   string job_namespace = 4;
   string job_name = 5;
+  // PendingReason explains why a RUNNING check's runner pod has not started yet, e.g. the scheduler's message when
+  // no node can run it. Empty once the pod is scheduled.
+  string pending_reason = 6;
 }
 
 // MachineConfigExtractionStatusSpec tracks whether the config a machine arrived with has been extracted into a config patch.

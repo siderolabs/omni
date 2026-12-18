@@ -1353,10 +1353,11 @@ export type KubernetesHealthCheckSpec = {
 
 export type KubernetesHealthCheckStatusSpec = {
   state?: KubernetesHealthCheckStatusSpecState
-  error?: string
-  output?: string
+  last_error?: string
+  last_output?: string
   job_namespace?: string
   job_name?: string
+  pending_reason?: string
 }
 
 export type MachineConfigExtractionStatusSpec = {

@@ -361,6 +361,16 @@ const isPaused = (reason = OperationPauseReason.OPERATION_PAUSE_REASON_NONE) =>
 
 const talosUpgradePaused = computed(() => isPaused(talosUpgradeStatus.value?.spec.pause_reason))
 
+// healthchecks only gate a running Talos upgrade, so their statuses are only shown while one is in progress
+const talosUpgradeGatedOnHealthChecks = computed(() => {
+  const phase = talosUpgradeStatus.value?.spec.phase
+
+  return (
+    phase === TalosUpgradeStatusSpecPhase.Upgrading ||
+    phase === TalosUpgradeStatusSpecPhase.UpdatingMachineSchematics
+  )
+})
+
 const kubernetesUpgradePaused = computed(() =>
   isPaused(kubernetesUpgradeStatus.value?.spec.pause_reason),
 )
@@ -513,7 +523,7 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
               !clusterLocked
             "
             variant="secondary"
-            class="place-self-end"
+            class="shrink-0"
             icon="close"
             @click="revertKubernetesUpgrade(clusterId)"
           >
@@ -579,7 +589,7 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
               !clusterLocked
             "
             variant="secondary"
-            class="place-self-end"
+            class="shrink-0"
             icon="close"
             @click="revertTalosUpgrade(clusterId)"
           >
@@ -587,7 +597,7 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
           </TButton>
         </div>
       </div>
-      <ClusterHealthChecks :cluster-id="clusterId" />
+      <ClusterHealthChecks v-if="talosUpgradeGatedOnHealthChecks" :cluster-id="clusterId" />
       <div
         v-if="secretRotationStatus && secretRotationStatus.spec.status"
         class="rounded border border-border-default bg-surface-card pt-base"

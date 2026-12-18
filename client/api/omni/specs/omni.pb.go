@@ -10110,15 +10110,20 @@ func (x *KubernetesHealthCheckSpec) GetInterval() *durationpb.Duration {
 type KubernetesHealthCheckStatusSpec struct {
 	state protoimpl.MessageState                `protogen:"open.v1"`
 	State KubernetesHealthCheckStatusSpec_State `protobuf:"varint,1,opt,name=state,proto3,enum=specs.KubernetesHealthCheckStatusSpec_State" json:"state,omitempty"`
-	// Error is a short, single-line description of the last failure, suitable for a table cell.
-	Error string `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
-	// Output is the full output of the last failed run: the tail of the failing container's output, captured by
-	// the kubelet as the pod's termination message. Empty when the check has never failed or produced no output.
-	Output string `protobuf:"bytes,3,opt,name=output,proto3" json:"output,omitempty"`
+	// LastError is a short, single-line description of the last failure, suitable for a table cell. It is kept while the
+	// check is retried and after it passes, and cleared when a check which has passed runs again, so it only describes the
+	// current state when the state is FAILED.
+	LastError string `protobuf:"bytes,2,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
+	// LastOutput is the full output of the last failed run: the tail of the failing container's output, captured by
+	// the kubelet as the pod's termination message. It is kept and cleared together with LastError.
+	LastOutput string `protobuf:"bytes,3,opt,name=last_output,json=lastOutput,proto3" json:"last_output,omitempty"`
 	// JobNamespace and JobName locate the runner job in the workload cluster, so a running check's progress can
 	// be inspected with `kubectl logs -n <job_namespace> job/<job_name>`.
-	JobNamespace  string `protobuf:"bytes,4,opt,name=job_namespace,json=jobNamespace,proto3" json:"job_namespace,omitempty"`
-	JobName       string `protobuf:"bytes,5,opt,name=job_name,json=jobName,proto3" json:"job_name,omitempty"`
+	JobNamespace string `protobuf:"bytes,4,opt,name=job_namespace,json=jobNamespace,proto3" json:"job_namespace,omitempty"`
+	JobName      string `protobuf:"bytes,5,opt,name=job_name,json=jobName,proto3" json:"job_name,omitempty"`
+	// PendingReason explains why a RUNNING check's runner pod has not started yet, e.g. the scheduler's message when
+	// no node can run it. Empty once the pod is scheduled.
+	PendingReason string `protobuf:"bytes,6,opt,name=pending_reason,json=pendingReason,proto3" json:"pending_reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10160,16 +10165,16 @@ func (x *KubernetesHealthCheckStatusSpec) GetState() KubernetesHealthCheckStatus
 	return KubernetesHealthCheckStatusSpec_UNKNOWN
 }
 
-func (x *KubernetesHealthCheckStatusSpec) GetError() string {
+func (x *KubernetesHealthCheckStatusSpec) GetLastError() string {
 	if x != nil {
-		return x.Error
+		return x.LastError
 	}
 	return ""
 }
 
-func (x *KubernetesHealthCheckStatusSpec) GetOutput() string {
+func (x *KubernetesHealthCheckStatusSpec) GetLastOutput() string {
 	if x != nil {
-		return x.Output
+		return x.LastOutput
 	}
 	return ""
 }
@@ -10184,6 +10189,13 @@ func (x *KubernetesHealthCheckStatusSpec) GetJobNamespace() string {
 func (x *KubernetesHealthCheckStatusSpec) GetJobName() string {
 	if x != nil {
 		return x.JobName
+	}
+	return ""
+}
+
+func (x *KubernetesHealthCheckStatusSpec) GetPendingReason() string {
+	if x != nil {
+		return x.PendingReason
 	}
 	return ""
 }
@@ -14513,13 +14525,16 @@ const file_omni_specs_omni_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v27.specs.ClusterKubernetesManifestsStatusSpec.GroupStatusR\x05value:\x028\x01\"d\n" +
 	"\x19KubernetesHealthCheckSpec\x12\x10\n" +
 	"\x03job\x18\x01 \x01(\tR\x03job\x125\n" +
-	"\binterval\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\binterval\"\x8e\x02\n" +
+	"\binterval\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\binterval\"\xc7\x02\n" +
 	"\x1fKubernetesHealthCheckStatusSpec\x12B\n" +
-	"\x05state\x18\x01 \x01(\x0e2,.specs.KubernetesHealthCheckStatusSpec.StateR\x05state\x12\x14\n" +
-	"\x05error\x18\x02 \x01(\tR\x05error\x12\x16\n" +
-	"\x06output\x18\x03 \x01(\tR\x06output\x12#\n" +
+	"\x05state\x18\x01 \x01(\x0e2,.specs.KubernetesHealthCheckStatusSpec.StateR\x05state\x12\x1d\n" +
+	"\n" +
+	"last_error\x18\x02 \x01(\tR\tlastError\x12\x1f\n" +
+	"\vlast_output\x18\x03 \x01(\tR\n" +
+	"lastOutput\x12#\n" +
 	"\rjob_namespace\x18\x04 \x01(\tR\fjobNamespace\x12\x19\n" +
-	"\bjob_name\x18\x05 \x01(\tR\ajobName\"9\n" +
+	"\bjob_name\x18\x05 \x01(\tR\ajobName\x12%\n" +
+	"\x0epending_reason\x18\x06 \x01(\tR\rpendingReason\"9\n" +
 	"\x05State\x12\v\n" +
 	"\aUNKNOWN\x10\x00\x12\v\n" +
 	"\aRUNNING\x10\x01\x12\n" +

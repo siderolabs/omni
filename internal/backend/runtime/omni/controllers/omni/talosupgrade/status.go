@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -80,37 +81,7 @@ func NewStatusController(kubernetesRuntime KubernetesRuntime) *TalosUpgradeStatu
 			UnmapMetadataFunc: func(upgradeStatus *omni.TalosUpgradeStatus) *omni.Cluster {
 				return omni.NewCluster(upgradeStatus.Metadata().ID())
 			},
-			TransformExtraOutputFunc: func(ctx context.Context, r controller.ReaderWriter, logger *zap.Logger, cluster *omni.Cluster, upgradeStatus *omni.TalosUpgradeStatus) error {
-				clusterMachines, err := safe.ReaderListAll[*omni.ClusterMachine](ctx, r, state.WithLabelQuery(resource.LabelEqual(omni.LabelCluster, cluster.Metadata().ID())))
-				if err != nil {
-					return err
-				}
-
-				outdatedMachines, err := ctrl.filterOutdated(ctx, r, cluster, clusterMachines)
-				if err != nil {
-					return err
-				}
-
-				upgradeStatus.TypedSpec().Value.PauseReason = specs.OperationPauseReason_OPERATION_PAUSE_REASON_NONE
-
-				if err := ctrl.reconcileStatus(ctx, r, clusterMachines, outdatedMachines, cluster, upgradeStatus); err != nil {
-					return err
-				}
-
-				if err := ctrl.updateRolloutState(ctx, r, logger, clusterMachines, outdatedMachines, cluster, upgradeStatus); err != nil {
-					return err
-				}
-
-				if err := ctrl.reconcileTalosVersions(ctx, r, cluster, clusterMachines); err != nil {
-					return err
-				}
-
-				if err := ctrl.reconcileHealthCheckStatuses(ctx, r, logger, cluster, upgradeStatus); err != nil {
-					return err
-				}
-
-				return ctrl.reconcileUpgradeVersions(ctx, r, logger, cluster, upgradeStatus)
-			},
+			TransformExtraOutputFunc: ctrl.transform,
 			FinalizerRemovalExtraOutputFunc: func(ctx context.Context, r controller.ReaderWriter, _ *zap.Logger, cluster *omni.Cluster) error {
 				// uncached, as one written just before would be missed and left behind once the cluster is gone
 				clusterMachineTalosVersions, err := safe.ReaderListAll[*omni.ClusterMachineTalosVersion](ctx, uncached.Reader(r),
@@ -350,6 +321,66 @@ func (ctrl *TalosUpgradeStatusController) reconcileStatus(ctx context.Context, r
 	return nil
 }
 
+// transform reconciles the Talos upgrade status of a cluster, the upgrade rollout and the healthcheck statuses.
+func (ctrl *TalosUpgradeStatusController) transform(ctx context.Context, r controller.ReaderWriter, logger *zap.Logger,
+	cluster *omni.Cluster, upgradeStatus *omni.TalosUpgradeStatus,
+) error {
+	clusterMachines, err := safe.ReaderListAll[*omni.ClusterMachine](ctx, r, state.WithLabelQuery(resource.LabelEqual(omni.LabelCluster, cluster.Metadata().ID())))
+	if err != nil {
+		return err
+	}
+
+	outdatedMachines, err := ctrl.filterOutdated(ctx, r, cluster, clusterMachines)
+	if err != nil {
+		return err
+	}
+
+	upgradeStatus.TypedSpec().Value.PauseReason = specs.OperationPauseReason_OPERATION_PAUSE_REASON_NONE
+
+	if err = ctrl.reconcileStatus(ctx, r, clusterMachines, outdatedMachines, cluster, upgradeStatus); err != nil {
+		return err
+	}
+
+	// a rollout held on the healthchecks only asks to be requeued: the rest of the reconcile still has to happen, the
+	// requeue is returned once it's done
+	rolloutErr := ctrl.updateRolloutState(ctx, r, logger, clusterMachines, outdatedMachines, cluster, upgradeStatus)
+	if rolloutErr != nil && !isRequeueOnly(rolloutErr) {
+		return rolloutErr
+	}
+
+	if err = ctrl.reconcileTalosVersions(ctx, r, cluster, clusterMachines); err != nil {
+		return err
+	}
+
+	recheckInterval, err := ctrl.reconcileHealthCheckStatuses(ctx, r, logger, cluster, upgradeStatus)
+	if err != nil {
+		return err
+	}
+
+	if err = ctrl.reconcileUpgradeVersions(ctx, r, logger, cluster, upgradeStatus); err != nil {
+		return err
+	}
+
+	if rolloutErr != nil {
+		return rolloutErr
+	}
+
+	// a healthcheck runner is still going while the gate is skipped: nothing else re-triggers the
+	// controller once it finishes, so poll it
+	if recheckInterval > 0 {
+		return controller.NewRequeueInterval(recheckInterval)
+	}
+
+	return nil
+}
+
+// isRequeueOnly reports whether err only asks for the reconcile to be repeated later, without reporting a failure.
+func isRequeueOnly(err error) bool {
+	requeue, ok := errors.AsType[*controller.RequeueError](err)
+
+	return ok && requeue.Err() == nil
+}
+
 //nolint:gocognit,gocyclo,cyclop
 func (ctrl *TalosUpgradeStatusController) updateRolloutState(ctx context.Context, r controller.ReaderWriter, logger *zap.Logger,
 	clusterMachines safe.List[*omni.ClusterMachine], outdatedMachines *outdatedMachines, cluster *omni.Cluster, upgradeStatus *omni.TalosUpgradeStatus,
@@ -399,13 +430,29 @@ func (ctrl *TalosUpgradeStatusController) updateRolloutState(ctx context.Context
 	healthChecks := healthCheckResult{ready: true}
 
 	// a cluster without Kubernetes has no workload cluster to run the healthchecks in
-	if omni.IsKubernetesEnabled(cluster) && gatesOnHealthChecks(upgradeStatus.TypedSpec().Value.Phase) &&
-		notReadyMachinesCounts == 0 && len(outdatedMachines.upgrading) == 0 && len(holdingUpgradeLock) == 0 {
+	gated := omni.IsKubernetesEnabled(cluster) && gatesOnHealthChecks(upgradeStatus.TypedSpec().Value.Phase)
+
+	var hasHealthChecks bool
+
+	if gated {
+		healthchecks, listErr := safe.ReaderListAll[*omni.KubernetesHealthCheck](ctx, r, state.WithLabelQuery(resource.LabelEqual(omni.LabelCluster, cluster.Metadata().ID())))
+		if listErr != nil {
+			return listErr
+		}
+
+		hasHealthChecks = healthchecks.Len() > 0
+	}
+
+	gateRan := gated && notReadyMachinesCounts == 0 && len(outdatedMachines.upgrading) == 0 && len(holdingUpgradeLock) == 0
+
+	if gateRan {
 		healthChecks, err = ctrl.runHealthChecks(ctx, r, logger, cluster)
 		if err != nil {
 			return err
 		}
 	}
+
+	holdForHealthChecks := gated && hasHealthChecks && !gateRan
 
 	if err = safe.WriterModify(ctx, r, omni.NewUpgradeRollout(cluster.Metadata().ID()), func(res *omni.UpgradeRollout) error {
 		// Hold the rollout (no upgrade quota for any machine set) until the cluster passes its healthchecks,
@@ -413,6 +460,12 @@ func (ctrl *TalosUpgradeStatusController) updateRolloutState(ctx context.Context
 		if !healthChecks.ready {
 			res.TypedSpec().Value.MachineSetsUpgradeQuota = nil
 			upgradeStatus.TypedSpec().Value.Step = healthChecks.reason
+
+			return nil
+		}
+
+		if holdForHealthChecks {
+			res.TypedSpec().Value.MachineSetsUpgradeQuota = nil
 
 			return nil
 		}
@@ -668,6 +721,8 @@ const (
 	healthCheckOutputLimit = 256
 	// healthCheckJobRunningDetail is the status detail reported while a healthcheck job is still running.
 	healthCheckJobRunningDetail = "waiting to complete"
+	// healthCheckJobUnschedulableDetail prefixes the status detail reported while the runner pod can't be scheduled.
+	healthCheckJobUnschedulableDetail = "waiting to be scheduled"
 )
 
 // healthCheckRunnerSelector selects the healthcheck runner jobs for cleanup.
@@ -691,7 +746,9 @@ type healthCheckRunnerStatus struct {
 	output       string
 	jobNamespace string
 	jobName      string
-	state        specs.KubernetesHealthCheckStatusSpec_State
+	// pendingReason explains why the runner pod of a running check has not started yet.
+	pendingReason string
+	state         specs.KubernetesHealthCheckStatusSpec_State
 }
 
 // ready reports whether the healthcheck is passing, i.e. it does not hold the upgrade.
@@ -780,31 +837,41 @@ func (ctrl *TalosUpgradeStatusController) runHealthChecks(ctx context.Context, r
 // updateHealthCheckStatus records the outcome of a healthcheck run in its KubernetesHealthCheckStatus, so it is
 // visible in the UI.
 //
-// The failure output is only overwritten by a new failure and cleared once the check passes: the runner job is
-// deleted the moment it fails, so the very next run flips the state to RUNNING, and clearing the output there
-// would throw away the only remaining copy of why the check failed.
+// The runner job is deleted the moment it fails, so the status holds the only remaining copy of why the check failed.
+// It is kept while the check is retried and after it passes, until a check which has passed runs again.
 func updateHealthCheckStatus(ctx context.Context, r controller.Writer, healthcheck *omni.KubernetesHealthCheck, outcome healthCheckRunnerStatus) error {
 	return safe.WriterModify(ctx, r, omni.NewKubernetesHealthCheckStatus(healthcheck.Metadata().ID()), func(res *omni.KubernetesHealthCheckStatus) error {
 		helpers.CopyLabels(healthcheck, res, omni.LabelCluster)
 
-		res.TypedSpec().Value.State = outcome.state
-		res.TypedSpec().Value.JobNamespace = outcome.jobNamespace
-		res.TypedSpec().Value.JobName = outcome.jobName
-
-		switch outcome.state {
-		case specs.KubernetesHealthCheckStatusSpec_FAILED:
-			res.TypedSpec().Value.Error = truncate(singleLine(outcome.detail), healthCheckOutputLimit)
-			res.TypedSpec().Value.Output = outcome.output
-		case specs.KubernetesHealthCheckStatusSpec_PASSED:
-			// the check is healthy again - drop the previous failure
-			res.TypedSpec().Value.Error = ""
-			res.TypedSpec().Value.Output = ""
-		case specs.KubernetesHealthCheckStatusSpec_RUNNING, specs.KubernetesHealthCheckStatusSpec_UNKNOWN:
-			// keep the previous failure readable while the next attempt runs
-		}
+		applyHealthCheckOutcome(res.TypedSpec().Value, outcome)
 
 		return nil
 	})
+}
+
+// applyHealthCheckOutcome records the outcome of a healthcheck run in its status spec.
+func applyHealthCheckOutcome(spec *specs.KubernetesHealthCheckStatusSpec, outcome healthCheckRunnerStatus) {
+	previousState := spec.State
+
+	spec.State = outcome.state
+	spec.JobNamespace = outcome.jobNamespace
+	spec.JobName = outcome.jobName
+	spec.PendingReason = outcome.pendingReason
+
+	switch outcome.state {
+	case specs.KubernetesHealthCheckStatusSpec_FAILED:
+		spec.LastError = truncate(singleLine(outcome.detail), healthCheckOutputLimit)
+		spec.LastOutput = outcome.output
+	case specs.KubernetesHealthCheckStatusSpec_RUNNING:
+		// the check has recovered since the last failure, so it is not relevant to the new run. Otherwise this is a retry:
+		// keep the failure readable while it runs
+		if previousState == specs.KubernetesHealthCheckStatusSpec_PASSED {
+			spec.LastError = ""
+			spec.LastOutput = ""
+		}
+	case specs.KubernetesHealthCheckStatusSpec_PASSED, specs.KubernetesHealthCheckStatusSpec_UNKNOWN:
+		// keep the last failure as history
+	}
 }
 
 // gatesOnHealthChecks reports whether an upgrade in the given phase is gated on the cluster healthchecks.
@@ -819,31 +886,37 @@ func gatesOnHealthChecks(phase specs.TalosUpgradeStatusSpec_Phase) bool {
 	}
 }
 
-// reconcileHealthCheckStatuses keeps the healthcheck statuses in sync with the healthchecks themselves. It runs
-// on every reconcile rather than from the gated path, which is only reached mid-upgrade: otherwise a status
-// would outlive its healthcheck (and a healthcheck recreated under the same ID would inherit the stale
-// failure), and a check still running when the upgrade finished or was canceled would report RUNNING forever.
+// reconcileHealthCheckStatuses keeps the healthcheck statuses in sync with the healthchecks themselves and with
+// their runner jobs. It runs on every reconcile rather than from the gate alone, which only runs between node
+// upgrades:
+//   - a status would otherwise outlive its healthcheck (and a healthcheck recreated under the same ID would inherit
+//     the stale failure);
+//   - a runner started by the gate keeps going once the gate is skipped (machines upgrading or not ready), so its
+//     outcome is recorded as soon as it finishes rather than at the next gate, which may be several minutes away
+//     (when the gate has just run, either no status is left RUNNING or its runner is simply read once more);
+//   - once the upgrade is over or canceled, nothing gates on the runners anymore: the outcome of the finished ones is
+//     kept, the ones still going are torn down and reported as UNKNOWN.
 //
-// Statuses of existing healthchecks are kept after the upgrade completes, so the last outcome stays visible.
+// It returns the interval to re-check a runner which is still going, 0 if there is none.
 func (ctrl *TalosUpgradeStatusController) reconcileHealthCheckStatuses(ctx context.Context, r controller.ReaderWriter,
 	logger *zap.Logger, cluster *omni.Cluster, upgradeStatus *omni.TalosUpgradeStatus,
-) error {
+) (time.Duration, error) {
 	clusterQuery := state.WithLabelQuery(resource.LabelEqual(omni.LabelCluster, cluster.Metadata().ID()))
 
 	healthchecks, err := safe.ReaderListAll[*omni.KubernetesHealthCheck](ctx, r, clusterQuery)
 	if err != nil {
-		return err
+		return 0, err
 	}
 
 	statuses, err := safe.ReaderListAll[*omni.KubernetesHealthCheckStatus](ctx, r, clusterQuery)
 	if err != nil {
-		return err
+		return 0, err
 	}
 
-	existing := make(map[resource.ID]struct{}, healthchecks.Len())
+	existing := make(map[resource.ID]*omni.KubernetesHealthCheck, healthchecks.Len())
 
 	for healthcheck := range healthchecks.All() {
-		existing[healthcheck.Metadata().ID()] = struct{}{}
+		existing[healthcheck.Metadata().ID()] = healthcheck
 	}
 
 	toDestroy := xiter.Filter(func(r resource.Pointer) bool {
@@ -853,17 +926,10 @@ func (ctrl *TalosUpgradeStatusController) reconcileHealthCheckStatuses(ctx conte
 	}, statuses.Pointers())
 
 	if _, err = helpers.TeardownAndDestroyAll(ctx, r, toDestroy); err != nil {
-		return err
+		return 0, err
 	}
 
-	if gatesOnHealthChecks(upgradeStatus.TypedSpec().Value.Phase) {
-		// runHealthChecks keeps the statuses of the remaining healthchecks current
-		return nil
-	}
-
-	// Nothing polls the runner jobs outside the gated path, so a status left in RUNNING would keep reporting a
-	// check that is not running anymore.
-	stale := make([]resource.ID, 0, statuses.Len())
+	running := make([]*omni.KubernetesHealthCheckStatus, 0, statuses.Len())
 
 	for status := range statuses.All() {
 		if _, ok := existing[status.Metadata().ID()]; !ok {
@@ -871,31 +937,121 @@ func (ctrl *TalosUpgradeStatusController) reconcileHealthCheckStatuses(ctx conte
 		}
 
 		if status.TypedSpec().Value.State == specs.KubernetesHealthCheckStatusSpec_RUNNING {
-			stale = append(stale, status.Metadata().ID())
+			running = append(running, status)
 		}
 	}
 
-	if len(stale) == 0 {
-		return nil
+	if len(running) == 0 {
+		return 0, nil
 	}
 
-	// the runners those statuses were waiting on are not being watched by anyone either - tear them down
-	ctrl.cleanupHealthCheckRunners(ctx, logger, cluster)
+	outcomes := ctrl.observeHealthCheckRunners(ctx, logger, cluster, running)
 
-	for _, id := range stale {
-		if err = safe.WriterModify(ctx, r, omni.NewKubernetesHealthCheckStatus(id), func(res *omni.KubernetesHealthCheckStatus) error {
-			res.TypedSpec().Value.State = specs.KubernetesHealthCheckStatusSpec_UNKNOWN
-			res.TypedSpec().Value.JobNamespace = ""
-			res.TypedSpec().Value.JobName = ""
+	upgradeGated := gatesOnHealthChecks(upgradeStatus.TypedSpec().Value.Phase)
 
-			// the last failure stays readable: only the state and the job reference are stale
+	if !upgradeGated {
+		// nothing gates on the runners which are still going - tear them down
+		ctrl.cleanupHealthCheckRunners(ctx, logger, cluster)
+	}
+
+	var recheckInterval time.Duration
+
+	for _, status := range running {
+		outcome, observed := outcomes[status.Metadata().ID()]
+		outcome = resolveRunnerOutcome(status, outcome, observed, upgradeGated)
+
+		if outcome.state == specs.KubernetesHealthCheckStatusSpec_RUNNING {
+			if interval := healthCheckInterval(existing[status.Metadata().ID()]); recheckInterval == 0 || interval < recheckInterval {
+				recheckInterval = interval
+			}
+		}
+
+		if err = safe.WriterModify(ctx, r, omni.NewKubernetesHealthCheckStatus(status.Metadata().ID()), func(res *omni.KubernetesHealthCheckStatus) error {
+			applyHealthCheckOutcome(res.TypedSpec().Value, outcome)
+
 			return nil
 		}); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
-	return nil
+	return recheckInterval, nil
+}
+
+// resolveRunnerOutcome decides the state to record for a RUNNING healthcheck status from the observed outcome of its
+// runner, if it could be read.
+func resolveRunnerOutcome(status *omni.KubernetesHealthCheckStatus, outcome healthCheckRunnerStatus, observed, upgradeGated bool) healthCheckRunnerStatus {
+	switch {
+	case !upgradeGated && (!observed || outcome.state == specs.KubernetesHealthCheckStatusSpec_RUNNING):
+		// torn down before it got to finish: the job reference is gone, the last failure stays readable
+		return healthCheckRunnerStatus{state: specs.KubernetesHealthCheckStatusSpec_UNKNOWN}
+	case !observed:
+		// the runner couldn't be read this time, keep the status as it is and retry
+		return healthCheckRunnerStatus{
+			state:         status.TypedSpec().Value.State,
+			jobNamespace:  status.TypedSpec().Value.JobNamespace,
+			jobName:       status.TypedSpec().Value.JobName,
+			pendingReason: status.TypedSpec().Value.PendingReason,
+		}
+	default:
+		return outcome
+	}
+}
+
+// healthCheckInterval returns how often the healthcheck is re-checked.
+func healthCheckInterval(healthcheck *omni.KubernetesHealthCheck) time.Duration {
+	if interval := healthcheck.TypedSpec().Value.GetInterval().AsDuration(); interval > 0 {
+		return interval
+	}
+
+	return defaultHealthCheckInterval
+}
+
+// observeHealthCheckRunners reads the outcome of the runner jobs of the given RUNNING healthcheck statuses, keyed by
+// the status ID. It is best-effort: a runner which can't be read is left out. A runner which is gone is reported as
+// UNKNOWN, as nothing will finish it anymore.
+func (ctrl *TalosUpgradeStatusController) observeHealthCheckRunners(ctx context.Context, logger *zap.Logger, cluster *omni.Cluster,
+	statuses []*omni.KubernetesHealthCheckStatus,
+) map[resource.ID]healthCheckRunnerStatus {
+	outcomes := make(map[resource.ID]healthCheckRunnerStatus, len(statuses))
+
+	client, err := ctrl.kubernetesRuntime.GetClient(ctx, cluster.Metadata().ID())
+	if err != nil {
+		logger.Warn("failed to get the kubernetes client to read the healthcheck runners", zap.Error(err))
+
+		return outcomes
+	}
+
+	for _, status := range statuses {
+		namespace, name := status.TypedSpec().Value.JobNamespace, status.TypedSpec().Value.JobName
+		if namespace == "" || name == "" {
+			outcomes[status.Metadata().ID()] = healthCheckRunnerStatus{state: specs.KubernetesHealthCheckStatusSpec_UNKNOWN}
+
+			continue
+		}
+
+		job, err := client.Clientset().BatchV1().Jobs(namespace).Get(ctx, name, v1.GetOptions{})
+		if err != nil {
+			if apierrors.IsNotFound(err) {
+				outcomes[status.Metadata().ID()] = healthCheckRunnerStatus{state: specs.KubernetesHealthCheckStatusSpec_UNKNOWN}
+			} else {
+				logger.Warn("failed to read the healthcheck runner", zap.String("healthcheck", status.Metadata().ID()), zap.Error(err))
+			}
+
+			continue
+		}
+
+		outcome, err := observeHealthCheckJob(ctx, client, logger, job)
+		if err != nil {
+			logger.Warn("failed to observe the healthcheck runner", zap.String("healthcheck", status.Metadata().ID()), zap.Error(err))
+
+			continue
+		}
+
+		outcomes[status.Metadata().ID()] = outcome
+	}
+
+	return outcomes
 }
 
 // runHealthCheck ensures the healthcheck's Job exists and reports its outcome. The Job is created fresh on each
@@ -1010,9 +1166,26 @@ func ensureHealthCheckJob(ctx context.Context, client *kubernetes.Client, logger
 		return running, nil
 	}
 
+	return observeHealthCheckJob(ctx, client, logger, job)
+}
+
+// observeHealthCheckJob reports the outcome of an existing healthcheck job. A job which reached a terminal state is
+// deleted, so the next run of the check starts a fresh one.
+func observeHealthCheckJob(ctx context.Context, client *kubernetes.Client, logger *zap.Logger, job *batchv1.Job) (healthCheckRunnerStatus, error) {
+	running := healthCheckRunnerStatus{
+		state:        specs.KubernetesHealthCheckStatusSpec_RUNNING,
+		detail:       healthCheckJobRunningDetail,
+		jobNamespace: job.Namespace,
+		jobName:      job.Name,
+	}
+
+	if job.DeletionTimestamp != nil {
+		return running, nil
+	}
+
 	if JobComplete(job) {
 		// the check succeeded - delete the job and let the upgrade proceed
-		if err = deleteHealthCheckJob(ctx, client, logger, job.Namespace, job.Name); err != nil {
+		if err := deleteHealthCheckJob(ctx, client, logger, job.Namespace, job.Name); err != nil {
 			return healthCheckRunnerStatus{}, err
 		}
 
@@ -1027,20 +1200,10 @@ func ensureHealthCheckJob(ctx context.Context, client *kubernetes.Client, logger
 		// the check failed - prefer the container's output (captured in the pod status), falling back to the
 		// job's failure condition (e.g. "BackoffLimitExceeded") when no output is available. This has to happen
 		// before the job is deleted below: once its pods are gone, the output is unrecoverable.
-		output := healthCheckJobFailureOutput(ctx, client, job)
-		if output == "" {
-			output = "healthcheck job failed"
-			if condition.Reason != "" {
-				output = condition.Reason
-			}
-
-			if condition.Message != "" {
-				output += ": " + condition.Message
-			}
-		}
+		output := healthCheckJobFailure(ctx, client, job, condition)
 
 		// re-create the job to retry
-		if err = deleteHealthCheckJob(ctx, client, logger, job.Namespace, job.Name); err != nil {
+		if err := deleteHealthCheckJob(ctx, client, logger, job.Namespace, job.Name); err != nil {
 			return healthCheckRunnerStatus{}, err
 		}
 
@@ -1053,7 +1216,12 @@ func ensureHealthCheckJob(ctx context.Context, client *kubernetes.Client, logger
 		}, nil
 	}
 
-	// the job is still running - re-check on the next interval
+	// the job is still running - re-check on the next interval, surfacing why its pod hasn't started, if it's stuck
+	if reason := healthCheckJobPendingReason(ctx, client, job); reason != "" {
+		running.pendingReason = reason
+		running.detail = healthCheckJobUnschedulableDetail + ": " + reason
+	}
+
 	return running, nil
 }
 
@@ -1080,6 +1248,26 @@ func JobFailedCondition(job *batchv1.Job) *batchv1.JobCondition {
 	return nil
 }
 
+// healthCheckJobFailure describes why the job failed: the failed container's output (captured in the pod status),
+// falling back to the job's failure condition (e.g. "BackoffLimitExceeded") when no output is available. It has to be
+// called before the job is deleted: once its pods are gone, the output is unrecoverable.
+func healthCheckJobFailure(ctx context.Context, client *kubernetes.Client, job *batchv1.Job, condition *batchv1.JobCondition) string {
+	if output := healthCheckJobFailureOutput(ctx, client, job); output != "" {
+		return output
+	}
+
+	output := "healthcheck job failed"
+	if condition.Reason != "" {
+		output = condition.Reason
+	}
+
+	if condition.Message != "" {
+		output += ": " + condition.Message
+	}
+
+	return output
+}
+
 // healthCheckJobFailureOutput returns the output of the failed healthcheck container, read from the job's pods.
 // With terminationMessagePolicy=FallbackToLogsOnError (set by composeHealthCheckJob), the kubelet records the
 // tail of the container output as the termination message, so the check's stderr is available straight from the
@@ -1093,6 +1281,43 @@ func healthCheckJobFailureOutput(ctx context.Context, client *kubernetes.Client,
 	}
 
 	return FailedContainerMessage(pods.Items)
+}
+
+// healthCheckJobPendingReason returns why the job's pod can't be scheduled, read from the pods' status.
+// It is best-effort: an empty string is returned when the pods are scheduled or can't be listed.
+func healthCheckJobPendingReason(ctx context.Context, client *kubernetes.Client, job *batchv1.Job) string {
+	pods, err := client.Clientset().CoreV1().Pods(job.Namespace).List(ctx, v1.ListOptions{
+		LabelSelector: jobPodSelector(job.Name),
+	})
+	if err != nil {
+		return ""
+	}
+
+	return UnschedulablePodMessage(pods.Items)
+}
+
+// UnschedulablePodMessage returns the scheduler's message of the first pending pod which can't be scheduled, e.g.
+// "0/1 nodes are available: 1 node(s) had untolerated taint(s).", or an empty string if there is none.
+func UnschedulablePodMessage(pods []corev1.Pod) string {
+	for i := range pods {
+		if pods[i].Status.Phase != corev1.PodPending {
+			continue
+		}
+
+		for _, condition := range pods[i].Status.Conditions {
+			if condition.Type != corev1.PodScheduled || condition.Status != corev1.ConditionFalse || condition.Reason != corev1.PodReasonUnschedulable {
+				continue
+			}
+
+			if message := singleLine(condition.Message); message != "" {
+				return message
+			}
+
+			return condition.Reason
+		}
+	}
+
+	return ""
 }
 
 // FailedContainerMessage picks the termination message of the most recently finished failed container across the

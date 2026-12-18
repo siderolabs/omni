@@ -153,13 +153,17 @@ export const SecretRotationMachinesLocked: Story = {
 export const ClusterHealthChecks: Story = {
   beforeEach({ msw }) {
     const kubeProxyError = 'daemonset "kube-proxy" is not ready: 2/3 pods ready'
+    const longLine = `pods: ${Array.from({ length: 12 }, (_, i) => `kube-proxy-node-${i + 1}=Running`).join(', ')}`
 
     const healthChecks: Resource<KubernetesHealthCheckStatusSpec>[] = [
       {
+        // a previous failure is kept in the status, but not shown once the check passes
         spec: {
           state: KubernetesHealthCheckStatusSpecState.PASSED,
           job_namespace: 'kube-system',
           job_name: 'omni-healthcheck-apiserver-ready',
+          last_error: 'apiserver is not ready',
+          last_output: 'checking apiserver\napiserver is not ready',
         },
         metadata: { id: 'apiserver-ready', labels: { [LabelCluster]: CLUSTER_ID } },
       },
@@ -169,8 +173,9 @@ export const ClusterHealthChecks: Story = {
           state: KubernetesHealthCheckStatusSpecState.RUNNING,
           job_namespace: 'kube-system',
           job_name: 'omni-healthcheck-coredns-ready',
-          error: 'deployment "coredns" is not ready: 1/2 replicas available',
-          output: 'checking deployment "coredns"\n1/2 replicas available\ntimed out after 5m0s',
+          last_error: 'deployment "coredns" is not ready: 1/2 replicas available',
+          last_output:
+            'checking deployment "coredns"\n1/2 replicas available\ntimed out after 5m0s',
         },
         metadata: { id: 'coredns-ready', labels: { [LabelCluster]: CLUSTER_ID } },
       },
@@ -179,8 +184,8 @@ export const ClusterHealthChecks: Story = {
           state: KubernetesHealthCheckStatusSpecState.FAILED,
           job_namespace: 'kube-system',
           job_name: 'omni-healthcheck-kube-proxy-ready',
-          error: kubeProxyError,
-          output: `checking daemonset "kube-proxy"\n${kubeProxyError}\ntimed out after 5m0s`,
+          last_error: kubeProxyError,
+          last_output: `checking daemonset "kube-proxy"\n${kubeProxyError}\n${longLine}\ntimed out after 5m0s`,
         },
         metadata: { id: 'kube-proxy-ready', labels: { [LabelCluster]: CLUSTER_ID } },
       },

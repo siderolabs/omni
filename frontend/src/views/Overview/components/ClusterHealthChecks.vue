@@ -45,7 +45,18 @@ const GLYPH_STATES: Record<
   [State.UNKNOWN]: { glyph: 'unknown', class: 'text-status-info-default', label: 'Not run' },
 }
 
-const glyphForStatus = ({ state = State.UNKNOWN }) => GLYPH_STATES[state]
+// a running check whose pod can't be scheduled won't make progress on its own, so it is flagged as a warning
+const PENDING_GLYPH = {
+  glyph: 'warning' as const,
+  class: 'text-status-warning-default',
+  label: 'Not scheduled',
+}
+
+const glyphForStatus = ({
+  state = State.UNKNOWN,
+  pending_reason,
+}: KubernetesHealthCheckStatusSpec) =>
+  state === State.RUNNING && pending_reason ? PENDING_GLYPH : GLYPH_STATES[state]
 
 // the healthcheck whose output is shown in the modal. The ID is kept while the modal animates closed,
 // so its content does not flash as it disappears
@@ -59,8 +70,12 @@ const openedCheck = computed(() =>
 // the output is the tail of the failing container's own output, captured by Omni before the runner
 // job was deleted - it carries no timestamps of its own
 const outputLines = computed<LogLine[]>(() =>
-  (openedCheck.value?.spec.output ?? '').split('\n').map((msg) => ({ msg })),
+  (openedCheck.value?.spec.last_output ?? '').split('\n').map((msg) => ({ msg })),
 )
+
+// the status keeps the last failure when the check passes - it is not relevant in that state
+const hasFailureOutput = ({ state, last_output }: KubernetesHealthCheckStatusSpec) =>
+  state !== State.PASSED && !!last_output
 
 const kubectlLogs = (spec: KubernetesHealthCheckStatusSpec) =>
   `kubectl logs -n ${spec.job_namespace} job/${spec.job_name}`
@@ -69,7 +84,7 @@ const kubectlLogs = (spec: KubernetesHealthCheckStatusSpec) =>
 <template>
   <div
     v-if="healthChecks.length"
-    class="mb-base rounded border border-border-default bg-surface-card pt-base"
+    class="rounded border border-border-default bg-surface-card pt-base"
   >
     <div class="flex items-center gap-micro px-base pb-compact">
       <span class="flex-1 text-sm text-content-default">Health Checks</span>
@@ -88,10 +103,19 @@ const kubectlLogs = (spec: KubernetesHealthCheckStatusSpec) =>
           role="img"
           class="size-6 shrink-0"
         />
-        <span class="min-w-0 flex-1 truncate text-content-default">{{ check.metadata.id }}</span>
+        <div class="flex min-w-0 flex-1 flex-col">
+          <span class="truncate text-content-default">{{ check.metadata.id }}</span>
+          <span
+            v-if="check.spec.state === State.RUNNING && check.spec.pending_reason"
+            class="wrap-break-word text-status-warning-text"
+          >
+            Can't be scheduled: {{ check.spec.pending_reason }}
+          </span>
+        </div>
         <TButton
-          v-if="check.spec.output"
+          v-if="hasFailureOutput(check.spec)"
           variant="secondary"
+          size="sm"
           icon="log"
           class="shrink-0"
           @click="checkModal = { open: true, id: check.metadata.id }"
@@ -105,12 +129,9 @@ const kubectlLogs = (spec: KubernetesHealthCheckStatusSpec) =>
       v-model:open="checkModal.open"
       :title="`Health Check: ${checkModal.id}`"
       cancel-label="Close"
-      content-class="flex max-w-3xl flex-col gap-compact overflow-hidden"
+      content-class="flex w-3xl max-w-full flex-col gap-compact overflow-hidden"
     >
-      <template #description>
-        Output of the last failed run. Omni captures it before deleting the runner job, so it stays
-        available after the job's pod is gone.
-      </template>
+      <template #description>Output of the last failed run</template>
 
       <div v-if="openedCheck?.spec.state === State.RUNNING" class="flex flex-col gap-micro">
         <span class="text-xs text-content-muted">Follow a running check with:</span>
@@ -130,6 +151,7 @@ const kubectlLogs = (spec: KubernetesHealthCheckStatusSpec) =>
           :logs="outputLines"
           :search-option="searchOutput"
           without-date
+          no-wrap
         />
       </div>
     </Modal>

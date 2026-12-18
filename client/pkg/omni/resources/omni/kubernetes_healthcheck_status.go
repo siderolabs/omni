@@ -50,8 +50,8 @@ func (KubernetesHealthCheckStatusExtension) ResourceDefinition() meta.ResourceDe
 				JSONPath: "{.state}",
 			},
 			{
-				Name:     "Error",
-				JSONPath: "{.error}",
+				Name:     "Last Error",
+				JSONPath: "{.lasterror}",
 			},
 		},
 	}
