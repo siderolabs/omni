@@ -341,6 +341,10 @@ func NewManager(state state.State, logger *zap.Logger) *Manager {
 				callback: setFeatureFlagsOnSecrets,
 				name:     "setFeatureFlagsOnSecrets",
 			},
+			{
+				callback: userRolesToRoleBindings,
+				name:     "userRolesToRoleBindings",
+			},
 		},
 	}
 }
