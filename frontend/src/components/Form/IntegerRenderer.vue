@@ -24,18 +24,16 @@ const schema = computed(() => {
   return Resolve.schema(props.schema, control.value.uischema.scope, control.value.rootSchema)
 })
 
-const oldVal = control.value.data
+// Clamps a set value into the schema's range; an unset value stays unset.
+const data = control.value.data
 
-if (schema.value.minimum) {
-  control.value.data = Math.max(control.value.data, schema.value.minimum)
-}
+if (typeof data === 'number') {
+  const { minimum = -Infinity, maximum = Infinity } = schema.value
+  const clamped = Math.min(Math.max(data, minimum), maximum)
 
-if (schema.value.maximum) {
-  control.value.data = Math.min(control.value.data, schema.value.maximum)
-}
-
-if (oldVal !== control.value.data) {
-  p.handleChange(control.value.path, control.value.data)
+  if (clamped !== data) {
+    p.handleChange(control.value.path, clamped)
+  }
 }
 </script>
 
@@ -46,12 +44,14 @@ if (oldVal !== control.value.data) {
       type="number"
       :step="1"
       :disabled="!control.enabled"
-      :model-value="control.data ?? schema.minimum ?? 0"
+      :model-value="control.data"
       compact
       :min="schema.minimum"
       :max="schema.maximum"
       class="-my-tight min-w-56"
-      @update:model-value="(value: number) => p.handleChange(control.path, value)"
+      @update:model-value="
+        (value: number | '') => p.handleChange(control.path, value === '' ? undefined : value)
+      "
     />
   </ContentWrapper>
 </template>

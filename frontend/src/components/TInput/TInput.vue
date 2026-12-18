@@ -58,6 +58,11 @@ function updateValue(value: unknown) {
   modelValue.value = value as T
 }
 
+// Steps the number by delta, starting an empty input at min, or 0 without one.
+function stepBy(delta: number) {
+  updateValue(isNaN(numberValue.value) ? (min ?? 0) : numberValue.value + delta)
+}
+
 const inputRef = useTemplateRef('input')
 
 const clearInput = () => {
@@ -127,12 +132,12 @@ onMounted(() => focus && inputRef.value?.focus())
         <TIcon
           class="h-2 w-2 rotate-180 text-content-default hover:text-content-emphasis"
           icon="chevron-down"
-          @click="updateValue(numberValue + step)"
+          @click="stepBy(step)"
         />
         <TIcon
           class="h-2 w-2 text-content-default hover:text-content-emphasis"
           icon="chevron-down"
-          @click="updateValue(numberValue - step)"
+          @click="stepBy(-step)"
         />
       </div>
 

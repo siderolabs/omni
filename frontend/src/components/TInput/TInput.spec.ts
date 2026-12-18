@@ -96,3 +96,20 @@ test('is disableable', async () => {
 
   expect(screen.getByLabelText('My input')).not.toBeDisabled()
 })
+
+test.each([
+  ['empty input with min', undefined, 5, [5]],
+  ['empty input without min', undefined, undefined, [0]],
+  ['set input', 7, 5, [8]],
+])('number stepper steps up from an %s', async (_, modelValue, min, expected) => {
+  const user = userEvent.setup()
+
+  const { container, emitted } = render(TInput, {
+    props: { modelValue, min, type: 'number', title: 'My input' },
+  })
+
+  const [up] = container.querySelectorAll('svg')
+  await user.click(up)
+
+  expect(emitted('update:modelValue')).toEqual([expected])
+})

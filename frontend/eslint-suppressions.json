@@ -6,12 +6,12 @@
   },
   "src/components/Form/IntegerRenderer.vue": {
     "vue/no-ref-object-reactivity-loss": {
-      "count": 4
+      "count": 1
     }
   },
   "src/components/Form/NumberRenderer.vue": {
     "vue/no-ref-object-reactivity-loss": {
-      "count": 4
+      "count": 1
     }
   },
   "src/components/SelectList/components/SelectGroupLabel.vue": {
