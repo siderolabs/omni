@@ -35,7 +35,7 @@ func TestNoAccessAnswerDoesNotDependOnTarget(t *testing.T) {
 		switch subject.Name {
 		case "none":
 			clusters = []string{authztest.ClusterA, authztest.ClusterB}
-		case "acl-reader-a": // has access to cluster-a only
+		case "acl-reader-a", "binding-cluster-manager-a": // has access to cluster-a only
 			clusters = []string{authztest.ClusterB}
 		case "acl-operator-all": // has access to every cluster, but not to the machines in no cluster
 		default:
@@ -48,7 +48,7 @@ func TestNoAccessAnswerDoesNotDependOnTarget(t *testing.T) {
 			answers := make([]error, 0, 3+2*len(clusters))
 
 			// a machine in no cluster, and a node which is not known
-			answers = append(answers, talos.CheckRead(ctx, st, ""), talos.CheckModify(ctx, st, ""), talos.ResolveError(ctx, notResolved))
+			answers = append(answers, talos.CheckRead(ctx, st, ""), talos.CheckModify(ctx, st, ""), talos.ResolveError(ctx, st, notResolved))
 
 			for _, cluster := range clusters {
 				answers = append(answers, talos.CheckRead(ctx, st, cluster), talos.CheckModify(ctx, st, cluster))

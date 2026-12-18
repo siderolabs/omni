@@ -33,6 +33,7 @@ import (
 	"github.com/siderolabs/omni/internal/pkg/auth/accesspolicy"
 	"github.com/siderolabs/omni/internal/pkg/auth/actor"
 	"github.com/siderolabs/omni/internal/pkg/auth/authenticator"
+	"github.com/siderolabs/omni/internal/pkg/authz"
 )
 
 // The clusters, the machines and the infra providers which the subjects and the tests refer to.
@@ -97,6 +98,15 @@ var Subjects = []Subject{
 		Name: "acl-operator-all", role: role.None,
 		Description: "It is a user with the role None, who gets Operator on every cluster through the access policy. The user is matched by a pattern.",
 	},
+	{
+		Name: "binding-cluster-manager-a", role: role.None,
+		Description: "The user has the role None. A role binding matches the user by name and grants the built-in role cluster-manager on cluster-a.",
+	},
+	{
+		Name: "binding-fleet-viewer", role: role.None, labels: map[string]string{"team": "fleet"},
+		Description: "The user has the role None. A global role binding matches the Identity label team=fleet and grants the role custom:fleet-viewer. " +
+			"The user can read machines and exposed services and access the Kubernetes API with the group viewers.",
+	},
 	{Name: "suspended-admin", role: role.Admin, suspended: true, Description: "It is a user with the role Admin on a suspended instance."},
 	{
 		Name: "suspended-acl-operator-a", role: role.Reader, labels: map[string]string{"team": "a"}, suspended: true,
@@ -130,6 +140,39 @@ func accessPolicy() *authres.AccessPolicy {
 	}
 
 	return policy
+}
+
+func rolesAndBindings(t *testing.T) []resource.Resource {
+	fleetViewer := authres.NewRole(authz.CustomRolePrefix + "fleet-viewer")
+	fleetViewer.TypedSpec().Value = &specs.RoleSpec{
+		Rules: []*specs.RoleSpec_Rule{
+			{ResourceGroups: []string{string(authz.Machines), string(authz.ExposedServices)}, Verbs: []string{"read"}},
+			{Operations: []string{string(authz.KubernetesAccess)}, KubernetesGroups: []string{"viewers"}},
+		},
+	}
+
+	_, err := authz.RoleFromSpec(fleetViewer.Metadata().ID(), fleetViewer.TypedSpec().Value)
+	require.NoError(t, err)
+
+	clusterManagerOnA := authres.NewRoleBinding("cluster-manager-a")
+	clusterManagerOnA.TypedSpec().Value = &specs.RoleBindingSpec{
+		Role:     authz.ClusterManager.Name,
+		Subjects: []*specs.RoleBindingSpec_Subject{{User: "binding-cluster-manager-a@example.org"}},
+		Scope:    &specs.RoleBindingSpec_Scope{Clusters: []string{ClusterA}},
+	}
+
+	fleetViewerBinding := authres.NewRoleBinding("fleet-viewers")
+	fleetViewerBinding.TypedSpec().Value = &specs.RoleBindingSpec{
+		Role:     fleetViewer.Metadata().ID(),
+		Subjects: []*specs.RoleBindingSpec_Subject{{LabelSelectors: []string{"team=fleet"}}},
+		Scope:    &specs.RoleBindingSpec_Scope{Global: true},
+	}
+
+	for _, binding := range []*authres.RoleBinding{clusterManagerOnA, fleetViewerBinding} {
+		require.NoError(t, authz.ValidateRoleBinding(binding.Metadata().ID(), binding.TypedSpec().Value))
+	}
+
+	return []resource.Resource{fleetViewer, clusterManagerOnA, fleetViewerBinding}
 }
 
 // Keys are the public keys of the subjects, using the name of the subject as the key.
@@ -187,8 +230,8 @@ func GenerateKeys(t *testing.T) Keys {
 	return keys
 }
 
-// Seed creates the subjects in the state: their users, identities and public keys, the access policy,
-// the infra providers, and the machines of ClusterA and ClusterB.
+// Seed creates the users, identities and public keys of the subjects, the access policy, the custom role,
+// the role bindings, the infra providers, and the machines of ClusterA and ClusterB.
 func Seed(t *testing.T, st state.State, keys Keys) {
 	ctx := actor.MarkContextAsInternalActor(t.Context())
 
@@ -196,6 +239,7 @@ func Seed(t *testing.T, st state.State, keys Keys) {
 	require.NoError(t, accesspolicy.Validate(policy))
 
 	fixtures := []resource.Resource{policy, infra.NewProvider(OwnProvider), infra.NewProvider(OtherProvider)}
+	fixtures = append(fixtures, rolesAndBindings(t)...)
 
 	for machine, cluster := range map[string]string{MemberMachine: ClusterA, OtherMachine: ClusterB} {
 		clusterMachine := omni.NewClusterMachine(machine)

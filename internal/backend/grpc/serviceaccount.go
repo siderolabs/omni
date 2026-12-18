@@ -230,7 +230,7 @@ func (s *managementServer) RevokeServiceAccountKey(ctx context.Context, req *man
 func (s *managementServer) serviceAccountKubeconfig(ctx context.Context, req *management.KubeconfigRequest, issuance *auditlog.KubeconfigIssuance) (*management.KubeconfigResponse, error) {
 	cluster := router.ExtractContext(ctx).GetName()
 
-	// get the caller with all of its grants, the ones of its preset and of the access policy, for the two checks below
+	// Both checks use the same grants, so read them once.
 	subject, err := grants.SubjectWithAllGrants(ctx, s.omniState)
 	if err != nil {
 		return nil, err

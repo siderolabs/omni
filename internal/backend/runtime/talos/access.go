@@ -53,10 +53,8 @@ func check(ctx context.Context, st state.State, clusterID string, verb authz.Ver
 //
 // The caller gets resolveErr only when it can read every machine, as it can see which machines exist anyway.
 // Every other caller gets the error of a request it has no access for.
-//
-// The access policy is not read for it: it gives access to clusters, and never to every machine.
-func ResolveError(ctx context.Context, resolveErr error) error {
-	if err := authz.CheckResourceGroup(grants.Subject(ctx), authz.Machines, authz.Read, authz.Target{}); err != nil {
+func ResolveError(ctx context.Context, st state.State, resolveErr error) error {
+	if err := grants.CheckResourceGroup(ctx, st, authz.Machines, authz.Read, authz.Target{}); err != nil {
 		return hideTarget(err)
 	}
 

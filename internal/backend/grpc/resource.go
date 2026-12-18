@@ -80,7 +80,7 @@ func (s *ResourceServer) machineOptions(ctx context.Context, md metadata.MD) ([]
 		return nil, nil
 	}
 
-	machines, err := router.ResolveMachines(ctx, s.nodeResolver, md)
+	machines, err := router.ResolveMachines(ctx, s.state, s.nodeResolver, md)
 	if err != nil {
 		return nil, err
 	}

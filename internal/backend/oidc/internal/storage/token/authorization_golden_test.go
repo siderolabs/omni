@@ -33,7 +33,7 @@ and as what.
 
 Every user who is logged in gets a token, this check is not recorded here. The anonymous subject is "no token" without a call.
 
-The groups come from the user and the access policy in the state. Whether the instance is suspended is not looked at,
+The groups come from the user's role, role bindings and access policy. Omni ignores the suspension status here,
 so a subject on a suspended instance gets the same groups.`
 
 // TestAuthorizationGolden records the Kubernetes groups every subject gets in a token for a cluster,

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/siderolabs/gen/xslices"
 	"github.com/siderolabs/go-api-signature/pkg/message"
 	"google.golang.org/grpc"
@@ -92,7 +93,7 @@ func authenticate(ctx context.Context, verifier grpc.UnaryServerInterceptor, md 
 
 // reportResolveError verifies the caller of a request whose nodes or cluster could not be resolved, and returns the
 // error that caller receives.
-func reportResolveError(ctx context.Context, verifier grpc.UnaryServerInterceptor, fullMethodName string, resolveErr error) error {
+func reportResolveError(ctx context.Context, st state.State, verifier grpc.UnaryServerInterceptor, fullMethodName string, resolveErr error) error {
 	md, _ := metadata.FromIncomingContext(ctx)
 
 	ctx, err := authenticate(ctx, verifier, md, fullMethodName)
@@ -100,14 +101,14 @@ func reportResolveError(ctx context.Context, verifier grpc.UnaryServerIntercepto
 		return err
 	}
 
-	return talos.ResolveError(ctx, resolveErr)
+	return talos.ResolveError(ctx, st, resolveErr)
 }
 
 // ResolveMachines returns the IDs of the machines the node headers point to.
-func ResolveMachines(ctx context.Context, nodeResolver NodeResolver, md metadata.MD) ([]string, error) {
+func ResolveMachines(ctx context.Context, st state.State, nodeResolver NodeResolver, md metadata.MD) ([]string, error) {
 	nodes, err := resolveNodes(nodeResolver, md)
 	if err != nil {
-		return nil, talos.ResolveError(ctx, err)
+		return nil, talos.ResolveError(ctx, st, err)
 	}
 
 	return xslices.Map(nodes, func(info dns.Info) string { return info.ID }), nil

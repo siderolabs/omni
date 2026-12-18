@@ -10,6 +10,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
@@ -60,12 +62,11 @@ func CheckInstallDiskConfig(ctx context.Context, st state.State, verb state.Verb
 	})
 }
 
-// check runs checkSubject for the caller in the context, and again with the grants of the access policy added
-// when the grants of the preset do not cover the request.
+// check runs checkSubject for the caller in the context. It reads the role bindings and the access policy
+// only when the grants of the preset do not cover the request.
 //
-// The grants of a caller come from two places: the preset of the user, and the access policy. The preset is in the context,
-// the access policy has to be read from the state. So the check runs with the grants of the preset first,
-// and the access policy is read only when those do not cover the request. Most requests never read it.
+// The preset is available in the context. Role bindings and the access policy can only add access,
+// so we can skip the state reads when the preset allows the request.
 func check(ctx context.Context, st state.State, checkSubject func(authz.Subject) error) error {
 	subject := Subject(ctx)
 
@@ -74,34 +75,33 @@ func check(ctx context.Context, st state.State, checkSubject func(authz.Subject)
 		return err
 	}
 
-	policyGrants, policyErr := accessPolicyGrants(ctx, st)
-	if policyErr != nil {
-		return policyErr
+	stored, storedErr := loadCallerGrants(ctx, st)
+	if storedErr != nil {
+		return storedErr
 	}
 
-	// the access policy grants nothing to this user, the first answer stands
-	if len(policyGrants) == 0 {
+	if len(stored) == 0 {
 		return err
 	}
 
-	subject.Grants = append(subject.Grants, policyGrants...)
+	subject.Grants = append(subject.Grants, stored...)
 
 	return checkSubject(subject)
 }
 
-// SubjectWithAllGrants returns the caller in the context with all of its grants: the ones of its preset and the ones of the access policy.
+// SubjectWithAllGrants returns the caller with grants from the preset, role bindings and access policy.
 //
 // It is for a caller which asks many questions about the same subject, like the permission flags of the UI.
-// The access policy is read once here, and the checks of the authz package are then called with the subject.
+// Reuse the subject across checks to avoid reading the same grants for each check.
 func SubjectWithAllGrants(ctx context.Context, st state.State) (authz.Subject, error) {
 	subject := Subject(ctx)
 
-	policyGrants, err := accessPolicyGrants(ctx, st)
+	stored, err := loadCallerGrants(ctx, st)
 	if err != nil {
 		return authz.Subject{}, err
 	}
 
-	subject.Grants = append(subject.Grants, policyGrants...)
+	subject.Grants = append(subject.Grants, stored...)
 
 	return subject, nil
 }
@@ -175,42 +175,22 @@ func KubernetesGroups(ctx context.Context, st state.State, identityID, cluster s
 		return nil, fmt.Errorf("failed to parse user role: %w", err)
 	}
 
-	grants := authz.PresetGrants(preset)
-
-	policy, err := safe.StateGetByID[*authres.AccessPolicy](ctx, st, authres.AccessPolicyID)
+	stored, err := loadIdentityGrants(ctx, st, identity)
 	if err != nil {
-		if state.IsNotFoundError(err) {
-			return authz.KubernetesGroups(grants, cluster), nil
-		}
-
-		return nil, fmt.Errorf("failed to get access policy: %w", err)
+		return nil, err
 	}
 
-	policyGrants, err := FromAccessPolicy(policy.TypedSpec().Value, identity.Metadata())
-	if err != nil {
-		return nil, fmt.Errorf("failed to check access policy: %w", err)
-	}
-
-	return authz.KubernetesGroups(append(grants, policyGrants...), cluster), nil
+	return authz.KubernetesGroups(append(authz.PresetGrants(preset), stored...), cluster), nil
 }
 
-// accessPolicyGrants returns what the access policy grants to the caller in the context.
-func accessPolicyGrants(ctx context.Context, st state.State) ([]authz.Grant, error) {
+// loadCallerGrants looks up the caller's Identity and loads its grants from the state.
+func loadCallerGrants(ctx context.Context, st state.State) ([]authz.Grant, error) {
 	identityVal, ok := ctxstore.Value[auth.IdentityContextKey](ctx)
 	if !ok {
 		return nil, nil
 	}
 
 	ctx = actor.MarkContextAsInternalActor(ctx)
-
-	policy, err := safe.StateGetByID[*authres.AccessPolicy](ctx, st, authres.AccessPolicyID)
-	if err != nil {
-		if state.IsNotFoundError(err) {
-			return nil, nil
-		}
-
-		return nil, err
-	}
 
 	identity, err := safe.StateGetByID[*authres.Identity](ctx, st, identityVal.Identity)
 	if err != nil {
@@ -221,5 +201,62 @@ func accessPolicyGrants(ctx context.Context, st state.State) ([]authz.Grant, err
 		return nil, err
 	}
 
-	return FromAccessPolicy(policy.TypedSpec().Value, identity.Metadata())
+	return loadIdentityGrants(ctx, st, identity)
+}
+
+// loadIdentityGrants reads the role bindings and the access policy on each call
+// so that changes take effect at the next access check.
+func loadIdentityGrants(ctx context.Context, st state.State, identity *authres.Identity) ([]authz.Grant, error) {
+	bindings, err := safe.StateListAll[*authres.RoleBinding](ctx, st)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list role bindings: %w", err)
+	}
+
+	bindingGrants, err := FromRoleBindings(slices.Collect(bindings.All()), func(name string) (*authz.Role, error) {
+		return loadRole(ctx, st, name)
+	}, identity.Metadata())
+	if err != nil {
+		return nil, err
+	}
+
+	policy, err := safe.StateGetByID[*authres.AccessPolicy](ctx, st, authres.AccessPolicyID)
+	if err != nil {
+		if state.IsNotFoundError(err) {
+			return bindingGrants, nil
+		}
+
+		return nil, fmt.Errorf("failed to get access policy: %w", err)
+	}
+
+	policyGrants, err := FromAccessPolicy(policy.TypedSpec().Value, identity.Metadata())
+	if err != nil {
+		return nil, fmt.Errorf("failed to check access policy: %w", err)
+	}
+
+	return append(bindingGrants, policyGrants...), nil
+}
+
+// loadRole looks up built-in roles in code and reads custom roles from the state.
+// It returns nil if the role is missing or this version of Omni cannot interpret it.
+// For example, a rule may refer to an unknown resource group.
+func loadRole(ctx context.Context, st state.State, name string) (*authz.Role, error) {
+	if !strings.HasPrefix(name, authz.CustomRolePrefix) {
+		return authz.BuiltInRole(name), nil
+	}
+
+	res, err := safe.StateGetByID[*authres.Role](ctx, st, name)
+	if err != nil {
+		if state.IsNotFoundError(err) {
+			return nil, nil //nolint:nilnil
+		}
+
+		return nil, fmt.Errorf("failed to get role %q: %w", name, err)
+	}
+
+	customRole, err := authz.RoleFromSpec(name, res.TypedSpec().Value)
+	if err != nil {
+		return nil, nil //nolint:nilerr,nilnil
+	}
+
+	return customRole, nil
 }

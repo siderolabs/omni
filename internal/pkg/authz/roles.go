@@ -201,6 +201,17 @@ func (r *Role) allowsOperation(operation Operation) bool {
 // The users and the API still call it a role.
 type Preset = role.Role
 
+// BuiltInRole returns the built-in role with the given name, or nil if it does not exist.
+func BuiltInRole(name string) *Role {
+	for _, r := range Roles() {
+		if r.Name == name {
+			return r
+		}
+	}
+
+	return nil
+}
+
 // PresetRole returns the built-in role a preset stands for, nil for a preset which gives nothing.
 func PresetRole(preset Preset) *Role {
 	switch preset {

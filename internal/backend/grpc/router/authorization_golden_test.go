@@ -43,8 +43,8 @@ Omni forwards a request to the Talos API with a Talos role on it. A call shows t
 on Talos 1.12 and later, and a request which destroys data (BlockDeviceWipe). The machines run Talos 1.12.
 
 A node which cannot be resolved is "reported" when the caller is told that the node is not found. Otherwise the caller
-gets the refusal of a request it has no access for, "unauthenticated" or "denied". Only the role of the user counts
-here, also when the request is for a cluster.`
+gets "unauthenticated" or "denied". Omni reports the missing node only to callers who can read every machine,
+even when the request is for a specific cluster.`
 
 // machineResolver resolves the ID of a machine to the machine, using its ID as the key. It resolves no other node.
 type machineResolver map[string]dns.Info

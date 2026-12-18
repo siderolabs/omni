@@ -202,7 +202,7 @@ func (r *Router) Director(ctx context.Context, fullMethodName string) (proxy.Mod
 	if runtime := md.Get(message.RuntimeHeaderKey); runtime != nil && runtime[0] == common.Runtime_Talos.String() {
 		backend, err := r.getTalosBackend(ctx, md)
 		if err != nil {
-			return proxy.One2One, nil, reportResolveError(ctx, r.verifier, signedMethodName, err)
+			return proxy.One2One, nil, reportResolveError(ctx, r.cosiState, r.verifier, signedMethodName, err)
 		}
 
 		return proxy.One2One, []proxy.Backend{backend}, nil
