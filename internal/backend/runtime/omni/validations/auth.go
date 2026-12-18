@@ -17,6 +17,8 @@ import (
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/hashicorp/go-multierror"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/siderolabs/omni/client/pkg/access/role"
 	"github.com/siderolabs/omni/client/pkg/cosi/labels"
@@ -43,12 +45,22 @@ func accessPolicyValidationOptions() []validated.StateOption {
 
 // roleResourceValidationOptions returns the validation options for the Role resource.
 //
-// They check the name and the rules of a custom role. A built-in role is written by its controller, bypassing them.
+// They check the name and the rules of a custom Role, and reject an update or a destroy of a built-in Role.
+// A built-in Role is written by its controller, bypassing them.
 func roleResourceValidationOptions() []validated.StateOption {
 	validate := func(res *authres.Role) error {
 		_, err := authz.RoleFromSpec(res.Metadata().ID(), res.TypedSpec().Value)
 
 		return err
+	}
+
+	// If a Role does not have the custom prefix, it is a built-in Role of Omni (e.g., reader, operator).
+	checkNotBuiltIn := func(id resource.ID) error {
+		if !strings.HasPrefix(id, authz.CustomRolePrefix) {
+			return status.Errorf(codes.PermissionDenied, "a role without the %q prefix is built-in and cannot be changed or deleted", authz.CustomRolePrefix)
+		}
+
+		return nil
 	}
 
 	return []validated.StateOption{
@@ -65,7 +77,14 @@ func roleResourceValidationOptions() []validated.StateOption {
 			return validate(res)
 		})),
 		validated.WithUpdateValidations(validated.NewUpdateValidationForType(func(_ context.Context, _ *authres.Role, newRes *authres.Role, _ ...state.UpdateOption) error {
+			if err := checkNotBuiltIn(newRes.Metadata().ID()); err != nil {
+				return err
+			}
+
 			return validate(newRes)
+		})),
+		validated.WithDestroyValidations(validated.NewDestroyValidationForType(func(_ context.Context, ptr resource.Pointer, _ *authres.Role, _ ...state.DestroyOption) error {
+			return checkNotBuiltIn(ptr.ID())
 		})),
 	}
 }

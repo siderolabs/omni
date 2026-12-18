@@ -4489,7 +4489,8 @@ func TestRoleResourceValidation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	t.Cleanup(cancel)
 
-	st := state.WrapCore(validated.NewState(state.WrapCore(inmem.NewState()), validations.RoleResourceValidationOptions()...))
+	baseState := state.WrapCore(inmem.NewState())
+	st := state.WrapCore(validated.NewState(baseState, validations.RoleResourceValidationOptions()...))
 
 	newRole := func(id string, rules ...*specs.RoleSpec_Rule) *auth.Role {
 		res := auth.NewRole(id)
@@ -4527,6 +4528,18 @@ func TestRoleResourceValidation(t *testing.T) {
 		return nil
 	})
 	require.NoError(t, err)
+
+	// a built-in Role, written the way its controller writes it, cannot be changed or deleted through the validated state
+	require.NoError(t, baseState.Create(ctx, newRole("operator", readClusters)))
+
+	_, err = safe.StateUpdateWithConflicts(ctx, st, auth.NewRole("operator").Metadata(), func(res *auth.Role) error {
+		res.TypedSpec().Value.Description = "changed"
+
+		return nil
+	})
+	require.ErrorContains(t, err, "is built-in and cannot be changed or deleted")
+	require.ErrorContains(t, st.Destroy(ctx, auth.NewRole("operator").Metadata()), "is built-in and cannot be changed or deleted")
+	require.NoError(t, st.Destroy(ctx, auth.NewRole("custom:cluster-reader").Metadata()))
 }
 
 // TestRoleBindingValidation checks that Omni validates role bindings on create and update through validations.Options.
