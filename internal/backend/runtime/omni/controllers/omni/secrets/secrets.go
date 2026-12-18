@@ -46,12 +46,6 @@ type Controller struct {
 func NewSecretsController(etcdBackupStoreFactory store.Factory, useECDSAServiceAccountKeys bool) *Controller {
 	ctrl := &Controller{}
 
-	var bundleOptions []talossecrets.Option
-
-	if useECDSAServiceAccountKeys {
-		bundleOptions = append(bundleOptions, talossecrets.WithECDSAServiceAccountKey())
-	}
-
 	ctrl.QController = qtransform.NewQController(
 		qtransform.Settings[*omni.Cluster, *omni.ClusterSecrets]{
 			Name: "SecretsController",
@@ -143,6 +137,16 @@ func NewSecretsController(etcdBackupStoreFactory store.Factory, useECDSAServiceA
 					secrets.TypedSpec().Value.EtcdDisabled = !omni.IsEtcdEnabled(cluster)
 
 					return nil
+				}
+
+				var bundleOptions []talossecrets.Option
+
+				if useECDSAServiceAccountKeys {
+					bundleOptions = append(bundleOptions, talossecrets.WithECDSAServiceAccountKey())
+				}
+
+				if cluster.TypedSpec().Value.GetSecretsOptions().GetTalosCaPostQuantum() {
+					bundleOptions = append(bundleOptions, talossecrets.WithPQC(talossecrets.PKITalos))
 				}
 
 				bundle, err := talossecrets.NewBundle(talossecrets.NewFixedClock(time.Now()), versionContract, bundleOptions...)

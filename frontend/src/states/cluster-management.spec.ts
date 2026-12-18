@@ -96,6 +96,7 @@ describe('cluster-management-state', () => {
           enabled: true,
           interval: '100s',
         },
+        talosCAPostQuantum: true,
         name: 'talos-default',
       },
       machineSets: [
@@ -167,6 +168,9 @@ describe('cluster-management-state', () => {
               backup_configuration: {
                 enabled: true,
                 interval: '100s',
+              },
+              secrets_options: {
+                talos_ca_post_quantum: true,
               },
             },
           },
@@ -324,6 +328,9 @@ describe('cluster-management-state', () => {
               enabled: true,
               interval: '100s',
             },
+            secrets_options: {
+              talos_ca_post_quantum: true,
+            },
           },
         },
       ],
@@ -339,6 +346,9 @@ describe('cluster-management-state', () => {
               talos_version: '1.4.5',
               backup_configuration: undefined,
               features: {},
+              secrets_options: {
+                talos_ca_post_quantum: true,
+              },
             },
           },
         },

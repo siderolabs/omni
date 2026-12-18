@@ -116,29 +116,42 @@ func validateEtcdCARotation(ctx context.Context, st state.State, clusterID resou
 	return nil
 }
 
-// validateTalosCAPostQuantum refuses a post-quantum Talos CA below Talos 1.15, or while a Talos upgrade is in progress,
-// as its rollback would put machines without ML-DSA support on the CA.
 func validateTalosCAPostQuantum(ctx context.Context, st state.State, res *omni.RotateTalosCA) error {
-	if !res.TypedSpec().Value.PostQuantum {
+	keyType := res.TypedSpec().Value.KeyType
+	if keyType == specs.RotateTalosCASpec_CLASSIC {
 		return nil
 	}
 
 	cluster, err := safe.ReaderGetByID[*omni.Cluster](ctx, st, res.Metadata().ID())
 	if err != nil {
-		if state.IsNotFoundError(err) {
+		if !state.IsNotFoundError(err) {
+			return err
+		}
+
+		if keyType == specs.RotateTalosCASpec_POST_QUANTUM {
 			return fmt.Errorf("post-quantum Talos CA rotation requires the cluster %q to exist", res.Metadata().ID())
 		}
 
-		return err
+		return nil
 	}
 
-	versionContract, err := machineryconfig.ParseContractFromVersion(cluster.TypedSpec().Value.TalosVersion)
+	if keyType == specs.RotateTalosCASpec_DEFAULT && !cluster.TypedSpec().Value.GetSecretsOptions().GetTalosCaPostQuantum() {
+		return nil
+	}
+
+	return validateTalosCAPostQuantumSupport(ctx, st, cluster)
+}
+
+// validateTalosCAPostQuantumSupport refuses a post-quantum Talos CA below Talos 1.15, or while a Talos upgrade is in progress,
+// as its rollback would put machines without ML-DSA support on the CA.
+func validateTalosCAPostQuantumSupport(ctx context.Context, st state.State, cluster *omni.Cluster) error {
+	versionContract, err := machineryconfig.ParseContractFromVersion(cluster.TypedSpec().Value.GetTalosVersion())
 	if err != nil {
 		return fmt.Errorf("failed to parse the Talos version of the cluster: %w", err)
 	}
 
 	if !versionContract.PQCSupported() {
-		return fmt.Errorf("post-quantum Talos CA rotation requires Talos 1.15 or newer, the cluster is on %s", cluster.TypedSpec().Value.TalosVersion)
+		return fmt.Errorf("a post-quantum Talos CA requires Talos 1.15 or newer, the cluster is on %s", cluster.TypedSpec().Value.GetTalosVersion())
 	}
 
 	inProgress, err := talosUpgradeInProgress(ctx, st, cluster)
@@ -147,7 +160,7 @@ func validateTalosCAPostQuantum(ctx context.Context, st state.State, res *omni.R
 	}
 
 	if inProgress {
-		return errors.New("post-quantum Talos CA rotation is not possible while a Talos upgrade is in progress")
+		return errors.New("a post-quantum Talos CA is not possible while a Talos upgrade is in progress")
 	}
 
 	return nil

@@ -3917,6 +3917,7 @@ func TestRotateTalosCAPostQuantumValidation(t *testing.T) {
 	for id, talosVersion := range map[string]string{"talos-114": "1.14.0", "talos-115": "1.15.0", "talos-115-upgrading": "1.15.0"} {
 		cluster := omnires.NewCluster(id)
 		cluster.TypedSpec().Value.TalosVersion = talosVersion
+		cluster.TypedSpec().Value.SecretsOptions = &specs.SecretsOptions{TalosCaPostQuantum: id == "talos-115-upgrading"}
 		require.NoError(t, innerSt.Create(ctx, cluster))
 	}
 
@@ -3928,33 +3929,36 @@ func TestRotateTalosCAPostQuantumValidation(t *testing.T) {
 	for _, tc := range []struct {
 		cluster     string
 		expectedErr string
-		postQuantum bool
+		keyType     specs.RotateTalosCASpec_KeyType
 	}{
-		{cluster: "talos-114"},
-		{cluster: "talos-114", postQuantum: true, expectedErr: "requires Talos 1.15 or newer, the cluster is on 1.14.0"},
-		{cluster: "talos-115-upgrading", postQuantum: true, expectedErr: "not possible while a Talos upgrade is in progress"},
-		{cluster: "missing", postQuantum: true, expectedErr: `requires the cluster "missing" to exist`},
-		{cluster: "talos-115", postQuantum: true},
+		{cluster: "talos-114", keyType: specs.RotateTalosCASpec_DEFAULT},
+		{cluster: "talos-114", keyType: specs.RotateTalosCASpec_CLASSIC},
+		{cluster: "talos-114", keyType: specs.RotateTalosCASpec_POST_QUANTUM, expectedErr: "requires Talos 1.15 or newer, the cluster is on 1.14.0"},
+		{cluster: "talos-115-upgrading", keyType: specs.RotateTalosCASpec_POST_QUANTUM, expectedErr: "not possible while a Talos upgrade is in progress"},
+		{cluster: "talos-115-upgrading", keyType: specs.RotateTalosCASpec_DEFAULT, expectedErr: "not possible while a Talos upgrade is in progress"},
+		{cluster: "talos-115-upgrading", keyType: specs.RotateTalosCASpec_CLASSIC},
+		{cluster: "missing", keyType: specs.RotateTalosCASpec_POST_QUANTUM, expectedErr: `requires the cluster "missing" to exist`},
+		{cluster: "talos-115", keyType: specs.RotateTalosCASpec_POST_QUANTUM},
 	} {
 		rotateTalosCA := omnires.NewRotateTalosCA(tc.cluster)
-		rotateTalosCA.TypedSpec().Value.PostQuantum = tc.postQuantum
+		rotateTalosCA.TypedSpec().Value.KeyType = tc.keyType
 
 		err := st.Create(ctx, rotateTalosCA)
 		if tc.expectedErr == "" {
-			require.NoError(t, err, "%s/%t", tc.cluster, tc.postQuantum)
+			require.NoError(t, err, "%s/%s", tc.cluster, tc.keyType)
 			require.NoError(t, innerSt.Destroy(ctx, rotateTalosCA.Metadata()))
 
 			continue
 		}
 
-		require.True(t, validated.IsValidationError(err), "%s/%t: expected validation error, got %v", tc.cluster, tc.postQuantum, err)
+		require.True(t, validated.IsValidationError(err), "%s/%s: expected validation error, got %v", tc.cluster, tc.keyType, err)
 		assert.ErrorContains(t, err, tc.expectedErr)
 	}
 
 	rotateTalosCA := omnires.NewRotateTalosCA("talos-114")
 	require.NoError(t, st.Create(ctx, rotateTalosCA))
 
-	rotateTalosCA.TypedSpec().Value.PostQuantum = true
+	rotateTalosCA.TypedSpec().Value.KeyType = specs.RotateTalosCASpec_POST_QUANTUM
 
 	err := st.Update(ctx, rotateTalosCA)
 	require.True(t, validated.IsValidationError(err), "expected validation error, got %v", err)

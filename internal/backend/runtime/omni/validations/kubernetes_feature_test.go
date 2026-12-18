@@ -59,7 +59,7 @@ func newKubernetesFeatureState(t *testing.T) (context.Context, state.State) {
 
 	st := state.WrapCore(validated.NewState(innerSt, opts...))
 
-	for version, k8sVersion := range map[string]string{"1.14.0": "1.34.0", "1.15.0": "1.35.0"} {
+	for version, k8sVersion := range map[string]string{"1.14.0": "1.34.0", "1.15.0": "1.35.0", "1.15.1": "1.35.0"} {
 		talosVersion := omnires.NewTalosVersion(version)
 		talosVersion.TypedSpec().Value.CompatibleKubernetesVersions = []string{k8sVersion}
 
@@ -469,4 +469,76 @@ func TestMachineSetNodeKubernetesFeatureValidation(t *testing.T) {
 		return nil
 	})
 	assertValidationError(t, err, "can't be changed")
+}
+
+func TestClusterTalosCAPostQuantumPreferenceValidation(t *testing.T) {
+	t.Parallel()
+
+	ctx, st := newKubernetesFeatureState(t)
+
+	setPreference := func(cluster *omnires.Cluster, postQuantum bool) *omnires.Cluster {
+		cluster.TypedSpec().Value.SecretsOptions = &specs.SecretsOptions{TalosCaPostQuantum: postQuantum}
+
+		return cluster
+	}
+
+	updatePreference := func(cluster *omnires.Cluster, postQuantum bool) error {
+		_, err := safe.StateUpdateWithConflicts(ctx, st, cluster.Metadata(), func(res *omnires.Cluster) error {
+			setPreference(res, postQuantum)
+
+			return nil
+		})
+
+		return err
+	}
+
+	t.Run("create", func(t *testing.T) {
+		t.Parallel()
+
+		assertValidationError(t, st.Create(ctx, setPreference(newFeatureCluster("pqc-114", "1.14.0", featureUnset), true)), "requires Talos 1.15 or newer")
+
+		require.NoError(t, st.Create(ctx, setPreference(newFeatureCluster("pqc-115", "1.15.0", featureUnset), true)))
+	})
+
+	t.Run("update", func(t *testing.T) {
+		t.Parallel()
+
+		old := newFeatureCluster("update-114", "1.14.0", featureUnset)
+		require.NoError(t, st.Create(ctx, old))
+		assertValidationError(t, updatePreference(old, true), "requires Talos 1.15 or newer")
+
+		current := newFeatureCluster("update-115", "1.15.0", featureUnset)
+		require.NoError(t, st.Create(ctx, current))
+		require.NoError(t, updatePreference(current, true))
+		require.NoError(t, updatePreference(current, false))
+	})
+
+	t.Run("upgrading", func(t *testing.T) {
+		t.Parallel()
+
+		cluster := newFeatureCluster("upgrading", "1.15.0", featureUnset)
+		require.NoError(t, st.Create(ctx, cluster))
+
+		upgradeStatus := omnires.NewTalosUpgradeStatus(cluster.Metadata().ID())
+		upgradeStatus.TypedSpec().Value.Phase = specs.TalosUpgradeStatusSpec_Upgrading
+		upgradeStatus.TypedSpec().Value.LastUpgradeVersion = "1.14.0"
+		require.NoError(t, st.Create(ctx, upgradeStatus))
+
+		assertValidationError(t, updatePreference(cluster, true), "while a Talos upgrade is in progress")
+
+		preferring := setPreference(newFeatureCluster("upgrading-preferring", "1.15.0", featureUnset), true)
+		require.NoError(t, st.Create(ctx, preferring))
+
+		preferringUpgradeStatus := omnires.NewTalosUpgradeStatus(preferring.Metadata().ID())
+		preferringUpgradeStatus.TypedSpec().Value.Phase = specs.TalosUpgradeStatusSpec_Done
+		preferringUpgradeStatus.TypedSpec().Value.LastUpgradeVersion = "1.15.0"
+		require.NoError(t, st.Create(ctx, preferringUpgradeStatus))
+
+		_, err := safe.StateUpdateWithConflicts(ctx, st, preferring.Metadata(), func(res *omnires.Cluster) error {
+			res.TypedSpec().Value.TalosVersion = "1.15.1"
+
+			return nil
+		})
+		require.NoError(t, err)
+	})
 }

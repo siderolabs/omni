@@ -73,6 +73,7 @@ import DiscoveryServiceSwitcher from '@/views/Clusters/DiscoveryServiceSwitcher.
 import ClusterMachineItem from '@/views/Clusters/Management/ClusterMachineItem.vue'
 import MachineSets from '@/views/Clusters/Management/MachineSets.vue'
 import NodeAuditSkipCheckbox from '@/views/Clusters/NodeAuditSkipCheckbox.vue'
+import TalosCAPostQuantumCheckbox from '@/views/Clusters/TalosCAPostQuantumCheckbox.vue'
 import ItemLabels from '@/views/ItemLabels/ItemLabels.vue'
 import LabelsInput from '@/views/ItemLabels/LabelsInput.vue'
 import AddingMachinesTutorial from '@/views/Machines/components/AddingMachinesTutorial.vue'
@@ -173,6 +174,10 @@ const supportsPublicDiscovery = computed(
   () => versionContract.value?.spec.discovery_service_multidoc_config ?? false,
 )
 
+const postQuantumTalosCAAvailable = computed(
+  () => versionContract.value?.spec.pqc_supported ?? false,
+)
+
 watchEffect(() => {
   if (!isEmbeddedDiscoveryServiceAvailable.value) {
     state.value.cluster.features.useEmbeddedDiscoveryService = false
@@ -181,6 +186,10 @@ watchEffect(() => {
   // the public service can only be turned off on Talos 1.14+; keep it on for older clusters
   if (!supportsPublicDiscovery.value) {
     state.value.cluster.features.disablePublicDiscoveryService = false
+  }
+
+  if (!postQuantumTalosCAAvailable.value) {
+    state.value.cluster.talosCAPostQuantum = false
   }
 })
 
@@ -371,6 +380,12 @@ useTitle(['Clusters', 'Create'])
           :disabled="!features?.spec.enable_workload_proxying"
         />
         <NodeAuditSkipCheckbox v-model="state.cluster.features.enableNodeAuditSkip" />
+        <TalosCAPostQuantumCheckbox
+          v-if="postQuantumTalosCAAvailable"
+          v-model="state.cluster.talosCAPostQuantum"
+        >
+          <p>Generate the Talos CA of the cluster with a post-quantum (ML-DSA) key.</p>
+        </TalosCAPostQuantumCheckbox>
         <ClusterEtcdBackupCheckbox
           :backup-status="backupStatus"
           :cluster="{

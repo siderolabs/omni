@@ -60,6 +60,8 @@ features:
   enableNodeAuditSkip: true
   backupConfiguration:
     interval: 2h0m0s
+secretsOptions:
+  talosCAPostQuantum: true
 patches:
   - idOverride: 499-2e4b9030-aade-47cf-8f7f-3031b7ae49bb
     annotations:

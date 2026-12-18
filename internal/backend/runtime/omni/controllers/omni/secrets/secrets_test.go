@@ -161,6 +161,50 @@ func TestNewSecretsKubernetesDisabled(t *testing.T) {
 	)
 }
 
+func TestNewSecretsTalosCAPostQuantum(t *testing.T) {
+	t.Parallel()
+
+	testutils.WithRuntime(
+		t.Context(),
+		t,
+		testutils.TestOptions{},
+		func(_ context.Context, testContext testutils.TestContext) {
+			require.NoError(t, testContext.Runtime.RegisterQController(secrets.NewSecretsController(nil, false)))
+		},
+		func(ctx context.Context, testContext testutils.TestContext) {
+			st := testContext.State
+
+			cluster := omni.NewCluster("pqc")
+			cluster.TypedSpec().Value.TalosVersion = "1.15.0"
+			cluster.TypedSpec().Value.SecretsOptions = &specs.SecretsOptions{TalosCaPostQuantum: true}
+			require.NoError(t, st.Create(ctx, cluster))
+
+			require.NoError(t, st.Create(ctx, omni.NewMachineSet(omni.ControlPlanesResourceID(cluster.Metadata().ID()))))
+
+			rtestutils.AssertResource(ctx, t, st, cluster.Metadata().ID(), func(res *omni.ClusterSecrets, assertions *assert.Assertions) {
+				var bundle gensecrets.Bundle
+
+				if !assertions.NoError(json.Unmarshal(res.TypedSpec().Value.GetData(), &bundle)) {
+					return
+				}
+
+				talosCA, err := bundle.Certs.OS.GetCert()
+				if !assertions.NoError(err) {
+					return
+				}
+
+				kubernetesCA, err := bundle.Certs.K8s.GetCert()
+				if !assertions.NoError(err) {
+					return
+				}
+
+				assertions.True(gensecrets.IsPQC(talosCA))
+				assertions.False(gensecrets.IsPQC(kubernetesCA))
+			})
+		},
+	)
+}
+
 func TestSecretsFromBackup(t *testing.T) {
 	t.Parallel()
 

@@ -354,6 +354,16 @@ message ClusterSpec {
 
   // Backup describes the backup configuration. If it set to null that means that backups are disabled for this cluster.
   EtcdBackupConf backup_configuration = 5;
+
+  // SecretsOptions describes how the cluster secrets are generated.
+  SecretsOptions secrets_options = 6;
+}
+
+// SecretsOptions describes how the cluster secrets are generated.
+message SecretsOptions {
+  // TalosCaPostQuantum prefers a post-quantum (ML-DSA) Talos CA, it requires Talos 1.15 or newer.
+  // It applies when the cluster secrets are generated, and to the Talos CA rotations which don't choose a key type.
+  bool talos_ca_post_quantum = 1;
 }
 
 // ClusterTaintSpec describe a Talos cluster taint.
@@ -1908,9 +1918,16 @@ message InstallationMediaConfigSpec {
 
 // RotateTalosCASpec is used to initiate Talos CA rotation.
 message RotateTalosCASpec {
-  // PostQuantum rotates the CA to a post-quantum (ML-DSA) one, it requires Talos 1.15 or newer.
-  // Otherwise, the CA is rotated to the classic key type of the Talos version.
-  bool post_quantum = 1;
+  enum KeyType {
+    // DEFAULT follows SecretsOptions.talos_ca_post_quantum of the cluster.
+    DEFAULT = 0;
+    // POST_QUANTUM rotates the CA to a post-quantum (ML-DSA) one, it requires Talos 1.15 or newer.
+    POST_QUANTUM = 1;
+    // CLASSIC rotates the CA to the classic key type of the Talos version.
+    CLASSIC = 2;
+  }
+
+  KeyType key_type = 1;
 }
 
 message SecretRotationSpec {

@@ -230,6 +230,69 @@ func Test_TalosCARotation(t *testing.T) {
 		)
 	})
 
+	for _, tc := range []struct {
+		name              string
+		keyType           specs.RotateTalosCASpec_KeyType
+		expectedAlgorithm stdx509.PublicKeyAlgorithm
+	}{
+		{name: "default", keyType: specs.RotateTalosCASpec_DEFAULT, expectedAlgorithm: stdx509.MLDSA},
+		{name: "classic", keyType: specs.RotateTalosCASpec_CLASSIC, expectedAlgorithm: stdx509.ECDSA},
+	} {
+		t.Run("post-quantum preference "+tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx, cancel := context.WithTimeout(t.Context(), testTimeout)
+			t.Cleanup(cancel)
+
+			testutils.WithRuntime(
+				ctx, t, testutils.TestOptions{},
+				func(ctx context.Context, testContext testutils.TestContext) {
+					require.NoError(t, testContext.Runtime.RegisterQController(
+						secretsctrl.NewSecretRotationStatusController(
+							&fakeKubernetesClientFactory{},
+						),
+					))
+					require.NoError(t, testContext.Runtime.RegisterQController(omnictrl.NewClusterMachineConfigController(nil, omnicfg.Registries{})))
+					require.NoError(t, testContext.Runtime.RegisterQController(
+						machineconfig.NewStatusController(testutils.NewLifecycleManager(t, testContext.State, nil), machineconfig.WithTryTimings(fastTryTimings)),
+					))
+				},
+				func(ctx context.Context, testContext testutils.TestContext) {
+					machineServices := testutils.NewMachineServices(t, testContext.State)
+					syncOSRoot(ctx, t, testContext.State, machineServices)
+
+					cluster, _ := createCluster(ctx, t, testContext.State, machineServices, "rotate-talos-ca", 1, 0, options.Modify(func(res *omni.Cluster) error {
+						res.TypedSpec().Value.TalosVersion = "1.15.0"
+						res.TypedSpec().Value.SecretsOptions = &specs.SecretsOptions{TalosCaPostQuantum: true}
+
+						return nil
+					}))
+
+					rmock.Mock[*omni.RotateTalosCA](ctx, t, testContext.State, options.WithID(cluster.Metadata().ID()), options.Modify(func(res *omni.RotateTalosCA) error {
+						res.TypedSpec().Value.KeyType = tc.keyType
+
+						return nil
+					}))
+
+					rtestutils.AssertResource(ctx, t, testContext.State, cluster.Metadata().ID(), func(res *omni.SecretRotation, assertion *assert.Assertions) {
+						if !assertion.NotNil(res.TypedSpec().Value.GetExtraCerts().GetOs()) {
+							return
+						}
+
+						ca := &talosx509.PEMEncodedCertificateAndKey{Crt: res.TypedSpec().Value.ExtraCerts.Os.Crt}
+
+						crt, err := ca.GetCert()
+						if !assertion.NoError(err) {
+							return
+						}
+
+						assertion.Equal(tc.expectedAlgorithm, crt.PublicKeyAlgorithm)
+					})
+				},
+			)
+		})
+	}
+
 	t.Run("cluster locked", func(t *testing.T) {
 		t.Parallel()
 

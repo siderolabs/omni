@@ -100,6 +100,9 @@ func (s *Rotator) Options() []qtransform.ControllerOption {
 		qtransform.WithExtraMappedInput[*omni.ClusterStatus](
 			qtransform.MapperSameID[*omni.ClusterSecrets](),
 		),
+		qtransform.WithExtraMappedInput[*omni.Cluster](
+			qtransform.MapperNone(),
+		),
 		qtransform.WithExtraMappedDestroyReadyInput[*omni.MachinePendingUpdates](
 			mappers.MapByClusterLabel[*omni.ClusterSecrets](),
 		),
@@ -268,7 +271,7 @@ func (s *Rotator) createInitialStage(currentPhase specs.SecretRotationSpec_Phase
 
 			return s.startCARotation(rotationStatus, cmSecretsMap, specs.SecretRotationSpec_TALOS_CA, rotateTalosCA.Metadata().Version().String(),
 				func() (ca *x509.CertificateAuthority, err error) {
-					return s.newTalosCA(versionContract, rotateTalosCA.TypedSpec().Value.PostQuantum)
+					return s.newTalosCA(ctx, r, versionContract, rotateTalosCA)
 				},
 				func(rotatingComponent specs.SecretRotationSpec_Component, ca *x509.CertificateAuthority) error {
 					return safe.WriterModify[*omni.SecretRotation](ctx, r, secretRotation,
@@ -335,7 +338,22 @@ func (s *Rotator) createInitialStage(currentPhase specs.SecretRotationSpec_Phase
 	}
 }
 
-func (s *Rotator) newTalosCA(versionContract *config.VersionContract, postQuantum bool) (*x509.CertificateAuthority, error) {
+func (s *Rotator) newTalosCA(ctx context.Context, r controller.Reader, versionContract *config.VersionContract, rotateTalosCA *omni.RotateTalosCA) (*x509.CertificateAuthority, error) {
+	var postQuantum bool
+
+	switch rotateTalosCA.TypedSpec().Value.KeyType {
+	case specs.RotateTalosCASpec_POST_QUANTUM:
+		postQuantum = true
+	case specs.RotateTalosCASpec_CLASSIC:
+	case specs.RotateTalosCASpec_DEFAULT:
+		cluster, err := safe.ReaderGetByID[*omni.Cluster](ctx, r, rotateTalosCA.Metadata().ID())
+		if err != nil {
+			return nil, err
+		}
+
+		postQuantum = cluster.TypedSpec().Value.GetSecretsOptions().GetTalosCaPostQuantum()
+	}
+
 	var opts []x509.Option
 
 	if postQuantum {

@@ -123,4 +123,5 @@ message VersionContractSpec {
   bool multidoc_kubernetes_config_supported = 2;
   bool multidoc_network_config_supported = 3;
   bool discovery_service_multidoc_config = 4;
+  bool pqc_supported = 5;
 }

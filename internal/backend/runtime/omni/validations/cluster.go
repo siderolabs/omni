@@ -200,6 +200,10 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 				multiErr = multierror.Append(multiErr, err)
 			}
 
+			if err := validateTalosCAPostQuantumPreference(ctx, st, nil, res); err != nil {
+				multiErr = multierror.Append(multiErr, err)
+			}
+
 			return multiErr
 		})),
 		validated.WithUpdateValidations(validated.NewUpdateValidationForType(func(ctx context.Context, existingRes *omni.Cluster, newRes *omni.Cluster, _ ...state.UpdateOption) error {
@@ -268,6 +272,10 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 				multiErr = multierror.Append(multiErr, err)
 			}
 
+			if err := validateTalosCAPostQuantumPreference(ctx, st, existingRes, newRes); err != nil {
+				multiErr = multierror.Append(multiErr, err)
+			}
+
 			return multiErr
 		})),
 		validated.WithDestroyValidations(validated.NewDestroyValidationForType(func(ctx context.Context, _ resource.Pointer, res *omni.Cluster, option ...state.DestroyOption) error {
@@ -294,6 +302,19 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 			return nil
 		})),
 	}
+}
+
+// validateTalosCAPostQuantumPreference refuses turning on the post-quantum Talos CA preference below Talos 1.15, or while a Talos upgrade is in progress.
+func validateTalosCAPostQuantumPreference(ctx context.Context, st state.State, oldRes, newRes *omni.Cluster) error {
+	if !newRes.TypedSpec().Value.GetSecretsOptions().GetTalosCaPostQuantum() {
+		return nil
+	}
+
+	if oldRes != nil && oldRes.TypedSpec().Value.GetSecretsOptions().GetTalosCaPostQuantum() {
+		return nil
+	}
+
+	return validateTalosCAPostQuantumSupport(ctx, st, newRes)
 }
 
 func validateImportInitialVersions(res *omni.Cluster) error {

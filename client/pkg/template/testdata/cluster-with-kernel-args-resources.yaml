@@ -20,6 +20,7 @@ spec:
         disablepublicdiscoveryservice: false
         kubernetes: 0
     backupconfiguration: null
+    secretsoptions: null
 ---
 metadata:
     namespace: default

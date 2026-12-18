@@ -533,6 +533,7 @@ func (v *State) versionContract(_ context.Context, ptr resource.Pointer) (*virtu
 		MultidocKubernetesConfigSupported: vc.MultidocKubernetesConfigSupported(),
 		MultidocNetworkConfigSupported:    vc.MultidocNetworkConfigSupported(),
 		DiscoveryServiceMultidocConfig:    vc.DiscoveryServiceMultidocConfig(),
+		PqcSupported:                      vc.PQCSupported(),
 	}
 
 	return res, nil

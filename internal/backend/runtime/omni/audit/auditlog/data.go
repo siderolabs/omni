@@ -99,6 +99,7 @@ type Cluster struct {
 	Annotations         map[string]string           `json:"annotations,omitempty"`
 	BackupConfiguration *specs.EtcdBackupConf       `json:"backup_configuration,omitempty"`
 	Features            *specs.ClusterSpec_Features `json:"features,omitempty"`
+	SecretsOptions      *specs.SecretsOptions       `json:"secrets_options,omitempty"`
 	KubernetesVersion   string                      `json:"kubernetes_version,omitempty"`
 	TalosVersion        string                      `json:"talos_version,omitempty"`
 }

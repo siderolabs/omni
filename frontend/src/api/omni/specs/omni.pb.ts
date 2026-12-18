@@ -227,6 +227,12 @@ export enum InfraMachineConfigSpecMachinePowerState {
   POWER_STATE_ON = 2,
 }
 
+export enum RotateTalosCASpecKeyType {
+  DEFAULT = 0,
+  POST_QUANTUM = 1,
+  CLASSIC = 2,
+}
+
 export enum SecretRotationSpecStatus {
   IDLE = 0,
   IN_PROGRESS = 1,
@@ -447,6 +453,11 @@ export type ClusterSpec = {
   talos_version?: string
   features?: ClusterSpecFeatures
   backup_configuration?: EtcdBackupConf
+  secrets_options?: SecretsOptions
+}
+
+export type SecretsOptions = {
+  talos_ca_post_quantum?: boolean
 }
 
 export type ClusterTaintSpec = {
@@ -1238,7 +1249,7 @@ export type InstallationMediaConfigSpec = {
 }
 
 export type RotateTalosCASpec = {
-  post_quantum?: boolean
+  key_type?: RotateTalosCASpecKeyType
 }
 
 export type SecretRotationSpec = {

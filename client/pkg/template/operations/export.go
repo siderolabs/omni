@@ -437,8 +437,11 @@ func transformClusterToModel(cluster *omni.Cluster, patches []*omni.ConfigPatch,
 			Version: "v" + spec.GetTalosVersion(),
 		},
 		Features: features,
-		Patches:  patchModels,
-		Locked:   locked,
+		SecretsOptions: models.SecretsOptions{
+			TalosCAPostQuantum: spec.GetSecretsOptions().GetTalosCaPostQuantum(),
+		},
+		Patches: patchModels,
+		Locked:  locked,
 	}, nil
 }
 

@@ -67,12 +67,14 @@ import {
 import { useFeatures } from '@/methods/features'
 import { useResourceGet } from '@/methods/useResourceGet'
 import { useResourceWatch } from '@/methods/useResourceWatch'
+import { showError } from '@/notification'
 import ClusterMachines from '@/views/ClusterMachines/ClusterMachines.vue'
 import type { DryRunFailure } from '@/views/ClusterMachines/dryRunSummary'
 import ClusterEtcdBackupCheckbox from '@/views/Clusters/ClusterEtcdBackupCheckbox.vue'
 import ClusterWorkloadProxyingCheckbox from '@/views/Clusters/ClusterWorkloadProxyingCheckbox.vue'
 import DiscoveryServiceSwitcher from '@/views/Clusters/DiscoveryServiceSwitcher.vue'
 import NodeAuditSkipCheckbox from '@/views/Clusters/NodeAuditSkipCheckbox.vue'
+import TalosCAPostQuantumCheckbox from '@/views/Clusters/TalosCAPostQuantumCheckbox.vue'
 import ItemLabels from '@/views/ItemLabels/ItemLabels.vue'
 import ClusterHealthChecks from '@/views/Overview/components/ClusterHealthChecks.vue'
 import OverviewRightPanel from '@/views/Overview/components/OverviewRightPanel/OverviewRightPanel.vue'
@@ -174,6 +176,16 @@ const supportsPublicDiscovery = computed(
   () => versionContract.value?.spec.discovery_service_multidoc_config ?? false,
 )
 
+const { data: talosVersionContract } = useResourceGet<VersionContractSpec>(() => ({
+  runtime: Runtime.Omni,
+  resource: {
+    namespace: VirtualNamespace,
+    type: VersionContractType,
+    id: currentCluster.spec.talos_version ?? '',
+  },
+  skip: !currentCluster.spec.talos_version,
+}))
+
 async function setDiscoveryFeatures(useEmbedded: boolean, disablePublic: boolean) {
   const resource = JSON.parse(JSON.stringify(currentCluster)) as typeof currentCluster
 
@@ -208,6 +220,23 @@ async function setNodeAuditSkip(value: boolean) {
   resource.spec.features.enable_node_audit_skip = value
 
   await ResourceService.Update(resource, currentCluster.metadata.version, withRuntime(Runtime.Omni))
+}
+
+async function setTalosCAPostQuantum(value: boolean) {
+  const resource = JSON.parse(JSON.stringify(currentCluster)) as typeof currentCluster
+
+  resource.spec.secrets_options ||= {}
+  resource.spec.secrets_options.talos_ca_post_quantum = value
+
+  try {
+    await ResourceService.Update(
+      resource,
+      currentCluster.metadata.version,
+      withRuntime(Runtime.Omni),
+    )
+  } catch (e) {
+    showError(e instanceof Error ? e.message : String(e))
+  }
 }
 
 async function setClusterEtcdBackupsConfig(spec: ClusterSpec) {
@@ -606,6 +635,18 @@ const secretRotationPaused = computed(() => isPaused(secretRotationStatus.value?
               :disabled="!canManageClusterFeatures"
               @update:model-value="(value) => setNodeAuditSkip(value)"
             />
+            <TalosCAPostQuantumCheckbox
+              v-if="talosVersionContract?.spec.pqc_supported"
+              :model-value="currentCluster.spec.secrets_options?.talos_ca_post_quantum ?? false"
+              :disabled="!canManageClusterFeatures"
+              @update:model-value="(value) => setTalosCAPostQuantum(value)"
+            >
+              <p>Prefer a post-quantum (ML-DSA) Talos CA for this cluster.</p>
+              <p>
+                The current Talos CA doesn't change. The preference applies the next time the Talos
+                CA is rotated without choosing a key type.
+              </p>
+            </TalosCAPostQuantumCheckbox>
             <ClusterEtcdBackupCheckbox
               v-if="etcdEnabled"
               :backup-status="backupStatus"

@@ -47,11 +47,21 @@ var talosCACmd = &cobra.Command{
 	Long:    `Rotate Talos CA certificate for all nodes in the cluster. Talos CA is used by Talos API.`,
 	Example: "",
 	Args:    cobra.NoArgs,
-	RunE: func(*cobra.Command, []string) error {
-		return access.WithClient(func(ctx context.Context, client *client.Client, info access.ServerInfo) error {
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		keyType := specs.RotateTalosCASpec_DEFAULT
+
+		if cmd.Flags().Changed("with-pqc") {
+			keyType = specs.RotateTalosCASpec_CLASSIC
+
 			if rotateCmdFlags.withPQC {
+				keyType = specs.RotateTalosCASpec_POST_QUANTUM
+			}
+		}
+
+		return access.WithClient(func(ctx context.Context, client *client.Client, info access.ServerInfo) error {
+			if keyType != specs.RotateTalosCASpec_DEFAULT {
 				if !info.ServerSupports(1, 16) {
-					return fmt.Errorf("post-quantum Talos CA rotation requires Omni v1.16.0 or newer (server is %s)", info.Version)
+					return fmt.Errorf("choosing the Talos CA key type requires Omni v1.16.0 or newer (server is %s)", info.Version)
 				}
 
 				_, rotationStatus, err := getClusterAndRotationStatus(ctx, client.Omni().State())
@@ -60,13 +70,13 @@ var talosCACmd = &cobra.Command{
 				}
 
 				if rotationStatus.TypedSpec().Value.Phase != specs.SecretRotationSpec_OK {
-					return fmt.Errorf("post-quantum Talos CA rotation is not possible while a %s rotation is in progress", rotationStatus.TypedSpec().Value.Component)
+					return fmt.Errorf("choosing the Talos CA key type is not possible while a %s rotation is in progress", rotationStatus.TypedSpec().Value.Component)
 				}
 			}
 
 			return rotateCA(ctx, client, info, omni.NewRotateTalosCA(secretCmdFlags.clusterName), specs.SecretRotationSpec_TALOS_CA, "Talos CA",
 				func(res *omni.RotateTalosCA) {
-					res.TypedSpec().Value.PostQuantum = rotateCmdFlags.withPQC
+					res.TypedSpec().Value.KeyType = keyType
 				})
 		})
 	},
@@ -283,8 +293,8 @@ func init() {
 	rotateCmd.PersistentFlags().BoolVarP(&rotateCmdFlags.wait, "wait", "w", true, "wait for the secret rotation to complete")
 	rotateCmd.PersistentFlags().DurationVarP(&rotateCmdFlags.waitTimeout, "wait-timeout", "t", 15*time.Minute, "wait timeout for secret rotation, if zero, wait indefinitely")
 	talosCACmd.Flags().BoolVar(&rotateCmdFlags.withPQC, "with-pqc", false,
-		"rotate the Talos CA to a post-quantum (ML-DSA) one. Without it, the CA is rotated to the classic key type, even if it is post-quantum now. "+
-			"A post-quantum CA requires Talos 1.15 or newer on the cluster.")
+		"rotate the Talos CA to a post-quantum (ML-DSA) one, or with --with-pqc=false to the classic key type. "+
+			"Without it, the rotation follows the secrets options of the cluster. A post-quantum CA requires Talos 1.15 or newer on the cluster.")
 	rotateCmd.AddCommand(talosCACmd)
 	rotateCmd.AddCommand(kubernetesCACmd)
 	rotateCmd.AddCommand(etcdCACmd)

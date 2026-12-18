@@ -33,6 +33,8 @@ spec:
       seconds: 7200
       nanos: 0
     enabled: true
+  secretsoptions:
+    taloscapostquantum: true
 ---
 ################################ ClusterConfigVersionContract
 metadata:

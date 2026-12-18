@@ -45,6 +45,9 @@ type Cluster struct { //nolint:govet
 	// Features settings.
 	Features Features `yaml:"features,omitempty"`
 
+	// SecretsOptions describes how the cluster secrets are generated.
+	SecretsOptions SecretsOptions `yaml:"secretsOptions,omitempty"`
+
 	// Cluster-wide patches.
 	Patches PatchList `yaml:"patches,omitempty"`
 
@@ -71,6 +74,13 @@ type Features struct { //nolint:govet // field order matches the serialized YAML
 	EnableNodeAuditSkip bool `yaml:"enableNodeAuditSkip,omitempty"`
 	// BackupConfiguration contains backup configuration settings.
 	BackupConfiguration BackupConfiguration `yaml:"backupConfiguration,omitempty"`
+}
+
+// SecretsOptions describes how the cluster secrets are generated.
+type SecretsOptions struct {
+	// TalosCAPostQuantum prefers a post-quantum (ML-DSA) Talos CA, it requires Talos 1.15 or newer.
+	// It applies when the cluster secrets are generated, and to the Talos CA rotations which don't choose a key type.
+	TalosCAPostQuantum bool `yaml:"talosCAPostQuantum,omitempty"`
 }
 
 // BackupConfiguration contains backup configuration settings.
@@ -184,6 +194,10 @@ func (cluster *Cluster) Translate(ctx TranslateContext) ([]resource.Resource, er
 		UseEmbeddedDiscoveryService:   cluster.Features.UseEmbeddedDiscoveryService,
 		DisablePublicDiscoveryService: cluster.Features.DisablePublicDiscoveryService != nil && *cluster.Features.DisablePublicDiscoveryService,
 		EnableNodeAuditSkip:           cluster.Features.EnableNodeAuditSkip,
+	}
+
+	if cluster.SecretsOptions.TalosCAPostQuantum {
+		clusterResource.TypedSpec().Value.SecretsOptions = &specs.SecretsOptions{TalosCaPostQuantum: true}
 	}
 
 	clusterResource.TypedSpec().Value.KubernetesVersion = strings.TrimLeft(cluster.Kubernetes.Version, "v")

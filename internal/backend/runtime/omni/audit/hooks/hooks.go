@@ -406,6 +406,7 @@ func handleCluster(data *auditlog.Data, res resource.Resource) error {
 	data.Cluster.ID = res.Metadata().ID()
 	data.Cluster.BackupConfiguration = cluster.TypedSpec().Value.GetBackupConfiguration()
 	data.Cluster.Features = cluster.TypedSpec().Value.GetFeatures()
+	data.Cluster.SecretsOptions = cluster.TypedSpec().Value.GetSecretsOptions()
 	data.Cluster.KubernetesVersion = cluster.TypedSpec().Value.GetKubernetesVersion()
 	data.Cluster.TalosVersion = cluster.TypedSpec().Value.GetTalosVersion()
 	data.Cluster.Labels = maps.Clone(cluster.Metadata().Labels().Raw())

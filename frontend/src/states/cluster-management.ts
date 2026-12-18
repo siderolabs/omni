@@ -155,6 +155,7 @@ export type Cluster = {
   }
   systemExtensions?: string[]
   etcdBackupConfig?: EtcdBackupConf
+  talosCAPostQuantum?: boolean
   patches: Record<string, ConfigPatch>
 }
 
@@ -408,6 +409,10 @@ export class State {
       }
     } else {
       cluster.spec.backup_configuration = undefined
+    }
+
+    if (this.cluster.talosCAPostQuantum) {
+      cluster.spec.secrets_options = { talos_ca_post_quantum: true }
     }
 
     let resources: Resource[] = [cluster]
