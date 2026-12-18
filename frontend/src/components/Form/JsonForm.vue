@@ -22,7 +22,9 @@ import {
 import { JsonForms } from '@jsonforms/vue'
 import { vanillaRenderers } from '@jsonforms/vue-vanilla'
 import { type ErrorObject } from 'ajv'
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
+
+import TAlert from '@/components/TAlert.vue'
 
 import ArrayRenderer from './ArrayRenderer.vue'
 import BooleanRenderer from './BooleanRenderer.vue'
@@ -90,20 +92,15 @@ const { jsonSchema } = defineProps<{
 
 const modelValue = defineModel<unknown>({ required: true })
 
-const schema = ref<JsonSchema>()
-const err = ref<Error>()
-
-const renderSchema = () => {
-  err.value = undefined
-
+const parsed = computed((): { schema: JsonSchema } | { error: string } => {
   try {
-    schema.value = JSON.parse(jsonSchema)
+    return { schema: JSON.parse(jsonSchema) }
   } catch (e) {
-    err.value = e
+    return { error: e instanceof Error ? e.message : String(e) }
   }
-}
+})
 
-watch(() => jsonSchema, renderSchema, { immediate: true })
+const schema = computed(() => ('schema' in parsed.value ? parsed.value.schema : undefined))
 
 const validate = computed(() => schema.value && createValidator(schema.value))
 const errors = computed<ErrorObject[]>(() => validate.value?.(modelValue.value) ?? [])
@@ -135,8 +132,12 @@ const uiSchema = computed(() => {
 
 <template>
   <div>
+    <div v-if="'error' in parsed" class="p-compact">
+      <TAlert type="error" title="Invalid JSON Schema">{{ parsed.error }}</TAlert>
+    </div>
+
     <JsonForms
-      v-if="schema && uiSchema"
+      v-else-if="schema && uiSchema"
       :data="modelValue"
       :renderers="Object.freeze(renderers)"
       :schema="schema"
