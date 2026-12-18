@@ -185,23 +185,35 @@ func KubernetesGroups(ctx context.Context, st state.State, identityID, cluster s
 
 // loadCallerGrants looks up the caller's Identity and loads its grants from the state.
 func loadCallerGrants(ctx context.Context, st state.State) ([]authz.Grant, error) {
-	identityVal, ok := ctxstore.Value[auth.IdentityContextKey](ctx)
-	if !ok {
+	identity, err := callerIdentity(ctx, st)
+	if err != nil {
+		return nil, err
+	}
+
+	if identity == nil {
 		return nil, nil
 	}
 
-	ctx = actor.MarkContextAsInternalActor(ctx)
+	return loadIdentityGrants(actor.MarkContextAsInternalActor(ctx), st, identity)
+}
 
-	identity, err := safe.StateGetByID[*authres.Identity](ctx, st, identityVal.Identity)
+// callerIdentity returns the Identity of the caller in the context, nil when the context has no caller or the Identity does not exist.
+func callerIdentity(ctx context.Context, st state.State) (*authres.Identity, error) {
+	identityVal, ok := ctxstore.Value[auth.IdentityContextKey](ctx)
+	if !ok {
+		return nil, nil //nolint:nilnil
+	}
+
+	identity, err := safe.StateGetByID[*authres.Identity](actor.MarkContextAsInternalActor(ctx), st, identityVal.Identity)
 	if err != nil {
 		if state.IsNotFoundError(err) {
-			return nil, nil
+			return nil, nil //nolint:nilnil
 		}
 
 		return nil, err
 	}
 
-	return loadIdentityGrants(ctx, st, identity)
+	return identity, nil
 }
 
 // loadIdentityGrants reads the role bindings and the access policy on each call
@@ -253,10 +265,16 @@ func loadRole(ctx context.Context, st state.State, name string) (*authz.Role, er
 		return nil, fmt.Errorf("failed to get role %q: %w", name, err)
 	}
 
-	customRole, err := authz.RoleFromSpec(name, res.TypedSpec().Value)
+	return customRole(res), nil
+}
+
+// customRole converts a custom Role resource to the authz.Role which the access checks use.
+// It returns nil if this version of Omni cannot interpret the Role.
+func customRole(res *authres.Role) *authz.Role {
+	converted, err := authz.RoleFromSpec(res.Metadata().ID(), res.TypedSpec().Value)
 	if err != nil {
-		return nil, nil //nolint:nilerr,nilnil
+		return nil
 	}
 
-	return customRole, nil
+	return converted
 }

@@ -27,6 +27,7 @@ import (
 	"github.com/siderolabs/omni/internal/pkg/auth"
 	"github.com/siderolabs/omni/internal/pkg/auth/accesspolicy"
 	"github.com/siderolabs/omni/internal/pkg/authz"
+	"github.com/siderolabs/omni/internal/pkg/authz/grants"
 	"github.com/siderolabs/omni/internal/pkg/config"
 	"github.com/siderolabs/omni/internal/pkg/dnslabel"
 )
@@ -100,6 +101,29 @@ func roleBindingValidationOptions() []validated.StateOption {
 		validated.WithUpdateValidations(validated.NewUpdateValidationForType(func(_ context.Context, _ *authres.RoleBinding, newRes *authres.RoleBinding, _ ...state.UpdateOption) error {
 			return authz.ValidateRoleBinding(newRes.Metadata().ID(), newRes.TypedSpec().Value)
 		})),
+	}
+}
+
+// ownAccessValidationOptions returns the validation options which refuse a write to a RoleBinding or to a custom Role
+// when the write would remove the caller's own access to manage access control.
+func ownAccessValidationOptions(st state.State) []validated.StateOption {
+	return []validated.StateOption{
+		validated.WithUpdateValidations(
+			validated.NewUpdateValidationForType(func(ctx context.Context, _ *authres.RoleBinding, newRes *authres.RoleBinding, _ ...state.UpdateOption) error {
+				return grants.CheckRoleBindingWrite(ctx, st, newRes.Metadata().ID(), newRes)
+			}),
+			validated.NewUpdateValidationForType(func(ctx context.Context, _ *authres.Role, newRes *authres.Role, _ ...state.UpdateOption) error {
+				return grants.CheckRoleWrite(ctx, st, newRes.Metadata().ID(), newRes)
+			}),
+		),
+		validated.WithDestroyValidations(
+			validated.NewDestroyValidationForType(func(ctx context.Context, ptr resource.Pointer, _ *authres.RoleBinding, _ ...state.DestroyOption) error {
+				return grants.CheckRoleBindingWrite(ctx, st, ptr.ID(), nil)
+			}),
+			validated.NewDestroyValidationForType(func(ctx context.Context, ptr resource.Pointer, _ *authres.Role, _ ...state.DestroyOption) error {
+				return grants.CheckRoleWrite(ctx, st, ptr.ID(), nil)
+			}),
+		),
 	}
 }
 

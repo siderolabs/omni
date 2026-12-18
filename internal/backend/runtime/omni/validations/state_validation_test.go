@@ -43,7 +43,10 @@ import (
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/etcdbackup/store"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/validated"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/validations"
+	omniauth "github.com/siderolabs/omni/internal/pkg/auth"
+	"github.com/siderolabs/omni/internal/pkg/auth/actor"
 	"github.com/siderolabs/omni/internal/pkg/config"
+	"github.com/siderolabs/omni/internal/pkg/ctxstore"
 	"github.com/siderolabs/omni/internal/pkg/dnslabel"
 )
 
@@ -4585,4 +4588,153 @@ func TestRoleBindingValidation(t *testing.T) {
 		return nil
 	})
 	require.NoError(t, err)
+}
+
+// TestOwnAccessValidation checks that a caller cannot remove its own access to manage access control
+// with a write to a RoleBinding or to a custom Role.
+func TestOwnAccessValidation(t *testing.T) {
+	t.Parallel()
+
+	const ownAccess = "remove your own access"
+
+	global := &specs.RoleBindingSpec_Scope{Global: true}
+
+	newRoleBinding := func(id, roleName string, scope *specs.RoleBindingSpec_Scope, users ...string) *auth.RoleBinding {
+		res := auth.NewRoleBinding(id)
+		res.TypedSpec().Value = &specs.RoleBindingSpec{Role: roleName, Scope: scope}
+
+		for _, user := range users {
+			res.TypedSpec().Value.Subjects = append(res.TypedSpec().Value.Subjects, &specs.RoleBindingSpec_Subject{User: user})
+		}
+
+		return res
+	}
+
+	newRole := func(id string, verbs ...string) *auth.Role {
+		res := auth.NewRole(id)
+		res.TypedSpec().Value.Rules = []*specs.RoleSpec_Rule{{ResourceGroups: []string{"access-control"}, Verbs: verbs}}
+
+		return res
+	}
+
+	// setup returns a state with three users, and the context of a request of each of them.
+	// alice and bob have the role None in User.spec.role, carol has Admin.
+	setup := func(t *testing.T, fixtures ...resource.Resource) (st state.State, alice, bob, carol context.Context) {
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		t.Cleanup(cancel)
+
+		baseState := state.WrapCore(inmem.NewState())
+		st = state.WrapCore(validated.NewState(baseState, validations.Options(baseState, nil, config.Default())...))
+
+		caller := func(name string, userRole role.Role) context.Context {
+			identity := auth.NewIdentity(name + "@example.org")
+
+			require.NoError(t, baseState.Create(ctx, identity))
+
+			callerCtx := ctxstore.WithValue(ctx, omniauth.RoleContextKey{Role: userRole})
+
+			return ctxstore.WithValue(callerCtx, omniauth.IdentityContextKey{Identity: identity.Metadata().ID()})
+		}
+
+		for _, res := range fixtures {
+			require.NoError(t, baseState.Create(ctx, res))
+		}
+
+		return st, caller("alice", role.None), caller("bob", role.None), caller("carol", role.Admin)
+	}
+
+	updateBinding := func(ctx context.Context, st state.State, binding *auth.RoleBinding) error {
+		_, err := safe.StateUpdateWithConflicts(ctx, st, binding.Metadata(), func(res *auth.RoleBinding) error {
+			res.TypedSpec().Value = binding.TypedSpec().Value
+
+			return nil
+		})
+
+		return err
+	}
+
+	updateRole := func(ctx context.Context, st state.State, updated *auth.Role) error {
+		_, err := safe.StateUpdateWithConflicts(ctx, st, updated.Metadata(), func(res *auth.Role) error {
+			res.TypedSpec().Value = updated.TypedSpec().Value
+
+			return nil
+		})
+
+		return err
+	}
+
+	t.Run("the only RoleBinding of the caller", func(t *testing.T) {
+		t.Parallel()
+
+		st, alice, bob, carol := setup(t,
+			newRoleBinding("admins", "admin", global, "alice@example.org"),
+			newRoleBinding("access-managers", "access-manager", global, "bob@example.org"),
+			auth.NewRole("admin"),
+		)
+
+		require.ErrorContains(t, st.Destroy(alice, auth.NewRoleBinding("admins").Metadata()), ownAccess)
+
+		// alice has her access through the built-in Role admin. A write to a built-in Role is rejected by the validations
+		// of the Role resource, and this check does not run for it.
+		err := st.Destroy(alice, auth.NewRole("admin").Metadata())
+		require.ErrorContains(t, err, "is built-in")
+		require.NotContains(t, err.Error(), ownAccess)
+
+		require.ErrorContains(t, updateBinding(alice, st, newRoleBinding("admins", "reader", global, "alice@example.org")), ownAccess, "another role")
+		require.ErrorContains(t, updateBinding(alice, st, newRoleBinding("admins", "admin", global, "dave@example.org")), ownAccess, "another user")
+		require.ErrorContains(t, updateBinding(alice, st,
+			newRoleBinding("admins", "admin", &specs.RoleBindingSpec_Scope{Clusters: []string{"dev-*"}}, "alice@example.org")), ownAccess, "single clusters")
+		require.ErrorContains(t, updateBinding(alice, st, newRoleBinding("admins", "custom:missing", global, "alice@example.org")), ownAccess, "a Role which does not exist")
+
+		// a change which keeps the access of the caller
+		require.NoError(t, updateBinding(alice, st, newRoleBinding("admins", "access-manager", global, "alice@example.org", "dave@example.org")))
+
+		// the RoleBinding of another caller
+		require.NoError(t, st.Destroy(alice, auth.NewRoleBinding("access-managers").Metadata()))
+
+		// bob has no access to lose anymore, and carol keeps hers through User.spec.role
+		require.NoError(t, updateBinding(bob, st, newRoleBinding("admins", "reader", global, "bob@example.org")))
+		require.NoError(t, st.Destroy(carol, auth.NewRoleBinding("admins").Metadata()))
+	})
+
+	t.Run("one of two RoleBindings of the caller", func(t *testing.T) {
+		t.Parallel()
+
+		st, alice, _, _ := setup(t,
+			newRoleBinding("admins", "admin", global, "alice@example.org"),
+			newRoleBinding("everyone", "access-manager", global, "*@example.org"),
+		)
+
+		require.NoError(t, st.Destroy(alice, auth.NewRoleBinding("admins").Metadata()))
+		require.ErrorContains(t, st.Destroy(alice, auth.NewRoleBinding("everyone").Metadata()), ownAccess)
+	})
+
+	t.Run("the custom Role of the caller", func(t *testing.T) {
+		t.Parallel()
+
+		st, alice, bob, _ := setup(t,
+			newRole("custom:access-admin", "read", "create", "update", "destroy"),
+			newRole("custom:unused", "read", "create", "update", "destroy"),
+			newRoleBinding("access-admins", "custom:access-admin", global, "alice@example.org"),
+			newRoleBinding("admins", "admin", global, "bob@example.org"),
+		)
+
+		require.ErrorContains(t, st.Destroy(alice, auth.NewRole("custom:access-admin").Metadata()), ownAccess)
+		require.ErrorContains(t, updateRole(alice, st, newRole("custom:access-admin", "read", "destroy")), ownAccess)
+
+		// update alone is enough to give oneself any other access again
+		require.NoError(t, updateRole(alice, st, newRole("custom:access-admin", "update")))
+
+		// a Role which gives nothing to the caller, and a caller which has the access from another RoleBinding
+		require.NoError(t, st.Destroy(alice, auth.NewRole("custom:unused").Metadata()))
+		require.NoError(t, st.Destroy(bob, auth.NewRole("custom:access-admin").Metadata()))
+	})
+
+	t.Run("a controller", func(t *testing.T) {
+		t.Parallel()
+
+		st, alice, _, _ := setup(t, newRoleBinding("admins", "admin", global, "alice@example.org"))
+
+		require.NoError(t, st.Destroy(actor.MarkContextAsInternalActor(alice), auth.NewRoleBinding("admins").Metadata()))
+	})
 }
