@@ -44,10 +44,17 @@ func NewProviderJoinConfigController() *ProviderJoinConfigController {
 					return err
 				}
 
-				if providerJoinConfig.TypedSpec().Value.JoinToken == "" {
+				requested, _ := provider.Metadata().Annotations().Get(omni.RotateJoinToken)
+				applied, _ := providerJoinConfig.Metadata().Annotations().Get(omni.RotateJoinToken)
+
+				if providerJoinConfig.TypedSpec().Value.JoinToken == "" || (requested != "" && requested != applied) {
 					providerJoinConfig.TypedSpec().Value.JoinToken, err = jointoken.Generate()
 					if err != nil {
 						return err
+					}
+
+					if requested != "" {
+						providerJoinConfig.Metadata().Annotations().Set(omni.RotateJoinToken, requested)
 					}
 
 					logger.Info("generated join token for the infra provider")
