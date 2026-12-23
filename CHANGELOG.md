@@ -1,3 +1,36 @@
+## [Omni 1.15.2](https://github.com/siderolabs/omni/releases/tag/v1.15.2) (2026-12-23)
+
+Welcome to the v1.15.2 release of Omni!
+
+
+
+Please try out the release binaries and report any issues at
+https://github.com/siderolabs/omni/issues.
+
+### Urgent Upgrade Notes **(No, really, you MUST read this before you upgrade)**
+
+- `omnictl serviceaccount create` now requires `--role`. Remove `--use-user-role` from scripts. Previously, the command assigned `Admin` and ignored `--role` unless you also passed `--use-user-role=false`. The `CreateServiceAccount` API now requires a role and no longer has the `use_user_role` field.
+- Omni rejects config patches that contain the Talos 1.15 `EtcdCAConfig` document or the `cluster.etcd.ca` field. Both contain the etcd CA private key.
+
+
+### Contributors
+
+* Artem Chernyshev
+
+### Changes
+<details><summary>1 commit</summary>
+<p>
+
+* [`53dc3bda8`](https://github.com/siderolabs/omni/commit/53dc3bda8e0465869cb0eac949c5afa024d13b1c) fix: disable FIPS builds for now as it breaks Talos 1.10.x
+</p>
+</details>
+
+### Dependency Changes
+
+This release has no dependency changes
+
+Previous release can be found at [v1.15.1](https://github.com/siderolabs/omni/releases/tag/v1.15.1)
+
 ## [Omni 1.15.1](https://github.com/siderolabs/omni/releases/tag/v1.15.1) (2026-12-17)
 
 Welcome to the v1.15.1 release of Omni!
