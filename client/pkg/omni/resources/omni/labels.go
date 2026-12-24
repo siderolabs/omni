@@ -41,6 +41,10 @@ const (
 	// tsgen:LabelClusterUUID
 	LabelClusterUUID = SystemLabelPrefix + "cluster-uuid"
 
+	// LabelClusterServiceAccount is set on the Identity, User, PublicKey and RoleBinding resources of the Omni service account
+	// created for a ClusterServiceAccount, to the ID of the ClusterServiceAccount.
+	LabelClusterServiceAccount = SystemLabelPrefix + "cluster-service-account"
+
 	// LabelHostname defines machine hostname.
 	// tsgen:LabelHostname
 	LabelHostname = SystemLabelPrefix + LabelSuffixHostname

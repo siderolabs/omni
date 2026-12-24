@@ -108,11 +108,23 @@ func WithClient(f func(ctx context.Context, client *client.Client, info ServerIn
 				return err
 			}
 
-			opts = append(
-				opts,
-				client.WithUserAccount(contextName, configCtx.Auth.SideroV1.Identity),
-				client.WithCustomKeysDir(config.CustomSideroV1KeysDirPath(CmdFlags.SideroV1KeysDir)),
-			)
+			if configCtx.InsecureSkipTLSVerify {
+				opts = append(opts, client.WithInsecureSkipTLSVerify(true))
+			}
+
+			if key := configCtx.Auth.ServiceAccount.Key; key != "" {
+				if _, saErr := serviceaccount.Decode(key); saErr != nil {
+					return fmt.Errorf("invalid service account key in context %q: %w", contextName, saErr)
+				}
+
+				opts = append(opts, client.WithServiceAccount(key))
+			} else {
+				opts = append(
+					opts,
+					client.WithUserAccount(contextName, configCtx.Auth.SideroV1.Identity),
+					client.WithCustomKeysDir(config.CustomSideroV1KeysDirPath(CmdFlags.SideroV1KeysDir)),
+				)
+			}
 
 			if configCtx.URL == config.PlaceholderURL {
 				return fmt.Errorf("context %q has not been configured, you will need to set it manually", contextName)

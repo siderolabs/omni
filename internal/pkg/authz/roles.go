@@ -229,3 +229,13 @@ func PresetRole(preset Preset) *Role {
 		return nil
 	}
 }
+
+// ClusterServiceAccountRoles returns the built-in roles which the service accounts requested from inside a cluster
+// may get, see the OmniAPIAccess cluster feature.
+//
+// Omni binds them only to the cluster of the service account. The roles which grant access outside the cluster,
+// or full control of the cluster, are left out: kubernetes-user gives access to the Kubernetes API, and cluster-manager
+// can apply any Kubernetes manifest and machine config, and change the OmniAPIAccess feature which limits the service accounts.
+func ClusterServiceAccountRoles() []*Role {
+	return []*Role{ClusterViewer, TalosUpgrader, KubernetesUpgrader}
+}

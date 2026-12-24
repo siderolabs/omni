@@ -80,6 +80,10 @@ func (s *managementServer) RenewServiceAccount(ctx context.Context, req *managem
 		return nil, err
 	}
 
+	if err = checkServiceAccountNotManaged(identity); err != nil {
+		return nil, err
+	}
+
 	key, err := pkgaccess.ValidatePGPPublicKey(
 		[]byte(req.GetArmoredPgpPublicKey()),
 		pgp.WithMaxAllowedLifetime(auth.ServiceAccountMaxAllowedLifetime),
@@ -187,6 +191,10 @@ func (s *managementServer) DestroyServiceAccount(ctx context.Context, req *manag
 
 	ctx = actor.MarkContextAsInternalActor(ctx)
 
+	if err = s.checkServiceAccountCanChange(ctx, sa); err != nil {
+		return nil, err
+	}
+
 	err = serviceaccount.Destroy(ctx, s.omniState, req.Name)
 	if state.IsNotFoundError(err) {
 		return nil, status.Errorf(codes.NotFound, "service account %q not found", req.Name)
@@ -210,6 +218,10 @@ func (s *managementServer) RevokeServiceAccountKey(ctx context.Context, req *man
 
 	ctx = actor.MarkContextAsInternalActor(ctx)
 
+	if err = s.checkServiceAccountCanChange(ctx, sa); err != nil {
+		return nil, err
+	}
+
 	err = serviceaccount.RevokeKey(ctx, s.omniState, req.Name, req.PublicKeyId)
 	if state.IsNotFoundError(err) {
 		return nil, status.Errorf(codes.NotFound, "public key %q of service account %q not found", req.PublicKeyId, req.Name)
@@ -224,6 +236,32 @@ func (s *managementServer) RevokeServiceAccountKey(ctx context.Context, req *man
 	}
 
 	return &emptypb.Empty{}, nil
+}
+
+// checkServiceAccountCanChange returns an error if the service account exists and is managed by Omni.
+func (s *managementServer) checkServiceAccountCanChange(ctx context.Context, sa pkgaccess.ServiceAccount) error {
+	identity, err := safe.StateGetByID[*authres.Identity](ctx, s.omniState, sa.FullID())
+	if err != nil {
+		if state.IsNotFoundError(err) { // reported by the caller
+			return nil
+		}
+
+		return err
+	}
+
+	return checkServiceAccountNotManaged(identity)
+}
+
+// checkServiceAccountNotManaged returns an error if the service account was created by Omni for a workload of a cluster:
+// Omni manages its keys, and it exists as long as the ServiceAccount resource in the cluster does.
+func checkServiceAccountNotManaged(identity *authres.Identity) error {
+	id, ok := identity.Metadata().Labels().Get(omni.LabelClusterServiceAccount)
+	if !ok || identity.Metadata().Owner() == "" {
+		return nil
+	}
+
+	return status.Errorf(codes.FailedPrecondition,
+		"the service account is managed by the omni.sidero.dev ServiceAccount resource %q (<cluster>/<namespace>/<name>), change or delete it in the cluster", id)
 }
 
 // serviceAccountKubeconfig issues a kubeconfig with a service account token in it, and sets the properties of the token in the issuance.

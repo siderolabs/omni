@@ -6,7 +6,7 @@
 import crypto from 'crypto'
 import { describe, expect, test, vi } from 'vitest'
 
-import type { Resource } from '@/api/grpc'
+import { type Resource, ResourceService } from '@/api/grpc'
 import {
   type ClusterSpec,
   type ConfigPatchSpec,
@@ -32,6 +32,7 @@ import {
   initState,
   type MachineSet,
   PatchID,
+  populateExisting,
   state,
   typesOrder,
 } from '@/states/cluster-management'
@@ -537,4 +538,31 @@ describe('cluster-management-state', () => {
       run()
     })
   }
+})
+
+test('an existing cluster keeps the features which are not in the UI', async () => {
+  const features: ClusterSpec['features'] = {
+    enable_workload_proxy: true,
+    omni_api_access: {
+      enabled: true,
+      allowed_namespaces: ['monitoring'],
+      allowed_roles: ['cluster-viewer'],
+    },
+  }
+
+  vi.spyOn(ResourceService, 'List').mockResolvedValue([])
+  vi.spyOn(ResourceService, 'Get').mockResolvedValue({
+    metadata: { id: 'talos-default', namespace: DefaultNamespace, type: ClusterType },
+    spec: { talos_version: '1.14.8', kubernetes_version: '1.37.4', features },
+  })
+
+  await populateExisting('talos-default')
+
+  const cluster = state.value
+    .resources()
+    .find((res): res is Resource<ClusterSpec> => res.metadata.type === ClusterType)
+
+  expect(cluster?.spec.features).toEqual(features)
+
+  vi.restoreAllMocks()
 })

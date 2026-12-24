@@ -13,6 +13,7 @@ import type { Resource } from '@/api/grpc'
 import { ResourceService } from '@/api/grpc'
 import type {
   ClusterSpec,
+  ClusterSpecOmniAPIAccess,
   ConfigPatchSpec,
   EtcdBackupConf,
   ExtensionsConfigurationSpec,
@@ -152,6 +153,8 @@ export type Cluster = {
     enableNodeAuditSkip?: boolean
     // kubernetes is the Kubernetes feature of the cluster. It can't be changed after creation, so it is carried as is.
     kubernetes?: FeatureState
+    // omniAPIAccess can't be changed in the UI, so it is carried as is.
+    omniAPIAccess?: ClusterSpecOmniAPIAccess
   }
   systemExtensions?: string[]
   etcdBackupConfig?: EtcdBackupConf
@@ -395,6 +398,13 @@ export class State {
       cluster.spec.features = {
         ...cluster.spec.features,
         kubernetes: this.cluster.features.kubernetes,
+      }
+    }
+
+    if (this.cluster.features.omniAPIAccess) {
+      cluster.spec.features = {
+        ...cluster.spec.features,
+        omni_api_access: this.cluster.features.omniAPIAccess,
       }
     }
 
@@ -796,6 +806,7 @@ export const populateExisting = async (clusterName: string) => {
       disablePublicDiscoveryService: cluster.spec.features?.disable_public_discovery_service,
       enableNodeAuditSkip: cluster.spec.features?.enable_node_audit_skip,
       kubernetes: cluster.spec.features?.kubernetes,
+      omniAPIAccess: cluster.spec.features?.omni_api_access,
     },
     etcdBackupConfig: {
       enabled: cluster.spec.backup_configuration?.enabled,

@@ -28,6 +28,15 @@ const (
 	omniConfigFile      = "config"
 	OmniRelativePath    = omniConfigDirectory + "/" + omniConfigFile
 	defaultContextName  = "default"
+
+	// ServiceAccountMountPath is the directory where the Secret of a cluster service account is mounted inside a pod.
+	//
+	// Omni writes the config of the service account to the ServiceAccountConfigKey key of the Secret,
+	// the config is used when there is no user config.
+	ServiceAccountMountPath = "/var/run/secrets/omni.sidero.dev"
+
+	// ServiceAccountConfigKey is the key of the config in the Secret of a cluster service account.
+	ServiceAccountConfigKey = omniConfigFile
 )
 
 var (
@@ -74,16 +83,40 @@ func Init(path string, create bool) (*Config, error) {
 }
 
 // load the config from the given explicit path or defaults to the known default config paths.
+//
+// Inside a pod with the Secret of a cluster service account mounted, the config of the service account is used
+// when there is no user config, unless the path is set in the environment.
 func load(path string) (*Config, error) {
-	var err error
-
 	if path == "" {
-		path, err = defaultPath(true)
-		if err != nil {
+		var err error
+
+		if path, err = readPath(filepath.Join(ServiceAccountMountPath, ServiceAccountConfigKey)); err != nil {
 			return nil, err
 		}
 	}
 
+	return Read(path)
+}
+
+// readPath returns the path of the config to read when it is not set explicitly.
+func readPath(serviceAccountPath string) (string, error) {
+	path, err := defaultPath(true)
+
+	// the user asked for this config, so a missing one is an error
+	if os.Getenv(OmniConfigEnvVar) != "" {
+		return path, err
+	}
+
+	// the home directory of a pod is often not writable, so the default path may be not available at all
+	if (err != nil || !fileutils.FileExists(path)) && fileutils.FileExists(serviceAccountPath) {
+		return serviceAccountPath, nil
+	}
+
+	return path, err
+}
+
+// Read reads the config from the path.
+func Read(path string) (*Config, error) {
 	bytes, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err

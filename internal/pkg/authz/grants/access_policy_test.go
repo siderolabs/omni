@@ -97,8 +97,9 @@ func TestFromAccessPolicyMatchesCheck(t *testing.T) {
 	}
 }
 
-// TestFromAccessPolicyInfraProvider checks that an access policy rule which matches every identity gives nothing to an infra provider.
-func TestFromAccessPolicyInfraProvider(t *testing.T) {
+// TestFromAccessPolicyExcluded checks that an access policy rule which matches every identity gives nothing to an infra provider
+// and to the service account of a cluster workload.
+func TestFromAccessPolicyExcluded(t *testing.T) {
 	t.Parallel()
 
 	policy := &specs.AccessPolicySpec{
@@ -128,6 +129,13 @@ func TestFromAccessPolicyInfraProvider(t *testing.T) {
 	providerGrants, err := grants.FromAccessPolicy(policy, authres.NewIdentity("aws-1@infra-provider.serviceaccount.omni.sidero.dev").Metadata())
 	require.NoError(t, err)
 	assert.Empty(t, providerGrants)
+
+	workload := authres.NewIdentity("k8s-1@serviceaccount.omni.sidero.dev")
+	workload.Metadata().Labels().Set(omni.LabelClusterServiceAccount, "prod/monitoring/reader")
+
+	workloadGrants, err := grants.FromAccessPolicy(policy, workload.Metadata())
+	require.NoError(t, err)
+	assert.Empty(t, workloadGrants)
 }
 
 // TestFromAccessPolicyRoles checks what a rule gives on its clusters: the reader or the operator role, also for a rule with Admin,

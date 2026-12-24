@@ -19,6 +19,7 @@ spec:
         enablenodeauditskip: false
         disablepublicdiscoveryservice: false
         kubernetes: 0
+        omniapiaccess: null
     backupconfiguration: null
     secretsoptions: null
 ---

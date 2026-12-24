@@ -66,6 +66,9 @@ config:
       enabled: true
       subdomain: ""
       useOmniSubdomain: true
+    omniAPIAccess:
+      # the certificate is signed by the test CA, which the workloads of the clusters don't trust
+      insecureSkipTLSVerify: true
     siderolink:
       wireGuard:
         advertisedEndpoint: ${NODE_IP}:30180

@@ -291,7 +291,8 @@
         "localResourceService",
         "embeddedDiscoveryService",
         "loadBalancer",
-        "workloadProxy"
+        "workloadProxy",
+        "omniAPIAccess"
       ],
       "properties": {
         "api": {
@@ -348,6 +349,29 @@
         "workloadProxy": {
           "description": "WorkloadProxy contains workload proxy service configuration. It is responsible for exposing workloads run on the clusters via Omni to the outside world.",
           "$ref": "#/definitions/WorkloadProxy"
+        },
+        "omniAPIAccess": {
+          "description": "OmniAPIAccess configures how the workloads of the clusters access the Omni API with the cluster service accounts.",
+          "$ref": "#/definitions/OmniAPIAccessService"
+        }
+      }
+    },
+    "OmniAPIAccessService": {
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "description": "Endpoint is the URL of the Omni API which the workloads of the clusters connect to. It is written to the Secrets of the cluster service accounts. Defaults to the advertised API URL.",
+          "type": "string",
+          "goJSONSchema": {
+            "pointer": true
+          }
+        },
+        "insecureSkipTLSVerify": {
+          "description": "InsecureSkipTLSVerify makes the workloads skip the verification of the Omni API certificate.",
+          "type": "boolean",
+          "goJSONSchema": {
+            "pointer": true
+          }
         }
       }
     },

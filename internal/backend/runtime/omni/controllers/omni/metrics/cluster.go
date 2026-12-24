@@ -109,6 +109,7 @@ func (ctrl *ClusterMetricsController) FeatureMetrics(clusters iter.Seq[*omni.Clu
 		featureEnableNodeAuditSkip           = "node_audit_skip"
 		featureDisablePublicDiscoveryService = "disable_public_discovery_service"
 		featureDisableKubernetes             = "disable_kubernetes"
+		featureOmniAPIAccess                 = "omni_api_access"
 	)
 
 	featuresByCluster := map[string]uint32{
@@ -118,6 +119,7 @@ func (ctrl *ClusterMetricsController) FeatureMetrics(clusters iter.Seq[*omni.Clu
 		featureEnableNodeAuditSkip:           0,
 		featureDisablePublicDiscoveryService: 0,
 		featureDisableKubernetes:             0,
+		featureOmniAPIAccess:                 0,
 	}
 
 	for cluster := range clusters {
@@ -143,6 +145,10 @@ func (ctrl *ClusterMetricsController) FeatureMetrics(clusters iter.Seq[*omni.Clu
 
 		if !omni.IsKubernetesEnabled(cluster) {
 			featuresByCluster[featureDisableKubernetes]++
+		}
+
+		if cluster.TypedSpec().Value.GetFeatures().GetOmniApiAccess().GetEnabled() {
+			featuresByCluster[featureOmniAPIAccess]++
 		}
 	}
 

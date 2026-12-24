@@ -4274,6 +4274,13 @@ func TestAccountLimitsValidation(t *testing.T) {
 			MaxServiceAccounts: new(uint32(maxSAs)),
 		})...))
 
+		// the service accounts of the cluster workloads don't count
+		workload := auth.NewIdentity("k8s-1")
+		workload.Metadata().Labels().Set(auth.LabelIdentityTypeServiceAccount, "")
+		workload.Metadata().Labels().Set(omnires.LabelClusterServiceAccount, "cluster/namespace/name")
+
+		require.NoError(t, innerSt.Create(ctx, workload))
+
 		sa1 := auth.NewIdentity("sa1")
 		sa1.Metadata().Labels().Set(auth.LabelIdentityTypeServiceAccount, "")
 

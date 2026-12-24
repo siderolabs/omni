@@ -339,6 +339,24 @@ message ClusterSpec {
     //
     // FEATURE_STATE_UNSPECIFIED means enabled. Disabling it also disables etcd, requires Talos 1.15+ and can't be changed after creation.
     FeatureState kubernetes = 6;
+
+    // OmniAPIAccess lets the workloads of the cluster get Omni service accounts which can access only this cluster.
+    OmniAPIAccess omni_api_access = 7;
+  }
+
+  // OmniAPIAccess configures which workloads of the cluster can get Omni service accounts.
+  //
+  // A workload asks for one by creating a ServiceAccount.omni.sidero.dev resource in its namespace,
+  // Omni writes the key to a Secret with the same name.
+  message OmniAPIAccess {
+    // Enabled turns the feature on.
+    bool enabled = 1;
+
+    // AllowedNamespaces are the namespaces where the ServiceAccount resources are allowed.
+    repeated string allowed_namespaces = 2;
+
+    // AllowedRoles are the roles the service accounts can ask for.
+    repeated string allowed_roles = 3;
   }
 
   reserved 1;
@@ -1179,6 +1197,51 @@ message MachineSetStatusSpec {
 
   // EtcdEnabled is true if the machines of the machine set run etcd, unless a machine overrides it.
   bool etcd_enabled = 12;
+}
+
+// ClusterServiceAccountSpec is a service account requested from a cluster by a ServiceAccount.omni.sidero.dev Kubernetes resource.
+message ClusterServiceAccountSpec {
+  // Namespace is the Kubernetes namespace of the ServiceAccount resource.
+  string namespace = 1;
+
+  // Name is the name of the ServiceAccount resource, the Secret with the key has the same name.
+  string name = 2;
+
+  // Roles are the roles the service account asks for, they apply only to the cluster.
+  repeated string roles = 3;
+
+  // Uid is the UID of the ServiceAccount resource, the Secret is owned by it.
+  string uid = 4;
+}
+
+// ClusterServiceAccountStatusSpec is the state of the Omni service account created for a ClusterServiceAccount.
+message ClusterServiceAccountStatusSpec {
+  // ServiceAccount is the name of the Omni service account, empty if it is not created.
+  string service_account = 1;
+
+  // PublicKeyId is the ID of the key written to the Secret.
+  string public_key_id = 2;
+
+  // KeyIssued is when the key in the Secret was created.
+  google.protobuf.Timestamp key_issued = 3;
+
+  // Error is why the service account is not created, e.g. the namespace or the roles are not allowed.
+  string error = 4;
+
+  // PreviousPublicKeyId is the ID of the key which was in the Secret before the last rotation.
+  // It stays valid until the next rotation, so the workloads have time to pick up the new key.
+  string previous_public_key_id = 5;
+}
+
+// ClusterServiceAccountWatchStatusSpec is the state of the watch of the ServiceAccount.omni.sidero.dev Kubernetes resources of a cluster.
+//
+// It exists only for the clusters where the workloads can get Omni service accounts.
+message ClusterServiceAccountWatchStatusSpec {
+  // Watching is true when Omni watches the resources, it is false while the cluster is not reachable.
+  bool watching = 1;
+
+  // Error is why the resources can't be watched.
+  string error = 2;
 }
 
 // MachineSetConfigStatusSpec is the settings used by the MachineConfigStatus controller:

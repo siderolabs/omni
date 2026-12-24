@@ -128,3 +128,6 @@ func RoleValidationOptions() []validated.StateOption {
 func RoleResourceValidationOptions() []validated.StateOption {
 	return roleResourceValidationOptions()
 }
+
+// ValidateOmniAPIAccess exports validateOmniAPIAccess for testing.
+var ValidateOmniAPIAccess = validateOmniAPIAccess
