@@ -626,6 +626,17 @@ type OfficeHours struct {
 	Summary *string `json:"summary,omitempty,omitzero" yaml:"summary,omitempty"`
 }
 
+type OmniAPIAccessService struct {
+	// Endpoint is the URL of the Omni API which the workloads of the clusters connect
+	// to. It is written to the Secrets of the cluster service accounts. Defaults to
+	// the advertised API URL.
+	Endpoint *string `json:"endpoint,omitempty,omitzero" yaml:"endpoint,omitempty"`
+
+	// InsecureSkipTLSVerify makes the workloads skip the verification of the Omni API
+	// certificate.
+	InsecureSkipTLSVerify *bool `json:"insecureSkipTLSVerify,omitempty,omitzero" yaml:"insecureSkipTLSVerify,omitempty"`
+}
+
 // Params is the Omni configuration root object.
 type Params struct {
 	// Account contains account-related configuration.
@@ -857,6 +868,10 @@ type Services struct {
 
 	// Metrics contains metrics service configuration.
 	Metrics Service `json:"metrics" yaml:"metrics"`
+
+	// OmniAPIAccess configures how the workloads of the clusters access the Omni API
+	// with the cluster service accounts.
+	OmniAPIAccess OmniAPIAccessService `json:"omniAPIAccess" yaml:"omniAPIAccess"`
 
 	// Siderolink contains SideroLink service configuration. It is the service
 	// responsible for node<>Omni connectivity via WireGuard.

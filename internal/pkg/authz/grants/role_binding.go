@@ -15,11 +15,15 @@ import (
 	"github.com/siderolabs/omni/client/pkg/access"
 	"github.com/siderolabs/omni/client/pkg/cosi/labels"
 	authres "github.com/siderolabs/omni/client/pkg/omni/resources/auth"
+	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/internal/pkg/authz"
 )
 
 // FromRoleBindings returns the role and scope of each binding that matches the identity.
 // Role bindings grant no access to infra providers.
+//
+// The service account of a cluster workload gets only the role bindings Omni created for it: a binding of a user which
+// matches it, e.g., one for all service accounts, would give it access beyond its cluster and the allowed roles.
 //
 // FromRoleBindings calls lookupRole once per distinct role in the matching bindings.
 // A binding can be created before its role. If lookupRole returns nil without an error,
@@ -30,11 +34,17 @@ func FromRoleBindings(bindings []*authres.RoleBinding, lookupRole func(name stri
 		return nil, nil
 	}
 
+	clusterServiceAccount, isClusterServiceAccount := identity.Labels().Get(omni.LabelClusterServiceAccount)
+
 	var grants []authz.Grant
 
 	roles := map[string]*authz.Role{}
 
 	for _, binding := range bindings {
+		if isClusterServiceAccount && !isCreatedFor(binding, clusterServiceAccount) {
+			continue
+		}
+
 		spec := binding.TypedSpec().Value
 
 		if !slices.ContainsFunc(spec.GetSubjects(), func(subject *specs.RoleBindingSpec_Subject) bool {
@@ -65,6 +75,15 @@ func FromRoleBindings(bindings []*authres.RoleBinding, lookupRole func(name stri
 	}
 
 	return grants, nil
+}
+
+// isCreatedFor reports whether Omni created the role binding for the ClusterServiceAccount.
+//
+// The users can set the label on their bindings, but not the owner.
+func isCreatedFor(binding *authres.RoleBinding, clusterServiceAccount resource.ID) bool {
+	label, _ := binding.Metadata().Labels().Get(omni.LabelClusterServiceAccount)
+
+	return label == clusterServiceAccount && binding.Metadata().Owner() != ""
 }
 
 // subjectMatchesIdentity matches users by identity ID and service accounts by name without the suffix.

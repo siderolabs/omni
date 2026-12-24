@@ -15,11 +15,22 @@ type Config struct {
 type Context struct {
 	URL  string `yaml:"url"`
 	Auth Auth   `yaml:"auth,omitempty"`
+	// InsecureSkipTLSVerify disables the verification of the Omni API certificate.
+	InsecureSkipTLSVerify bool `yaml:"insecure-skip-tls-verify,omitempty"`
 }
 
 // Auth contains the authentication configuration for a context.
 type Auth struct {
-	SideroV1 SideroV1 `yaml:"siderov1,omitempty"`
+	SideroV1       SideroV1       `yaml:"siderov1,omitempty"`
+	ServiceAccount ServiceAccount `yaml:"serviceaccount,omitempty"`
+}
+
+// ServiceAccount is the service account authentication.
+//
+// It takes precedence over SideroV1, the OMNI_SERVICE_ACCOUNT_KEY environment variable takes precedence over it.
+type ServiceAccount struct {
+	// Key is the service account key, in the format of the OMNI_SERVICE_ACCOUNT_KEY environment variable.
+	Key string `yaml:"key,omitempty"`
 }
 
 // SideroV1 is the auth configuration v1.

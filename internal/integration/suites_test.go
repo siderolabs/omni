@@ -20,6 +20,7 @@ import (
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/internal/backend/extensions"
 	"github.com/siderolabs/omni/internal/integration/authz"
+	integrationkube "github.com/siderolabs/omni/internal/integration/kubernetes"
 	"github.com/siderolabs/omni/internal/integration/workloadproxy"
 )
 
@@ -417,7 +418,8 @@ func testSingleNodeWorkloadProxy(options *TestOptions) TestFunc {
 	return func(t *testing.T) {
 		t.Log(`
 Create a single node cluster with workload proxy enabled.
-Test basic workload proxy functionality on a single-node cluster.`)
+Test basic workload proxy functionality on a single-node cluster,
+and the Omni API access of the cluster workloads with the cluster service accounts.`)
 
 		t.Parallel()
 
@@ -449,6 +451,13 @@ Test basic workload proxy functionality on a single-node cluster.`)
 				NumReplicasPerWorkload: 1,
 				NumServicesPerWorkload: 2,
 			}, clusterName)
+		})
+
+		t.Run("ClusterServiceAccountsShouldBeTested", func(t *testing.T) {
+			kubeClient := integrationkube.GetClient(t.Context(), t, options.omniClient.Management(), clusterName)
+			restConfig := integrationkube.GetRESTConfig(t.Context(), t, options.omniClient.Management(), clusterName)
+
+			assertClusterServiceAccounts(t, options.omniClient.Omni().State(), clusterName, kubeClient, restConfig)
 		})
 
 		t.Run("ClusterShouldBeDestroyed", AssertDestroyCluster(t.Context(), options.omniClient.Omni().State(), clusterName, false, false))

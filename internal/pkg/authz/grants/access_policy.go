@@ -16,6 +16,7 @@ import (
 	"github.com/siderolabs/omni/client/pkg/access"
 	"github.com/siderolabs/omni/client/pkg/access/role"
 	"github.com/siderolabs/omni/client/pkg/cosi/labels"
+	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/internal/pkg/authz"
 )
 
@@ -57,11 +58,16 @@ func kubernetesGroupsRole(groups []string) *authz.Role {
 //   - The preset in the rule (Reader, Operator or Admin) gives the role of policyRole.
 //   - The Kubernetes groups in the rule become a role which gives access to the Kubernetes API with these groups.
 //
-// An infra provider gets no grants, also from a rule which matches every identity.
+// An infra provider and a service account of a cluster workload get no grants, also from a rule which matches every identity.
 func FromAccessPolicy(policy *specs.AccessPolicySpec, identity *resource.Metadata) ([]authz.Grant, error) {
 	// The access of an infra provider is decided separately from the roles and grants: by the infra provider state
 	// (the infraprovider package) and by the resource type table. So a provider gets nothing from the access policy.
 	if sa, isServiceAccount := access.ParseServiceAccountFromFullID(identity.ID()); isServiceAccount && sa.IsInfraProvider {
+		return nil, nil
+	}
+
+	// a cluster workload has access only to its own cluster, with the roles from its own role bindings, see FromRoleBindings
+	if _, isClusterServiceAccount := identity.Labels().Get(omni.LabelClusterServiceAccount); isClusterServiceAccount {
 		return nil, nil
 	}
 

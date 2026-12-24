@@ -269,6 +269,15 @@ config:
       # '<alias>.<proxy-domain>' (without the instance name) and allows dashes in service aliases. When true and
       # subdomain is empty, services are exposed directly as subdomains of Omni (e.g., '<alias>.<omni-domain>').
       #useOmniSubdomain: false
+    # @ignored
+    # OmniAPIAccess configures how the workloads of the clusters access the Omni API with the cluster service
+    # accounts.
+    omniAPIAccess:
+      # Endpoint is the URL of the Omni API which the workloads of the clusters connect to. It is written to the
+      # Secrets of the cluster service accounts. Defaults to the advertised API URL.
+      #endpoint: ""
+      # InsecureSkipTLSVerify makes the workloads skip the verification of the Omni API certificate.
+      #insecureSkipTLSVerify: false
   # Auth contains authentication-related configuration.
   auth:
     # Auth0 contains Auth0 authentication provider configuration.

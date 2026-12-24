@@ -18,6 +18,7 @@ import (
 	"github.com/siderolabs/omni/client/api/omni/specs"
 	"github.com/siderolabs/omni/client/pkg/access"
 	authres "github.com/siderolabs/omni/client/pkg/omni/resources/auth"
+	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/internal/pkg/auth/actor"
 	"github.com/siderolabs/omni/internal/pkg/authz"
 	"github.com/siderolabs/omni/internal/pkg/authz/authztest"
@@ -231,4 +232,58 @@ func subjectByName(t *testing.T, name string) authztest.Subject {
 	require.FailNow(t, "no test subject with this name", name)
 
 	return authztest.Subject{}
+}
+
+// TestFromRoleBindingsClusterServiceAccount checks that the service account of a cluster workload gets only the role bindings Omni created for it.
+func TestFromRoleBindingsClusterServiceAccount(t *testing.T) {
+	t.Parallel()
+
+	const (
+		id   = "prod/monitoring/reader"
+		name = "k8s-1"
+	)
+
+	identity := authres.NewIdentity(name + "@serviceaccount.omni.sidero.dev")
+	identity.Metadata().Labels().Set(omni.LabelClusterServiceAccount, id)
+	identity.Metadata().Labels().Set("team", "db")
+
+	newBinding := func(bindingID, label, owner string, subject *specs.RoleBindingSpec_Subject) *authres.RoleBinding {
+		binding := authres.NewRoleBinding(bindingID)
+		binding.TypedSpec().Value = &specs.RoleBindingSpec{
+			Role:     "cluster-viewer",
+			Subjects: []*specs.RoleBindingSpec_Subject{subject},
+			Scope:    &specs.RoleBindingSpec_Scope{Clusters: []string{bindingID}},
+		}
+
+		if label != "" {
+			binding.Metadata().Labels().Set(omni.LabelClusterServiceAccount, label)
+		}
+
+		require.NoError(t, binding.Metadata().SetOwner(owner))
+
+		return binding
+	}
+
+	everyone := &specs.RoleBindingSpec_Subject{ServiceAccount: "*"}
+
+	bindings := []*authres.RoleBinding{
+		newBinding("own", id, "ClusterServiceAccountController", &specs.RoleBindingSpec_Subject{ServiceAccount: name}),
+		newBinding("every-service-account", "", "", everyone),
+		newBinding("by-name", "", "", &specs.RoleBindingSpec_Subject{ServiceAccount: name}),
+		newBinding("by-label", "", "", &specs.RoleBindingSpec_Subject{LabelSelectors: []string{"team=db"}}),
+		newBinding("copied-label", id, "", everyone),
+		newBinding("another-workload", "prod/monitoring/writer", "ClusterServiceAccountController", everyone),
+	}
+
+	lookupRole := func(name string) (*authz.Role, error) { return authz.BuiltInRole(name), nil }
+
+	workloadGrants, err := grants.FromRoleBindings(bindings, lookupRole, identity.Metadata())
+	require.NoError(t, err)
+	require.Len(t, workloadGrants, 1)
+	assert.Equal(t, []string{"own"}, workloadGrants[0].Scope.Clusters)
+
+	// the other service accounts are not affected
+	userGrants, err := grants.FromRoleBindings(bindings, lookupRole, authres.NewIdentity("ci@serviceaccount.omni.sidero.dev").Metadata())
+	require.NoError(t, err)
+	assert.Len(t, userGrants, 3)
 }

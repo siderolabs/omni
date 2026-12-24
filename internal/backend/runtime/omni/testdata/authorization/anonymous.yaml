@@ -37,6 +37,9 @@ resources:
       - ClusterSecrets.omni.sidero.dev # all calls unauthenticated
       - ClusterSecretsRotationStatuses.omni.sidero.dev # all calls unauthenticated
       - ClusterSecretsStatuses.omni.sidero.dev # all calls unauthenticated
+      - ClusterServiceAccountStatuses.omni.sidero.dev # all calls unauthenticated
+      - ClusterServiceAccountWatchStatuses.omni.sidero.dev # all calls unauthenticated
+      - ClusterServiceAccounts.omni.sidero.dev # all calls unauthenticated
       - ClusterStatusMetrics.omni.sidero.dev # all calls unauthenticated
       - ClusterStatuses.omni.sidero.dev # all calls unauthenticated
       - ClusterTaints.omni.sidero.dev # all calls unauthenticated

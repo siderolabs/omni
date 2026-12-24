@@ -22,6 +22,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 
@@ -39,6 +40,14 @@ func WrapContext(ctx context.Context, t *testing.T) context.Context {
 
 // GetClient retrieves a Kubernetes clientset for the specified cluster using the management client.
 func GetClient(ctx context.Context, t *testing.T, managementClient *management.Client, clusterName string) *kubernetes.Clientset {
+	cli, err := kubernetes.NewForConfig(GetRESTConfig(ctx, t, managementClient, clusterName))
+	require.NoError(t, err)
+
+	return cli
+}
+
+// GetRESTConfig returns the Kubernetes client config of the cluster, with the Kubernetes admin access.
+func GetRESTConfig(ctx context.Context, t *testing.T, managementClient *management.Client, clusterName string) *rest.Config {
 	// use service account kubeconfig to bypass oidc flow
 	kubeconfigBytes, err := managementClient.WithCluster(clusterName).Kubeconfig(
 		ctx,
@@ -51,10 +60,7 @@ func GetClient(ctx context.Context, t *testing.T, managementClient *management.C
 	})
 	require.NoError(t, err)
 
-	cli, err := kubernetes.NewForConfig(kubeconfig)
-	require.NoError(t, err)
-
-	return cli
+	return kubeconfig
 }
 
 // ScaleDeployment scales a Kubernetes deployment to the specified number of replicas and waits until the deployment is scaled.

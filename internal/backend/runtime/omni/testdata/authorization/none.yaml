@@ -36,6 +36,9 @@ resources:
       - ClusterSecrets.omni.sidero.dev # all calls denied
       - ClusterSecretsRotationStatuses.omni.sidero.dev # all calls denied
       - ClusterSecretsStatuses.omni.sidero.dev # all calls denied
+      - ClusterServiceAccountStatuses.omni.sidero.dev # all calls denied
+      - ClusterServiceAccountWatchStatuses.omni.sidero.dev # all calls denied
+      - ClusterServiceAccounts.omni.sidero.dev # all calls denied
       - ClusterStatuses.omni.sidero.dev # all calls denied
       - ClusterTaints.omni.sidero.dev # all calls denied
       - ClusterUUIDs.omni.sidero.dev # all calls denied

@@ -118,3 +118,12 @@ func (s *Services) MachineAPIURL() string {
 
 	return wrapService(m.Endpoint, m.AdvertisedURL, m.CertFile, m.KeyFile).url(map[string]string{schemeHTTP: "grpc"})
 }
+
+// OmniAPIAccessEndpoint returns the URL of the Omni API which the workloads of the clusters connect to.
+func (s *Services) OmniAPIAccessEndpoint() string {
+	if endpoint := s.OmniAPIAccess.GetEndpoint(); endpoint != "" {
+		return endpoint
+	}
+
+	return s.Api.URL()
+}

@@ -184,6 +184,10 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 				multiErr = multierror.Append(multiErr, err)
 			}
 
+			if err := validateOmniAPIAccess(res); err != nil {
+				multiErr = multierror.Append(multiErr, err)
+			}
+
 			if err := validateVersions(ctx, nil, res, false, !kubernetesEnabled); err != nil {
 				multiErr = multierror.Append(multiErr, err)
 			}
@@ -257,6 +261,10 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 			}
 
 			if err := validateDiscoveryServiceSetting(ctx, existingRes, newRes); err != nil {
+				multiErr = multierror.Append(multiErr, err)
+			}
+
+			if err := validateOmniAPIAccess(newRes); err != nil {
 				multiErr = multierror.Append(multiErr, err)
 			}
 

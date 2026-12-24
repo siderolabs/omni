@@ -94,6 +94,15 @@ groups:
         - type: ClusterSecretsStatuses.omni.sidero.dev
           verbs: read
           cluster: by ID
+        - type: ClusterServiceAccountStatuses.omni.sidero.dev
+          verbs: read
+          cluster: by label
+        - type: ClusterServiceAccountWatchStatuses.omni.sidero.dev
+          verbs: read
+          cluster: by ID
+        - type: ClusterServiceAccounts.omni.sidero.dev
+          verbs: read
+          cluster: by label
         - type: ClusterStatuses.omni.sidero.dev
           verbs: read
           cluster: by ID

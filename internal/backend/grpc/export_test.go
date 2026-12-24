@@ -39,6 +39,9 @@ var GenerateConfig = generateConfig
 // GenerateTalosconfig is exported for testing.
 var GenerateTalosconfig = generateTalosconfig
 
+// CheckServiceAccountNotManaged is exported for testing.
+var CheckServiceAccountNotManaged = checkServiceAccountNotManaged
+
 // InstanceContextName is exported for testing.
 var InstanceContextName = instanceContextName
 

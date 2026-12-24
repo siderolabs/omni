@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"slices"
 	"time"
@@ -60,6 +61,7 @@ import (
 	authctrl "github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/auth"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/cluster"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/clustermachine"
+	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/clusterserviceaccount"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/etcdbackup/store"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/image"
 	imagefactoryctrl "github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/imagefactory"
@@ -161,9 +163,7 @@ func NewRuntime(cfg *config.Params, talosClientFactory *talos.ClientFactory, dns
 		return nil, err
 	}
 
-	clusterWorkloadProxyController, err := cluster.NewWorkloadProxyController(
-		cfg.Services.WorkloadProxy.GetEnabled(),
-	)
+	clusterManifestControllers, err := newClusterManifestControllers(cfg, kubernetesRuntime)
 	if err != nil {
 		return nil, err
 	}
@@ -315,9 +315,10 @@ func NewRuntime(cfg *config.Params, talosClientFactory *talos.ClientFactory, dns
 		infraprovider.NewCombinedStatusController(constants.InfraProviderHealthCheckInterval),
 		machine.NewStatusLinkController(linkCounterDeltaCh),
 		kubernetes.NewClusterManifestsStatusController(kubernetesRuntime),
-		clusterWorkloadProxyController,
 		omnictrl.NewMachineOperationStatusController(machineOperations),
 	}
+
+	qcontrollers = append(qcontrollers, clusterManifestControllers...)
 
 	// register a destroy controller for each user-managed resource type
 	for _, resource := range resourceregistry.Resources {
@@ -429,6 +430,41 @@ func NewRuntime(cfg *config.Params, talosClientFactory *talos.ClientFactory, dns
 	}, nil
 }
 
+// newClusterManifestControllers creates the controllers which put the Omni features into the clusters: the workload proxy,
+// and the access of the cluster workloads to the Omni API with the cluster service accounts.
+func newClusterManifestControllers(cfg *config.Params, kubernetesRuntime omnictrl.KubernetesRuntime) ([]controller.QController, error) {
+	clusterWorkloadProxyController, err := cluster.NewWorkloadProxyController(
+		cfg.Services.WorkloadProxy.GetEnabled(),
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	endpoint := cfg.Services.OmniAPIAccessEndpoint()
+
+	// it is written to the Secrets as is, so a mistake in it would show up only in the workloads
+	endpointURL, err := url.Parse(endpoint)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse the Omni API endpoint for the cluster workloads: %w", err)
+	}
+
+	if endpointURL.Scheme == "" || endpointURL.Hostname() == "" {
+		return nil, fmt.Errorf("the Omni API endpoint for the cluster workloads %q must have a scheme and a host", endpoint)
+	}
+
+	clientFactory := clusterserviceaccount.NewClientFactory(kubernetesRuntime)
+
+	return []controller.QController{
+		clusterWorkloadProxyController,
+		cluster.NewOmniAPIAccessController(),
+		clusterserviceaccount.NewWatchController(clientFactory),
+		clusterserviceaccount.NewController(clientFactory, clusterserviceaccount.Options{
+			Endpoint:              endpoint,
+			InsecureSkipTLSVerify: cfg.Services.OmniAPIAccess.GetInsecureSkipTLSVerify(),
+		}),
+	}, nil
+}
+
 // RuntimeCacheOptions returns the COSI runtime cache options.
 func RuntimeCacheOptions() []options.Option {
 	return []options.Option{
@@ -493,6 +529,9 @@ func RuntimeCacheOptions() []options.Option {
 		safe.WithResourceCache[*omni.MachineSet](),
 		safe.WithResourceCache[*omni.MachineSetDestroyStatus](),
 		safe.WithResourceCache[*omni.MachineSetStatus](),
+		safe.WithResourceCache[*omni.ClusterServiceAccount](),
+		safe.WithResourceCache[*omni.ClusterServiceAccountStatus](),
+		safe.WithResourceCache[*omni.ClusterServiceAccountWatchStatus](),
 		safe.WithResourceCache[*omni.MachineSetConfigStatus](),
 		safe.WithResourceCache[*omni.MachineSetNode](),
 		safe.WithResourceCache[*omni.MachineStatus](),

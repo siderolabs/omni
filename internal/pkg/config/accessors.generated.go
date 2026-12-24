@@ -1249,6 +1249,28 @@ func (s *OfficeHours) SetSummary(v string) {
 	s.Summary = &v
 }
 
+func (s *OmniAPIAccessService) GetEndpoint() string {
+	if s == nil || s.Endpoint == nil {
+		return *new(string)
+	}
+	return *s.Endpoint
+}
+
+func (s *OmniAPIAccessService) SetEndpoint(v string) {
+	s.Endpoint = &v
+}
+
+func (s *OmniAPIAccessService) GetInsecureSkipTLSVerify() bool {
+	if s == nil || s.InsecureSkipTLSVerify == nil {
+		return *new(bool)
+	}
+	return *s.InsecureSkipTLSVerify
+}
+
+func (s *OmniAPIAccessService) SetInsecureSkipTLSVerify(v bool) {
+	s.InsecureSkipTLSVerify = &v
+}
+
 func (s *Params) GetTrustedRootsFile() string {
 	if s == nil || s.TrustedRootsFile == nil {
 		return *new(string)

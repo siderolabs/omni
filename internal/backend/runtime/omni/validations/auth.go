@@ -23,6 +23,7 @@ import (
 	"github.com/siderolabs/omni/client/pkg/access/role"
 	"github.com/siderolabs/omni/client/pkg/cosi/labels"
 	authres "github.com/siderolabs/omni/client/pkg/omni/resources/auth"
+	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/validated"
 	"github.com/siderolabs/omni/internal/pkg/auth"
 	"github.com/siderolabs/omni/internal/pkg/auth/accesspolicy"
@@ -215,7 +216,11 @@ func accountLimitsValidationOptions(st state.State, limits config.AuthLimits) []
 
 				existing, err := safe.StateListAll[*authres.Identity](
 					ctx, st,
-					state.WithLabelQuery(resource.LabelExists(authres.LabelIdentityTypeServiceAccount)),
+					state.WithLabelQuery(
+						resource.LabelExists(authres.LabelIdentityTypeServiceAccount),
+						// the service accounts of the cluster workloads are not created by the users
+						resource.LabelExists(omni.LabelClusterServiceAccount, resource.NotMatches),
+					),
 				)
 				if err != nil {
 					return fmt.Errorf("failed to list service accounts: %w", err)

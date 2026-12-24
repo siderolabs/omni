@@ -163,6 +163,7 @@ resources:
       - ClusterKubernetesNodes.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
       - ClusterSecretsRotationStatuses.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
       - ClusterSecretsStatuses.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
+      - ClusterServiceAccountWatchStatuses.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
       - ClusterStatuses.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
       - ClusterTaints.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
       - ClusterUUIDs.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
@@ -202,6 +203,8 @@ resources:
       - ClusterMachineStatuses.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
       - ClusterMachineTalosVersions.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
       - ClusterMachines.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
+      - ClusterServiceAccountStatuses.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
+      - ClusterServiceAccounts.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
       - ConfigPatches.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
       - ControlPlaneStatuses.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
       - DiscoveryAffiliateDeleteTasks.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
