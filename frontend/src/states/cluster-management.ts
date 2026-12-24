@@ -24,6 +24,7 @@ import type {
 } from '@/api/omni/specs/omni.pb'
 import {
   type FeatureState,
+  type MachineSetSpecMachineAllocationAutoscaling,
   MachineSetSpecMachineAllocationType,
   MachineSetSpecUpdateStrategy,
 } from '@/api/omni/specs/omni.pb'
@@ -50,7 +51,11 @@ import {
   PatchBaseWeightMachineSet,
 } from '@/api/resources'
 import { parseLabels } from '@/methods/labels'
-import { controlPlaneMachineSetId, defaultWorkersMachineSetId } from '@/methods/machineset'
+import {
+  autoscalingRange,
+  controlPlaneMachineSetId,
+  defaultWorkersMachineSetId,
+} from '@/methods/machineset'
 
 export const typesOrder = {
   [ClusterType]: 4,
@@ -104,6 +109,8 @@ export interface MachineSet {
   machineAllocation?: {
     name: string
     size: number | 'unlimited'
+    // Set if the machine count is picked by the cluster autoscaler, the size is not used then.
+    autoscaling?: MachineSetSpecMachineAllocationAutoscaling
   }
   machines: Record<string, MachineSetNode>
   patches: Record<string, ConfigPatch>
@@ -275,7 +282,7 @@ export class State {
     let nodes = 0
 
     for (const ms of this.machineSets) {
-      if (ms.machineAllocation?.size === 'unlimited') {
+      if (ms.machineAllocation?.size === 'unlimited' || ms.machineAllocation?.autoscaling) {
         return false
       }
 
@@ -527,16 +534,15 @@ export class State {
           name: machineSet.machineAllocation.name,
         }
 
-        switch (machineSet.machineAllocation.size) {
-          case unlimited:
-            ms.spec.machine_allocation.allocation_type =
-              MachineSetSpecMachineAllocationType.Unlimited
+        const { size, autoscaling } = machineSet.machineAllocation
 
-            break
-          default:
-            ms.spec.machine_allocation.machine_count = machineSet.machineAllocation.size as number
-
-            break
+        if (autoscaling) {
+          ms.spec.machine_allocation.allocation_type = MachineSetSpecMachineAllocationType.Auto
+          ms.spec.machine_allocation.autoscaling = autoscaling
+        } else if (size === unlimited) {
+          ms.spec.machine_allocation.allocation_type = MachineSetSpecMachineAllocationType.Unlimited
+        } else {
+          ms.spec.machine_allocation.machine_count = size as number
         }
       }
 
@@ -721,6 +727,10 @@ export class State {
           return `All From Class "${ms.machineAllocation.name}"`
         }
 
+        if (ms.machineAllocation.autoscaling) {
+          return `${autoscalingRange(ms.machineAllocation.autoscaling)} From Class "${ms.machineAllocation.name}"`
+        }
+
         count += ms.machineAllocation.size as number
       } else {
         count += Object.keys(ms.machines).length
@@ -888,6 +898,10 @@ export const populateExisting = async (clusterName: string) => {
           allocationCfg.allocation_type === MachineSetSpecMachineAllocationType.Unlimited
             ? 'unlimited'
             : (allocationCfg.machine_count ?? 0),
+      }
+
+      if (allocationCfg.allocation_type === MachineSetSpecMachineAllocationType.Auto) {
+        machineSet.machineAllocation.autoscaling = allocationCfg.autoscaling
       }
     }
 

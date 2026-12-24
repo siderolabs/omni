@@ -105,6 +105,7 @@ resources:
       - MachineSetConfigStatuses.omni.sidero.dev # all calls denied
       - MachineSetDestroyStatuses.omni.sidero.dev # all calls denied
       - MachineSetNodes.omni.sidero.dev # all calls denied
+      - MachineSetScaleRequests.omni.sidero.dev # all calls denied
       - MachineSetStatuses.omni.sidero.dev # all calls denied
       - MachineSets.omni.sidero.dev # all calls denied
       - MachineStatusLabels.omni.sidero.dev # all calls denied

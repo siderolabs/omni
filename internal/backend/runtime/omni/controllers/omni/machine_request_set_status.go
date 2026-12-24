@@ -15,6 +15,7 @@ import (
 	"github.com/cosi-project/runtime/pkg/safe"
 	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/siderolabs/gen/xerrors"
+	"github.com/siderolabs/gen/xslices"
 	"go.uber.org/zap"
 	"k8s.io/apimachinery/pkg/util/rand"
 
@@ -51,6 +52,15 @@ func NewMachineRequestSetStatusController() *MachineRequestSetStatusController {
 		),
 		qtransform.WithExtraMappedInput[*machineStatusLabels](
 			mapMachineToMachineRequest,
+		),
+		qtransform.WithExtraMappedInput[*omni.MachineSetScaleRequest](
+			qtransform.MapperSameID[*omni.MachineRequestSet](),
+		),
+		qtransform.WithExtraMappedInput[*omni.MachineSet](
+			qtransform.MapperSameID[*omni.MachineRequestSet](),
+		),
+		qtransform.WithExtraMappedInput[*omni.MachineSetNode](
+			qtransform.MapExtractLabelValue[*omni.MachineRequestSet](omni.LabelMachineSet),
 		),
 		qtransform.WithExtraMappedInput[*infra.Provider](
 			func(ctx context.Context, logger *zap.Logger, r controller.QRuntime, ptr controller.ReducedResourceMetadata) ([]resource.Pointer, error) {
@@ -141,13 +151,137 @@ func (h *machineRequestSetStatusHandler) reconcileRequests(ctx context.Context, 
 	machineRequests []*infra.MachineRequest, machineStatusList safe.List[*machineStatusLabels],
 ) error {
 	machineStatuses := toMap(machineStatusList)
+	machineCount := int(machineRequestSet.TypedSpec().Value.MachineCount)
 
-	diff := int(machineRequestSet.TypedSpec().Value.MachineCount) - len(machineRequests)
-	if diff < 0 {
-		return scaleDown(ctx, r, machineRequests, machineStatuses, -diff)
+	scaleRequest, err := getAutoscalerRequest(ctx, r, machineRequestSet.Metadata().ID())
+	if err != nil {
+		return err
 	}
 
-	return h.scaleUp(ctx, r, machineRequestSet, diff)
+	if scaleRequest == nil {
+		return h.reconcileCount(ctx, r, machineRequestSet, machineRequests, machineStatuses, machineCount, len(machineRequests), machineCount)
+	}
+
+	inUse, _ := machineRequestsUsage(machineRequests, machineStatuses)
+
+	// remaining are the requests which are not going away because of the cluster autoscaler,
+	// leaving is the number of the picked requests which wait for their machines to leave the cluster
+	remaining := make([]*infra.MachineRequest, 0, len(machineRequests))
+	leaving := 0
+
+	for _, request := range machineRequests {
+		if _, picked := scaleRequest.deleteRequestIDs[request.Metadata().ID()]; !picked {
+			remaining = append(remaining, request)
+
+			continue
+		}
+
+		machineSetNode, err := getMachineSetNodeOfRequest(ctx, r, request)
+		if err != nil {
+			return err
+		}
+
+		_, used := inUse[request.Metadata().ID()]
+
+		switch {
+		case machineSetNode != nil && machineSetNode.Metadata().Phase() == resource.PhaseRunning && isMachineSetNodeLocked(machineSetNode):
+			// the machine stays in the cluster until it is unlocked, so it is the same as any other machine
+			remaining = append(remaining, request)
+		case used || machineSetNode != nil:
+			// the machine set node controller removes the machine from the cluster first,
+			// so the machine is not deprovisioned while in the cluster
+			leaving++
+		default:
+			if err = deleteMachineRequest(ctx, r, request, machineOfRequest(request)); err != nil {
+				return err
+			}
+		}
+	}
+
+	// the machine count is lowered only after the machines leave the cluster, it can still count the ones which are already gone:
+	// never create more requests than the cluster autoscaler wants, otherwise the removed machine is replaced
+	return h.reconcileCount(ctx, r, machineRequestSet, remaining, machineStatuses, machineCount, len(remaining)+leaving, min(machineCount, scaleRequest.targetCount))
+}
+
+// reconcileCount removes the requests above maxCount, or creates new ones if the existing count is below minCount.
+func (h *machineRequestSetStatusHandler) reconcileCount(ctx context.Context, r controller.ReaderWriter, machineRequestSet *omni.MachineRequestSet,
+	machineRequests []*infra.MachineRequest, machineStatuses map[resource.ID]*machineStatusLabels, maxCount, existing, minCount int,
+) error {
+	if excess := len(machineRequests) - maxCount; excess > 0 {
+		return scaleDown(ctx, r, machineRequests, machineStatuses, excess)
+	}
+
+	return h.scaleUp(ctx, r, machineRequestSet, max(minCount-existing, 0))
+}
+
+// autoscalerRequest is what the cluster autoscaler requested for the machine set of the machine request set.
+type autoscalerRequest struct {
+	// deleteRequestIDs are the machine requests picked for removal.
+	deleteRequestIDs map[string]struct{}
+	// targetCount is the requested machine count within the autoscaling bounds.
+	targetCount int
+}
+
+// getAutoscalerRequest returns nil if the machine set is not autoscaled, even if it still has a scale request.
+//
+// The machine request set has the same ID as its machine set, and so does the scale request.
+func getAutoscalerRequest(ctx context.Context, r controller.Reader, machineSetID resource.ID) (*autoscalerRequest, error) {
+	machineSet, err := safe.ReaderGetByID[*omni.MachineSet](ctx, r, machineSetID)
+	if err != nil {
+		if state.IsNotFoundError(err) {
+			return nil, nil //nolint:nilnil
+		}
+
+		return nil, err
+	}
+
+	allocation := omni.GetMachineAllocation(machineSet)
+	if !omni.IsAutoscaled(allocation) {
+		return nil, nil //nolint:nilnil
+	}
+
+	scaleRequest, err := safe.ReaderGetByID[*omni.MachineSetScaleRequest](ctx, r, machineSetID)
+	if err != nil {
+		if state.IsNotFoundError(err) {
+			return nil, nil //nolint:nilnil
+		}
+
+		return nil, err
+	}
+
+	return &autoscalerRequest{
+		deleteRequestIDs: xslices.ToSet(scaleRequest.TypedSpec().Value.DeleteRequestIds),
+		targetCount:      int(omni.ClampAutoscaledMachineCount(allocation, scaleRequest.TypedSpec().Value.TargetCount)),
+	}, nil
+}
+
+// getMachineSetNodeOfRequest returns nil if the request has no machine, or its machine is not in a machine set.
+func getMachineSetNodeOfRequest(ctx context.Context, r controller.Reader, request *infra.MachineRequest) (*omni.MachineSetNode, error) {
+	machineID, ok := request.Metadata().Labels().Get(omni.LabelMachine)
+	if !ok {
+		return nil, nil //nolint:nilnil
+	}
+
+	machineSetNode, err := safe.ReaderGetByID[*omni.MachineSetNode](ctx, r, machineID)
+	if err != nil {
+		if state.IsNotFoundError(err) {
+			return nil, nil //nolint:nilnil
+		}
+
+		return nil, err
+	}
+
+	return machineSetNode, nil
+}
+
+// machineOfRequest returns nil if the request has no machine.
+func machineOfRequest(request *infra.MachineRequest) *machineStatusLabels {
+	machineID, ok := request.Metadata().Labels().Get(omni.LabelMachine)
+	if !ok {
+		return nil
+	}
+
+	return system.NewResourceLabels[*omni.MachineStatus](machineID)
 }
 
 func (h *machineRequestSetStatusHandler) scaleUp(ctx context.Context, r controller.ReaderWriter, machineRequestSet *omni.MachineRequestSet, count int) error {
@@ -182,32 +316,10 @@ func (h *machineRequestSetStatusHandler) scaleUp(ctx context.Context, r controll
 	return nil
 }
 
-func scaleDown(ctx context.Context, r controller.ReaderWriter, machineRequests []*infra.MachineRequest, machineStatuses map[resource.ID]*machineStatusLabels, count int) error {
-	inUse := make(map[resource.ID]struct{}, len(machineStatuses))
-	isCp := make(map[resource.ID]struct{}, len(machineStatuses))
-
-	for _, res := range machineRequests {
-		machineID, ok := res.Metadata().Labels().Get(omni.LabelMachine)
-		if !ok {
-			continue
-		}
-
-		machine, ok := machineStatuses[machineID]
-		if !ok {
-			continue
-		}
-
-		_, ok = machine.Metadata().Labels().Get(omni.LabelCluster)
-		if !ok {
-			continue
-		}
-
-		inUse[res.Metadata().ID()] = struct{}{}
-
-		if _, ok = machine.Metadata().Labels().Get(omni.LabelControlPlaneRole); ok {
-			isCp[res.Metadata().ID()] = struct{}{}
-		}
-	}
+func scaleDown(ctx context.Context, r controller.ReaderWriter, machineRequests []*infra.MachineRequest, machineStatuses map[resource.ID]*machineStatusLabels,
+	count int,
+) error {
+	inUse, isCp := machineRequestsUsage(machineRequests, machineStatuses)
 
 	compareFlags := func(flags map[resource.ID]struct{}, a, b *infra.MachineRequest) int {
 		_, aflag := flags[a.Metadata().ID()]
@@ -243,19 +355,43 @@ func scaleDown(ctx context.Context, r controller.ReaderWriter, machineRequests [
 			return nil
 		}
 
-		var machine *machineStatusLabels
-
-		machineID, ok := request.Metadata().Labels().Get(omni.LabelMachine)
-		if ok {
-			machine = system.NewResourceLabels[*omni.MachineStatus](machineID)
-		}
-
-		if err := deleteMachineRequest(ctx, r, request, machine); err != nil {
+		if err := deleteMachineRequest(ctx, r, request, machineOfRequest(request)); err != nil {
 			return err
 		}
 	}
 
 	return nil
+}
+
+// machineRequestsUsage returns the machine requests whose machines are in a cluster, and the ones whose machines are control planes.
+func machineRequestsUsage(machineRequests []*infra.MachineRequest, machineStatuses map[resource.ID]*machineStatusLabels) (inUse, isCp map[resource.ID]struct{}) {
+	inUse = make(map[resource.ID]struct{}, len(machineStatuses))
+	isCp = make(map[resource.ID]struct{}, len(machineStatuses))
+
+	for _, res := range machineRequests {
+		machineID, ok := res.Metadata().Labels().Get(omni.LabelMachine)
+		if !ok {
+			continue
+		}
+
+		machine, ok := machineStatuses[machineID]
+		if !ok {
+			continue
+		}
+
+		_, ok = machine.Metadata().Labels().Get(omni.LabelCluster)
+		if !ok {
+			continue
+		}
+
+		inUse[res.Metadata().ID()] = struct{}{}
+
+		if _, ok = machine.Metadata().Labels().Get(omni.LabelControlPlaneRole); ok {
+			isCp[res.Metadata().ID()] = struct{}{}
+		}
+	}
+
+	return inUse, isCp
 }
 
 func deleteMachineRequest(ctx context.Context, r controller.ReaderWriter, request *infra.MachineRequest, machine *machineStatusLabels) error {

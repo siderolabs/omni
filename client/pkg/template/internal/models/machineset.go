@@ -7,10 +7,12 @@ package models
 import (
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/cosi-project/runtime/pkg/resource"
 	"github.com/hashicorp/go-multierror"
 	"github.com/siderolabs/gen/pair"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/siderolabs/omni/client/api/omni/specs"
 	"github.com/siderolabs/omni/client/pkg/constants"
@@ -64,12 +66,33 @@ type BootstrapSpec struct {
 }
 
 // MachineClassConfig defines the model for setting the machine class based machine selector in the machine set.
-type MachineClassConfig struct {
+type MachineClassConfig struct { //nolint:govet // field order matches the serialized YAML, do not reorder for alignment
 	// Name defines used machine class name.
 	Name string `yaml:"name"`
 
 	// Size sets the number of machines to be pulled from the machine class.
-	Size Size `yaml:"size"`
+	//
+	// Size and Autoscaling are mutually exclusive.
+	Size Size `yaml:"size,omitempty"`
+
+	// Autoscaling lets the cluster autoscaler pick the number of machines within the bounds.
+	//
+	// Size and Autoscaling are mutually exclusive.
+	Autoscaling *AutoscalingConfig `yaml:"autoscaling,omitempty"`
+}
+
+// AutoscalingConfig defines the bounds the cluster autoscaler can scale the machine set within.
+type AutoscalingConfig struct {
+	// Min is the minimum number of machines in the machine set.
+	Min int32 `yaml:"min"`
+
+	// Max is the maximum number of machines in the machine set.
+	Max int32 `yaml:"max"`
+
+	// ScaleDownUnneededTime is how long a node must be unneeded before the cluster autoscaler removes it.
+	//
+	// Zero means the cluster autoscaler default.
+	ScaleDownUnneededTime time.Duration `yaml:"scaleDownUnneededTime,omitempty"`
 }
 
 // Size extends protobuf generated allocation type enum to parse string constants.
@@ -93,6 +116,10 @@ func (c *Size) UnmarshalYAML(unmarshal func(any) error) error {
 
 	v, ok := specs.MachineSetSpec_MachineAllocation_Type_value[value]
 
+	if ok && specs.MachineSetSpec_MachineAllocation_Type(v) == specs.MachineSetSpec_MachineAllocation_Auto {
+		return fmt.Errorf("invalid machine count %s: use autoscaling instead", value)
+	}
+
 	if !ok {
 		c.AllocationType = specs.MachineSetSpec_MachineAllocation_Static
 
@@ -107,6 +134,11 @@ func (c *Size) UnmarshalYAML(unmarshal func(any) error) error {
 	c.AllocationType = specs.MachineSetSpec_MachineAllocation_Type(v)
 
 	return nil
+}
+
+// IsZero reports whether the size is not set.
+func (c Size) IsZero() bool {
+	return c.Value == 0 && c.AllocationType == specs.MachineSetSpec_MachineAllocation_Static
 }
 
 // MarshalYAML implements yaml.Marshaler.
@@ -166,6 +198,30 @@ func (machineset *MachineSet) Validate() error {
 
 	if len(machineset.Machines) > 0 && machineset.MachineClass != nil {
 		multiErr = multierror.Append(multiErr, fmt.Errorf("machine set can not have both machines and machine class defined"))
+	}
+
+	if machineset.MachineClass != nil && machineset.MachineClass.Autoscaling != nil {
+		autoscaling := machineset.MachineClass.Autoscaling
+
+		if !machineset.MachineClass.Size.IsZero() {
+			multiErr = multierror.Append(multiErr, fmt.Errorf("machine class size and autoscaling can not be defined at the same time"))
+		}
+
+		if autoscaling.Min < 0 {
+			multiErr = multierror.Append(multiErr, fmt.Errorf("machine class autoscaling min must not be negative"))
+		}
+
+		if autoscaling.Max <= 0 {
+			multiErr = multierror.Append(multiErr, fmt.Errorf("machine class autoscaling max must be greater than zero"))
+		}
+
+		if autoscaling.Min > autoscaling.Max {
+			multiErr = multierror.Append(multiErr, fmt.Errorf("machine class autoscaling min %d is greater than max %d", autoscaling.Min, autoscaling.Max))
+		}
+
+		if autoscaling.ScaleDownUnneededTime < 0 {
+			multiErr = multierror.Append(multiErr, fmt.Errorf("machine class autoscaling scaleDownUnneededTime must not be negative"))
+		}
 	}
 
 	_, kernelArgsDefined := machineset.KernelArgs.Get()
@@ -231,6 +287,23 @@ func (machineset *MachineSet) translate(ctx TranslateContext, nameSuffix, roleLa
 			Name:           machineset.MachineClass.Name,
 			MachineCount:   machineset.MachineClass.Size.Value,
 			AllocationType: machineset.MachineClass.Size.AllocationType,
+		}
+
+		// the machine count of an autoscaled machine set is picked by the cluster autoscaler,
+		// so it is never part of the template and template sync never resets it
+		if autoscaling := machineset.MachineClass.Autoscaling; autoscaling != nil {
+			machineSet.TypedSpec().Value.MachineAllocation = &specs.MachineSetSpec_MachineAllocation{
+				Name:           machineset.MachineClass.Name,
+				AllocationType: specs.MachineSetSpec_MachineAllocation_Auto,
+				Autoscaling: &specs.MachineSetSpec_MachineAllocation_Autoscaling{
+					MinCount: autoscaling.Min,
+					MaxCount: autoscaling.Max,
+				},
+			}
+
+			if autoscaling.ScaleDownUnneededTime > 0 {
+				machineSet.TypedSpec().Value.MachineAllocation.Autoscaling.ScaleDownUnneededTime = durationpb.New(autoscaling.ScaleDownUnneededTime)
+			}
 		}
 	} else {
 		for _, machineID := range machineset.Machines {

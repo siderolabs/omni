@@ -23,7 +23,7 @@ import (
 const CustomRolePrefix = "custom:"
 
 // resourceGroups lists all resource groups. A role cannot refer to any other.
-var resourceGroups = []ResourceGroup{Clusters, ExposedServices, Machines, MachineManagement, Talos, Providers, AccessControl, Credentials}
+var resourceGroups = []ResourceGroup{Clusters, ExposedServices, Machines, MachineManagement, Talos, Providers, AccessControl, Credentials, Autoscaling}
 
 // operations lists all operations. A role cannot refer to any other.
 var operations = []Operation{AuditLog, BreakGlass, ClusterDiagnostics, MachineMaintenance, KubernetesAccess, TalosUpgrade, KubernetesUpgrade}

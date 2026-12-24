@@ -87,6 +87,27 @@ func GetMachineAllocation(res *MachineSet) *specs.MachineSetSpec_MachineAllocati
 	return nil
 }
 
+// AutoscalerProviderIDPrefix is the prefix of the Kubernetes node provider ID of the machines in the autoscaled machine sets.
+//
+// The provider ID is omni://<machine-request-id>, the cluster autoscaler uses it to match the nodes to the machine requests.
+const AutoscalerProviderIDPrefix = "omni://"
+
+// IsAutoscaled returns true if the machine allocation lets the cluster autoscaler pick the machine count.
+func IsAutoscaled(allocation *specs.MachineSetSpec_MachineAllocation) bool {
+	return allocation != nil && allocation.AllocationType == specs.MachineSetSpec_MachineAllocation_Auto
+}
+
+// ClampAutoscaledMachineCount clamps the machine count requested by the cluster autoscaler to the autoscaling bounds.
+//
+// The result is never negative.
+func ClampAutoscaledMachineCount(allocation *specs.MachineSetSpec_MachineAllocation, count int32) int32 {
+	if allocation != nil && allocation.Autoscaling != nil {
+		count = min(max(count, allocation.Autoscaling.MinCount), allocation.Autoscaling.MaxCount)
+	}
+
+	return max(count, 0)
+}
+
 // GetParallelism returns the parallelism for the machine set based on the update strategy.
 func GetParallelism(strategyType specs.MachineSetSpec_UpdateStrategy, strategy *specs.MachineSetSpec_UpdateStrategyConfig, def int) int {
 	if strategyType == specs.MachineSetSpec_Rolling {

@@ -19,6 +19,7 @@ import ConfigPatchEditModal from '@/components/Modals/ConfigPatchEditModal.vue'
 import TSelectList from '@/components/SelectList/TSelectList.vue'
 import TSpinner from '@/components/Spinner/TSpinner.vue'
 import TInput from '@/components/TInput/TInput.vue'
+import { autoscalingRange } from '@/methods/machineset'
 import type { MachineSet } from '@/states/cluster-management'
 import { PatchID } from '@/states/cluster-management'
 import MachineSetConfigEditModal from '@/views/Clusters/components/MachineSetConfigEditModal.vue'
@@ -135,13 +136,20 @@ const labelId = useId()
         <TSpinner v-else class="h-4 w-4" />
       </template>
       <TCheckbox
-        v-if="machineSet.machineAllocation && !selectedMachineClass?.spec.auto_provision"
+        v-if="
+          machineSet.machineAllocation &&
+          !machineSet.machineAllocation.autoscaling &&
+          !selectedMachineClass?.spec.auto_provision
+        "
         :model-value="machineSet.machineAllocation.size === 'unlimited'"
         label="Use All Available Machines"
         class="h-6"
         @update:model-value="machineSet.machineAllocation.size = $event ? 'unlimited' : 1"
       />
-      <div v-if="machineSet.machineAllocation?.size !== 'unlimited'" class="w-32">
+      <div v-if="machineSet.machineAllocation?.autoscaling">
+        Autoscaled: {{ autoscalingRange(machineSet.machineAllocation.autoscaling) }}
+      </div>
+      <div v-else-if="machineSet.machineAllocation?.size !== 'unlimited'" class="w-32">
         <TInput
           v-if="machineSet.machineAllocation"
           v-model="machineSet.machineAllocation.size"

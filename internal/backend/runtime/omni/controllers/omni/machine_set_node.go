@@ -109,6 +109,11 @@ func (ctrl *MachineSetNodeController) Settings() controller.QSettings {
 				Type:      infra.MachineRequestType,
 				Kind:      controller.InputQMapped,
 			},
+			{
+				Namespace: resources.DefaultNamespace,
+				Type:      omni.MachineSetScaleRequestType,
+				Kind:      controller.InputQMapped,
+			},
 		},
 		Outputs: []controller.Output{
 			{
@@ -160,6 +165,8 @@ func (ctrl *MachineSetNodeController) MapInput(
 		return getMachineSets(ctx, r, ptr.ID())
 	case omni.MachineType:
 		return getMachineSets(ctx, r, ptr.ID())
+	case omni.MachineSetScaleRequestType:
+		return []resource.Pointer{omni.NewMachineSet(ptr.ID()).Metadata()}, nil
 	case omni.MachineClassType:
 		allMachineSets, err := safe.ReaderListAll[*omni.MachineSet](ctx, r)
 		if err != nil {
@@ -177,16 +184,8 @@ func (ctrl *MachineSetNodeController) MapInput(
 
 		return machineSetsWithClass, nil
 	case omni.MachineSetNodeType:
-		machineSetNode, err := safe.ReaderGet[*omni.MachineSetNode](ctx, r, ptr)
-		if err != nil {
-			if state.IsNotFoundError(err) {
-				return nil, nil
-			}
-
-			return nil, err
-		}
-
-		machineSetID, ok := machineSetNode.Metadata().Labels().Get(omni.LabelMachineSet)
+		// the labels come from the event: a destroyed node can't be read anymore, but the machine set may need a new one in its place
+		machineSetID, ok := ptr.Labels().Get(omni.LabelMachineSet)
 		if !ok {
 			return nil, nil
 		}
@@ -301,6 +300,16 @@ func (ctrl *MachineSetNodeController) reconcileRunning(ctx context.Context, logg
 	nodeDiff, allocation, err := ctrl.shouldScale(ctx, r, machineSet, machineSetNodes)
 	if err != nil {
 		return err
+	}
+
+	removed, err := ctrl.removePickedNodes(ctx, r, machineSetNodes, allocation, logger)
+	if err != nil {
+		return err
+	}
+
+	// the teardown triggers the controller again, the count is reconciled then
+	if removed {
+		return nil
 	}
 
 	allMachineStatuses, err := safe.ReaderListAll[*machineStatusLabels](ctx, r)
@@ -484,10 +493,13 @@ func (ctrl *MachineSetNodeController) destroyOrphaned(
 }
 
 type allocationConfig struct {
-	selectors      resource.LabelQueries
-	machineCount   uint32
-	allocationType specs.MachineSetSpec_MachineAllocation_Type
-	manual         bool
+	// deleteRequestIDs are the machine requests the cluster autoscaler picked for removal,
+	// they are removed regardless of the machine count
+	deleteRequestIDs map[string]struct{}
+	selectors        resource.LabelQueries
+	machineCount     uint32
+	allocationType   specs.MachineSetSpec_MachineAllocation_Type
+	manual           bool
 }
 
 func (ctrl *MachineSetNodeController) getMachineAllocation(ctx context.Context, r controller.Reader, machineSet *omni.MachineSet) (*allocationConfig, error) {
@@ -498,6 +510,26 @@ func (ctrl *MachineSetNodeController) getMachineAllocation(ctx context.Context, 
 
 	if machineAllocation == nil {
 		return nil, nil //nolint:nilnil
+	}
+
+	machineCount := machineAllocation.MachineCount
+
+	var deleteRequestIDs map[string]struct{}
+
+	if omni.IsAutoscaled(machineAllocation) {
+		// the machine count of an autoscaled machine set comes from the cluster autoscaler,
+		// do nothing until it has requested one
+		scaleRequest, err := safe.ReaderGetByID[*omni.MachineSetScaleRequest](ctx, r, machineSet.Metadata().ID())
+		if err != nil {
+			if state.IsNotFoundError(err) {
+				return nil, nil //nolint:nilnil
+			}
+
+			return nil, err
+		}
+
+		machineCount = uint32(omni.ClampAutoscaledMachineCount(machineAllocation, scaleRequest.TypedSpec().Value.TargetCount))
+		deleteRequestIDs = xslices.ToSet(scaleRequest.TypedSpec().Value.DeleteRequestIds)
 	}
 
 	machineClass, err := safe.ReaderGet[*omni.MachineClass](ctx, r, omni.NewMachineClass(machineAllocation.Name).Metadata())
@@ -517,9 +549,10 @@ func (ctrl *MachineSetNodeController) getMachineAllocation(ctx context.Context, 
 		})
 
 		return &allocationConfig{
-			selectors:      selectors,
-			allocationType: machineAllocation.AllocationType,
-			machineCount:   machineAllocation.MachineCount,
+			selectors:        selectors,
+			allocationType:   machineAllocation.AllocationType,
+			machineCount:     machineCount,
+			deleteRequestIDs: deleteRequestIDs,
 		}, nil
 	}
 
@@ -531,7 +564,7 @@ func (ctrl *MachineSetNodeController) getMachineAllocation(ctx context.Context, 
 	return &allocationConfig{
 		selectors:      selectors,
 		allocationType: machineAllocation.AllocationType,
-		machineCount:   machineAllocation.MachineCount,
+		machineCount:   machineCount,
 		manual:         true,
 	}, nil
 }
@@ -596,7 +629,7 @@ func (ctrl *MachineSetNodeController) shouldScale(
 	switch allocation.allocationType {
 	case specs.MachineSetSpec_MachineAllocation_Unlimited:
 		nodeDiff = unlimitedNodeCount
-	case specs.MachineSetSpec_MachineAllocation_Static:
+	case specs.MachineSetSpec_MachineAllocation_Static, specs.MachineSetSpec_MachineAllocation_Auto:
 		nodeDiff = int(allocation.machineCount) - machineSetNodes.Len()
 	}
 
@@ -652,6 +685,11 @@ func (ctrl *MachineSetNodeController) createNodes(
 				}
 			}
 
+			// the cluster autoscaler picked the machine for removal, adding it back would only remove it again
+			if _, picked := allocation.deleteRequestIDs[machineRequestID]; picked {
+				continue
+			}
+
 			compatible, _, _ := omni.MachineLabelsCompatibleWithCluster(machine.Metadata().Labels(), clusterVersion)
 			if !compatible {
 				continue
@@ -662,6 +700,13 @@ func (ctrl *MachineSetNodeController) createNodes(
 			msn := omni.NewMachineSetNode(id, machineSet)
 
 			msn.Metadata().Labels().Set(omni.LabelManagedByMachineSetNodeController, "")
+
+			// the machines of the autoscaled machine sets get the machine request ID as the Kubernetes node provider ID,
+			// so the cluster autoscaler can match the nodes to the machine requests.
+			// The machine set node is created before the cluster machine, so the provider ID is in the very first config.
+			if allocation.allocationType == specs.MachineSetSpec_MachineAllocation_Auto && machineRequestID != "" {
+				msn.Metadata().Labels().Set(omni.LabelMachineRequest, machineRequestID)
+			}
 
 			// the node carries the controller finalizer so it cannot be destroyed before the
 			// controller has accounted for its teardown, while staying owner-less so users can still
@@ -689,6 +734,52 @@ func (ctrl *MachineSetNodeController) createNodes(
 	return nil
 }
 
+// removePickedNodes tears down the nodes the cluster autoscaler picked for removal, and reports whether there were any.
+//
+// The cluster autoscaler has already drained them, so they are removed even if the machine set is not above the target count,
+// e.g., because another machine is still being provisioned. The machine set is scaled up to the target count afterwards.
+//
+// The locked nodes are kept until they are unlocked.
+func (ctrl *MachineSetNodeController) removePickedNodes(
+	ctx context.Context,
+	r controller.QRuntime,
+	machineSetNodes safe.List[*omni.MachineSetNode],
+	allocation *allocationConfig,
+	logger *zap.Logger,
+) (bool, error) {
+	if allocation == nil || len(allocation.deleteRequestIDs) == 0 {
+		return false, nil
+	}
+
+	removed := false
+
+	for machineSetNode := range machineSetNodes.All() {
+		if machineSetNode.Metadata().Phase() != resource.PhaseRunning || isMachineSetNodeLocked(machineSetNode) {
+			continue
+		}
+
+		requestID, ok := machineSetNode.Metadata().Labels().Get(omni.LabelMachineRequest)
+		if !ok {
+			continue
+		}
+
+		if _, picked := allocation.deleteRequestIDs[requestID]; !picked {
+			continue
+		}
+
+		if _, err := r.Teardown(ctx, machineSetNode.Metadata(), controller.WithOwner("")); err != nil && !state.IsNotFoundError(err) {
+			return false, err
+		}
+
+		logger.Info("removing machine set node picked by the cluster autoscaler",
+			zap.String("machine", machineSetNode.Metadata().ID()), zap.String("request_id", requestID))
+
+		removed = true
+	}
+
+	return removed, nil
+}
+
 func (ctrl *MachineSetNodeController) deleteNodes(
 	ctx context.Context,
 	r controller.QRuntime,
@@ -701,9 +792,7 @@ func (ctrl *MachineSetNodeController) deleteNodes(
 
 	// filter only running unlocked machines
 	usedMachineSetNodes = xslices.FilterInPlace(usedMachineSetNodes, func(r *omni.MachineSetNode) bool {
-		_, locked := r.Metadata().Annotations().Get(omni.MachineLocked)
-
-		return r.Metadata().Phase() == resource.PhaseRunning && !locked
+		return r.Metadata().Phase() == resource.PhaseRunning && !isMachineSetNodeLocked(r)
 	})
 
 	slices.SortStableFunc(usedMachineSetNodes, getSortFunction(machineStatuses))
@@ -738,6 +827,12 @@ func (ctrl *MachineSetNodeController) deleteNodes(
 	}
 
 	return nil
+}
+
+func isMachineSetNodeLocked(machineSetNode *omni.MachineSetNode) bool {
+	_, locked := machineSetNode.Metadata().Annotations().Get(omni.MachineLocked)
+
+	return locked
 }
 
 func getSortFunction(machineStatuses map[resource.ID]*machineStatusLabels) func(a, b *omni.MachineSetNode) int {

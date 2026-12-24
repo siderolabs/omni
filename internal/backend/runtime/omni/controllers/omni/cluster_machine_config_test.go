@@ -410,6 +410,85 @@ func TestClusterMachineConfigGeneratePreserveFeatures(t *testing.T) {
 	)
 }
 
+func TestClusterMachineConfigAutoscalerProviderID(t *testing.T) {
+	t.Parallel()
+
+	for _, talosVersion := range []string{"1.15.0", "1.2.0"} {
+		t.Run(talosVersion, func(t *testing.T) {
+			t.Parallel()
+
+			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+			t.Cleanup(cancel)
+
+			testutils.WithRuntime(
+				ctx, t, testutils.TestOptions{}, registerClusterMachineConfigControllers(t),
+				func(ctx context.Context, tc testutils.TestContext) {
+					_, machines := createConfigTestCluster(ctx, t, tc.State, "autoscaled", 1, talosVersion)
+
+					controlPlane, worker := machines[0].Metadata().ID(), machines[1].Metadata().ID()
+
+					kubeletArgs := func(res *omni.ClusterMachineConfig) map[string][]string {
+						return machineConfigOf(t, res).K8sKubeletConfig().ExtraArgs()
+					}
+
+					rtestutils.AssertResource(ctx, t, tc.State, worker, func(res *omni.ClusterMachineConfig, assertions *assert.Assertions) {
+						assertions.NotContains(kubeletArgs(res), "provider-id")
+					})
+
+					// the machine set node controller sets the machine request label when it creates the nodes of the autoscaled machine sets
+					_, err := safe.StateUpdateWithConflicts(ctx, tc.State, omni.NewMachineSetNode(worker, omni.NewMachineSet("")).Metadata(),
+						func(res *omni.MachineSetNode) error {
+							res.Metadata().Labels().Set(omni.LabelMachineRequest, "autoscaled-workers-abcdef")
+
+							return nil
+						},
+					)
+					require.NoError(t, err)
+
+					// a user patch can't override the provider ID, the other kubelet arguments are kept
+					userPatch := `machine:
+  kubelet:
+    extraArgs:
+      provider-id: user://custom
+      v: "4"
+`
+					if talosVersion == "1.15.0" {
+						userPatch = `apiVersion: v1alpha1
+kind: KubeletConfig
+extraArgs:
+  provider-id: user://custom
+  v: "4"
+`
+					}
+
+					appendPatch(ctx, t, tc.State, worker, userPatch)
+
+					// the label is there before the first config is generated in production, here a config input is bumped to generate it again
+					for _, id := range []string{worker, controlPlane} {
+						_, err = safe.StateUpdateWithConflicts(ctx, tc.State, omni.NewClusterMachineConfigPatches(id).Metadata(),
+							func(res *omni.ClusterMachineConfigPatches) error {
+								res.Metadata().Annotations().Set("test", "regenerate")
+
+								return nil
+							},
+						)
+						require.NoError(t, err)
+					}
+
+					rtestutils.AssertResource(ctx, t, tc.State, worker, func(res *omni.ClusterMachineConfig, assertions *assert.Assertions) {
+						assertions.Equal([]string{"omni://autoscaled-workers-abcdef"}, kubeletArgs(res)["provider-id"])
+						assertions.Equal([]string{"4"}, kubeletArgs(res)["v"])
+					})
+
+					rtestutils.AssertResource(ctx, t, tc.State, controlPlane, func(res *omni.ClusterMachineConfig, assertions *assert.Assertions) {
+						assertions.NotContains(kubeletArgs(res), "provider-id")
+					})
+				},
+			)
+		})
+	}
+}
+
 func TestClusterMachineConfigKubernetesDisabled(t *testing.T) {
 	t.Parallel()
 

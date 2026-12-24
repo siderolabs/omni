@@ -1271,6 +1271,17 @@ func (s *OmniAPIAccessService) SetInsecureSkipTLSVerify(v bool) {
 	s.InsecureSkipTLSVerify = &v
 }
 
+func (s *OmniAPIAccessService) GetNodeAutoscalerImage() string {
+	if s == nil || s.NodeAutoscalerImage == nil {
+		return *new(string)
+	}
+	return *s.NodeAutoscalerImage
+}
+
+func (s *OmniAPIAccessService) SetNodeAutoscalerImage(v string) {
+	s.NodeAutoscalerImage = &v
+}
+
 func (s *Params) GetTrustedRootsFile() string {
 	if s == nil || s.TrustedRootsFile == nil {
 		return *new(string)

@@ -80,6 +80,10 @@ func NewWatchController(clientFactory ClientFactory) *WatchController {
 			FinalizerRemovalExtraOutputFunc: ctrl.finalizerRemoval,
 		},
 		qtransform.WithExtraMappedInput[*omni.LoadBalancerStatus](qtransform.MapperSameID[*omni.Cluster]()),
+		// a cluster with autoscaled machine sets allows the service account of the cluster autoscaler
+		qtransform.WithExtraMappedInput[*omni.MachineSet](
+			qtransform.MapExtractLabelValue[*omni.Cluster](omni.LabelCluster),
+		),
 		qtransform.WithExtraMappedDestroyReadyInput[*omni.ClusterServiceAccount](
 			qtransform.MapExtractLabelValue[*omni.Cluster](omni.LabelCluster),
 		),
@@ -154,10 +158,17 @@ func (ctrl *WatchController) transform(ctx context.Context, r controller.ReaderW
 
 	status.Metadata().Labels().Set(omni.LabelCluster, clusterID)
 
-	if !cluster.NewOmniAPIAccessPolicy(clusterRes).Active() {
+	policy, err := cluster.LoadOmniAPIAccessPolicy(ctx, r, clusterRes)
+	if err != nil {
+		return err
+	}
+
+	if !policy.Active() {
 		ctrl.stopWatcher(clusterID, logger)
 
-		done, err := destroyServiceAccounts(ctx, r, clusterID, func(*omni.ClusterServiceAccount) bool { return true })
+		var done bool
+
+		done, err = destroyServiceAccounts(ctx, r, clusterID, func(*omni.ClusterServiceAccount) bool { return true })
 		if err != nil {
 			return err
 		}

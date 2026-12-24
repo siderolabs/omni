@@ -137,6 +137,17 @@ func NewController(clientFactory ClientFactory, opts Options) *Controller {
 				return mapCluster(ctx, r, res.Metadata().ID())
 			}),
 		),
+		// a cluster with autoscaled machine sets allows the service account of the cluster autoscaler
+		qtransform.WithExtraMappedInput[*omni.MachineSet](
+			qtransform.MapperFuncFromTyped[*omni.MachineSet](func(ctx context.Context, _ *zap.Logger, r controller.QRuntime, res *omni.MachineSet) ([]resource.Pointer, error) {
+				clusterID, ok := res.Metadata().Labels().Get(omni.LabelCluster)
+				if !ok {
+					return nil, nil
+				}
+
+				return mapCluster(ctx, r, clusterID)
+			}),
+		),
 		// the other controllers keep finalizers on these resources, so the teardown takes several passes
 		//
 		// the identities and the role bindings are mapped by the name: the ones which were not created by the controller
@@ -183,7 +194,7 @@ func (ctrl *clusterServiceAccountController) transform(ctx context.Context, r co
 		return err
 	}
 
-	if err = policy.Check(spec.Namespace, spec.Roles); err != nil {
+	if err = policy.Check(spec.Namespace, spec.Name, spec.Roles); err != nil {
 		return ctrl.reject(ctx, r, clusterID, input, status, err.Error(), logger)
 	}
 
@@ -296,7 +307,7 @@ func (ctrl *clusterServiceAccountController) policy(ctx context.Context, r contr
 		return cluster.OmniAPIAccessPolicy{}, err
 	}
 
-	return cluster.NewOmniAPIAccessPolicy(clusterRes), nil
+	return cluster.LoadOmniAPIAccessPolicy(ctx, r, clusterRes)
 }
 
 // adoptKey makes the key in the Secret the current one, if the status doesn't know about it.

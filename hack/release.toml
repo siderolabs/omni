@@ -49,7 +49,8 @@ Omni writes the endpoint and the key to a Secret with the same name. Mount it as
 
 Turning the feature off removes all Omni access configured in the cluster: Omni revokes the keys, and all `ServiceAccount` \
 resources are deleted together with their CRD. Syncing a cluster template without the `omniAPIAccess` block does the same. \
-After you turn it back on, create the `ServiceAccount` resources again.
+After you turn it back on, create the `ServiceAccount` resources again. In a cluster with autoscaled machine sets the \
+resources stay, because the cluster autoscaler uses them too, but their keys are still revoked.
 
 Pods connect to the advertised API URL of Omni. If they can't reach it, set `services.omniAPIAccess.endpoint` in the Omni config.
 """

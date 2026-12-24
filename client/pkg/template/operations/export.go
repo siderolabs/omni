@@ -262,6 +262,19 @@ func transformMachineSetNodeToModel(machineSetNode *omni.MachineSetNode, kernelA
 	return machine, nil
 }
 
+func transformAutoscalingToModel(autoscaling *specs.MachineSetSpec_MachineAllocation_Autoscaling) *models.AutoscalingConfig {
+	config := &models.AutoscalingConfig{
+		Min: autoscaling.GetMinCount(),
+		Max: autoscaling.GetMaxCount(),
+	}
+
+	if unneeded := autoscaling.GetScaleDownUnneededTime(); unneeded != nil {
+		config.ScaleDownUnneededTime = unneeded.AsDuration()
+	}
+
+	return config
+}
+
 func transformMachineSetToModel(machineSet *omni.MachineSet, nodes []*omni.MachineSetNode, patches []*omni.ConfigPatch) (models.MachineSet, error) {
 	cluster, _ := machineSet.Metadata().Labels().Get(omni.LabelCluster)
 	_, isControlPlane := machineSet.Metadata().Labels().Get(omni.LabelControlPlaneRole)
@@ -300,6 +313,11 @@ func transformMachineSetToModel(machineSet *omni.MachineSet, nodes []*omni.Machi
 				Value:          allocationConfig.GetMachineCount(),
 				AllocationType: allocationConfig.GetAllocationType(),
 			},
+		}
+
+		if omni.IsAutoscaled(allocationConfig) {
+			machineAllocation.Size = models.Size{}
+			machineAllocation.Autoscaling = transformAutoscalingToModel(allocationConfig.GetAutoscaling())
 		}
 	} else {
 		machineIDs = xslices.Map(nodes, func(node *omni.MachineSetNode) models.MachineID {

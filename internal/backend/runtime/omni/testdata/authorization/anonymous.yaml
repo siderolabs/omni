@@ -113,6 +113,7 @@ resources:
       - MachineSetConfigStatuses.omni.sidero.dev # all calls unauthenticated
       - MachineSetDestroyStatuses.omni.sidero.dev # all calls unauthenticated
       - MachineSetNodes.omni.sidero.dev # all calls unauthenticated
+      - MachineSetScaleRequests.omni.sidero.dev # all calls unauthenticated
       - MachineSetStatuses.omni.sidero.dev # all calls unauthenticated
       - MachineSets.omni.sidero.dev # all calls unauthenticated
       - MachineStatusLabels.omni.sidero.dev # all calls unauthenticated

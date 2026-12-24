@@ -66,6 +66,7 @@ func (q *ChangeQuota) Use(op int) bool {
 type ReconciliationContext struct {
 	machineSet                *omni.MachineSet
 	cluster                   *omni.Cluster
+	scaleRequest              *omni.MachineSetScaleRequest
 	machineSetNodesMap        map[resource.ID]*omni.MachineSetNode
 	clusterMachinesMap        map[resource.ID]*omni.ClusterMachine
 	clusterMachineStatusesMap map[resource.ID]*omni.ClusterMachineStatus
@@ -101,6 +102,15 @@ func BuildReconciliationContext(ctx context.Context, r controller.Reader, machin
 	loadBalancerStatus, err := safe.ReaderGetByID[*omni.LoadBalancerStatus](ctx, r, clusterName)
 	if err != nil && !state.IsNotFoundError(err) {
 		return nil, err
+	}
+
+	var scaleRequest *omni.MachineSetScaleRequest
+
+	if omni.IsAutoscaled(omni.GetMachineAllocation(machineSet)) {
+		scaleRequest, err = safe.ReaderGetByID[*omni.MachineSetScaleRequest](ctx, r, machineSet.Metadata().ID())
+		if err != nil && !state.IsNotFoundError(err) {
+			return nil, err
+		}
 	}
 
 	query := state.WithLabelQuery(
@@ -140,7 +150,7 @@ func BuildReconciliationContext(ctx context.Context, r controller.Reader, machin
 		return nil, fmt.Errorf("failed to list machine statuses for the machine set %q: %w", machineSet.Metadata().ID(), err)
 	}
 
-	return NewReconciliationContext(
+	rc, err := NewReconciliationContext(
 		cluster,
 		machineSet,
 		loadBalancerStatus,
@@ -151,6 +161,13 @@ func BuildReconciliationContext(ctx context.Context, r controller.Reader, machin
 		toSlice(machinePendingUpdates),
 		toSlice(clusterMachineStatuses),
 	)
+	if err != nil {
+		return nil, err
+	}
+
+	rc.SetScaleRequest(scaleRequest)
+
+	return rc, nil
 }
 
 // NewReconciliationContext creates new state for machine set status controller reconciliation flow.
@@ -331,6 +348,16 @@ func (rc *ReconciliationContext) GetClusterName() string {
 // GetMachineSet reads the related machine set resource.
 func (rc *ReconciliationContext) GetMachineSet() *omni.MachineSet {
 	return rc.machineSet
+}
+
+// SetScaleRequest sets the cluster autoscaler scale request of an autoscaled machine set.
+func (rc *ReconciliationContext) SetScaleRequest(scaleRequest *omni.MachineSetScaleRequest) {
+	rc.scaleRequest = scaleRequest
+}
+
+// GetScaleRequest returns the cluster autoscaler scale request of an autoscaled machine set, nil if there is none.
+func (rc *ReconciliationContext) GetScaleRequest() *omni.MachineSetScaleRequest {
+	return rc.scaleRequest
 }
 
 // GetMachineSetNodes reads the related machine set nodes resources.

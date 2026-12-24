@@ -42,6 +42,7 @@ import TIcon from '@/components/Icon/TIcon.vue'
 import Tooltip from '@/components/Tooltip/Tooltip.vue'
 import { useClusterPermissions, usePermissions } from '@/methods/auth'
 import {
+  autoscalingRange,
   controlPlaneMachineSetId,
   defaultWorkersMachineSetId,
   machineSetTitle,
@@ -188,7 +189,17 @@ const requestedMachines = computed(() => {
   return machineSet.value?.spec?.machines?.requested || 0
 })
 
+const isAutoscaled = computed(
+  () =>
+    machineSet.value?.spec.machine_allocation?.allocation_type ===
+    MachineSetSpecMachineAllocationType.Auto,
+)
+
 const machineClassMachineCount = computed(() => {
+  if (isAutoscaled.value) {
+    return `Autoscaled: ${autoscalingRange(machineSet.value?.spec.machine_allocation?.autoscaling)}`
+  }
+
   if (
     machineSet.value?.spec.machine_allocation?.allocation_type ===
     MachineSetSpecMachineAllocationType.Unlimited
@@ -265,15 +276,19 @@ function isMachineSetScalable(
 
       <Tooltip
         v-if="isMachineSetScalable(machineSet)"
-        :disabled="canManageClusterFeatures"
-        description="You do not have permission to update cluster configuration."
+        :disabled="canManageClusterFeatures && !isAutoscaled"
+        :description="
+          isAutoscaled
+            ? 'This machine set is scaled by the cluster autoscaler.'
+            : 'You do not have permission to update cluster configuration.'
+        "
       >
         <TButton
           size="sm"
           class="max-w-full justify-self-start overflow-hidden text-xs"
           variant="primary"
           icon="edit"
-          :disabled="!canManageClusterFeatures"
+          :disabled="!canManageClusterFeatures || isAutoscaled"
           @click="scaleMachinesModalOpen = true"
         >
           Machine Class: {{ machineSet.spec.machine_allocation.name }} ({{
@@ -335,7 +350,7 @@ function isMachineSetScalable(
   </AccordionItem>
 
   <ScaleMachinesModal
-    v-if="isMachineSetScalable(machineSet)"
+    v-if="isMachineSetScalable(machineSet) && !isAutoscaled"
     v-model:open="scaleMachinesModalOpen"
     :machine-set="machineSet"
   />

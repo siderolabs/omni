@@ -95,6 +95,17 @@ func machineSetValidationOptions(st state.State, etcdBackupStoreFactory store.Fa
 
 		allocationConfig := omni.GetMachineAllocation(res)
 
+		if res.Metadata().Phase() == resource.PhaseRunning {
+			if err := validateMachineSetAutoscaling(ctx, st, isControlPlane, allocationConfig); err != nil {
+				return err
+			}
+
+			// the cluster autoscaler runs in the cluster, and scales the machine set by its Kubernetes nodes
+			if omni.IsAutoscaled(allocationConfig) && !omni.ResolveKubernetes(cluster, res, nil) {
+				return errors.New("auto allocation type is not supported for a machine set without Kubernetes")
+			}
+		}
+
 		if allocationConfig != nil {
 			if allocationConfig.Name == "" {
 				return errors.New("machine allocation source name is not set")
@@ -136,6 +147,21 @@ func machineSetValidationOptions(st state.State, etcdBackupStoreFactory store.Fa
 			mgmtModeSwitchedToMachineClass := oldAllocationConfig == nil && newAllocationConfig != nil
 			mgmtModeSwitchedToManual := oldAllocationConfig != nil && newAllocationConfig == nil
 			mgmtModeChanged := mgmtModeSwitchedToMachineClass || mgmtModeSwitchedToManual
+
+			// the nodes of the autoscaled machine sets get the machine request ID as the Kubernetes provider ID when they are created,
+			// it can't be added to a node which has already registered, so the existing nodes would never match the cluster autoscaler instances
+			switchedToAutoscaling := !omni.IsAutoscaled(oldAllocationConfig) && omni.IsAutoscaled(newAllocationConfig)
+
+			if switchedToAutoscaling {
+				machineSetNodeList, err := safe.StateListAll[*omni.MachineSetNode](ctx, st, state.WithLabelQuery(resource.LabelEqual(omni.LabelMachineSet, res.Metadata().ID())))
+				if err != nil {
+					return fmt.Errorf("error getting machine set nodes: %w", err)
+				}
+
+				if machineSetNodeList.Len() > 0 {
+					return errors.New("machine set is not empty, switching it to the auto allocation type is not allowed")
+				}
+			}
 
 			if mgmtModeChanged {
 				machineSetNodeList, err := safe.StateListAll[*omni.MachineSetNode](ctx, st, state.WithLabelQuery(resource.LabelEqual(omni.LabelMachineSet, res.Metadata().ID())))
@@ -326,6 +352,68 @@ func validateBootstrapSnapshot(snapshot string) error {
 
 	if !fs.ValidPath(snapshot) {
 		return errors.New("bootstrap snapshot must be a relative path without parent-directory references")
+	}
+
+	return nil
+}
+
+// validateMachineSetAutoscaling validates the Auto machine allocation type and its autoscaling bounds.
+func validateMachineSetAutoscaling(ctx context.Context, st state.State, isControlPlane bool, allocationConfig *specs.MachineSetSpec_MachineAllocation) error {
+	if allocationConfig == nil {
+		return nil
+	}
+
+	autoscaling := allocationConfig.Autoscaling
+
+	if allocationConfig.AllocationType != specs.MachineSetSpec_MachineAllocation_Auto {
+		if autoscaling != nil {
+			return errors.New("autoscaling can be set only if auto allocation type is used")
+		}
+
+		return nil
+	}
+
+	if isControlPlane {
+		return errors.New("auto allocation type is not supported for the control plane machine set")
+	}
+
+	if autoscaling == nil {
+		return errors.New("autoscaling bounds must be set if auto allocation type is used")
+	}
+
+	if autoscaling.MinCount < 0 {
+		return errors.New("autoscaling min count must not be negative")
+	}
+
+	if autoscaling.MaxCount <= 0 {
+		return errors.New("autoscaling max count must be greater than zero")
+	}
+
+	if autoscaling.MinCount > autoscaling.MaxCount {
+		return fmt.Errorf("autoscaling min count %d is greater than max count %d", autoscaling.MinCount, autoscaling.MaxCount)
+	}
+
+	if unneeded := autoscaling.GetScaleDownUnneededTime(); unneeded != nil {
+		if err := unneeded.CheckValid(); err != nil {
+			return fmt.Errorf("autoscaling scale down unneeded time is invalid: %w", err)
+		}
+
+		if unneeded.AsDuration() <= 0 {
+			return errors.New("autoscaling scale down unneeded time must be positive")
+		}
+	}
+
+	mc, err := safe.ReaderGetByID[*omni.MachineClass](ctx, st, allocationConfig.Name)
+	if err != nil {
+		if state.IsNotFoundError(err) {
+			return fmt.Errorf("machine class with name %q doesn't exist", allocationConfig.Name)
+		}
+
+		return err
+	}
+
+	if mc.TypedSpec().Value.AutoProvision == nil {
+		return fmt.Errorf("machine class %q is not using autoprovision, so auto machine set allocation is not supported", allocationConfig.Name)
 	}
 
 	return nil

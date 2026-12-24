@@ -33,16 +33,21 @@ type OmniAPIAccessPolicy struct {
 }
 
 type omniAPIAccessRule struct {
+	// name is the only service account the rule allows, any name is allowed if it is empty.
+	name       string
 	namespaces []string
 	roles      []string
 }
 
-// NewOmniAPIAccessPolicy returns the policy of the cluster, it comes from the OmniAPIAccess cluster feature.
-func NewOmniAPIAccessPolicy(cluster *omni.Cluster) OmniAPIAccessPolicy {
+// LoadOmniAPIAccessPolicy returns the policy of the cluster.
+//
+// The policy comes from the OmniAPIAccess cluster feature. A cluster with autoscaled machine sets also allows
+// the service account of the cluster autoscaler Omni deploys, even if the feature is off.
+func LoadOmniAPIAccessPolicy(ctx context.Context, r controller.Reader, cluster *omni.Cluster) (OmniAPIAccessPolicy, error) {
 	var policy OmniAPIAccessPolicy
 
 	if cluster.Metadata().Phase() == resource.PhaseTearingDown {
-		return policy
+		return policy, nil
 	}
 
 	if access := cluster.TypedSpec().Value.GetFeatures().GetOmniApiAccess(); access.GetEnabled() {
@@ -52,7 +57,20 @@ func NewOmniAPIAccessPolicy(cluster *omni.Cluster) OmniAPIAccessPolicy {
 		})
 	}
 
-	return policy
+	autoscaled, err := HasAutoscaledMachineSets(ctx, r, cluster.Metadata().ID())
+	if err != nil {
+		return policy, err
+	}
+
+	if autoscaled {
+		policy.rules = append(policy.rules, omniAPIAccessRule{
+			name:       ClusterAutoscalerServiceAccountName,
+			namespaces: []string{clusterAutoscalerNamespace},
+			roles:      []string{authz.ClusterAutoscaler.Name},
+		})
+	}
+
+	return policy, nil
 }
 
 // Active reports whether any service account may be requested.
@@ -60,8 +78,8 @@ func (p OmniAPIAccessPolicy) Active() bool {
 	return len(p.rules) > 0
 }
 
-// Check returns an error if the service account with the roles may not be requested in the namespace.
-func (p OmniAPIAccessPolicy) Check(namespace string, roles []string) error {
+// Check returns an error if the service account with the name and the roles may not be requested in the namespace.
+func (p OmniAPIAccessPolicy) Check(namespace, name string, roles []string) error {
 	if len(roles) == 0 {
 		return fmt.Errorf("no roles requested")
 	}
@@ -72,7 +90,7 @@ func (p OmniAPIAccessPolicy) Check(namespace string, roles []string) error {
 	}
 
 	for _, role := range roles {
-		// the cluster feature is validated, but the list may change in a new version
+		// the cluster feature is validated, but the rule of the cluster autoscaler isn't, and the list may change in a new version
 		if !slices.Contains(allowedRoles, role) {
 			return fmt.Errorf("role %q can't be given to the cluster service accounts", role)
 		}
@@ -81,7 +99,7 @@ func (p OmniAPIAccessPolicy) Check(namespace string, roles []string) error {
 	namespaceAllowed := false
 
 	for _, rule := range p.rules {
-		if !slices.Contains(rule.namespaces, namespace) {
+		if !slices.Contains(rule.namespaces, namespace) || (rule.name != "" && rule.name != name) {
 			continue
 		}
 
@@ -127,16 +145,24 @@ func NewOmniAPIAccessController() *OmniAPIAccessController {
 			},
 			TransformFunc: ctrl.transform,
 		},
+		qtransform.WithExtraMappedInput[*omni.MachineSet](
+			qtransform.MapExtractLabelValue[*omni.Cluster](omni.LabelCluster),
+		),
 		qtransform.WithOutputKind(controller.OutputShared),
 	)
 
 	return ctrl
 }
 
-func (ctrl *OmniAPIAccessController) transform(_ context.Context, _ controller.Reader, _ *zap.Logger,
+func (ctrl *OmniAPIAccessController) transform(ctx context.Context, r controller.Reader, _ *zap.Logger,
 	cluster *omni.Cluster, kubernetesManifestGroup *omni.KubernetesManifestGroup,
 ) error {
-	if !NewOmniAPIAccessPolicy(cluster).Active() {
+	policy, err := LoadOmniAPIAccessPolicy(ctx, r, cluster)
+	if err != nil {
+		return err
+	}
+
+	if !policy.Active() {
 		return xerrors.NewTaggedf[qtransform.DestroyOutputTag]("the cluster %q has no Omni API access", cluster.Metadata().ID())
 	}
 

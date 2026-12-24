@@ -103,6 +103,11 @@ var Subjects = []Subject{
 		Description: "The user has the role None. A role binding matches the user by name and grants the built-in role cluster-manager on cluster-a.",
 	},
 	{
+		Name: "binding-cluster-autoscaler-a", role: role.None,
+		Description: "The user has the role None. A role binding matches the user by name and grants the built-in role cluster-autoscaler on cluster-a, " +
+			"the way Omni binds the service account of the cluster autoscaler it deploys.",
+	},
+	{
 		Name: "binding-fleet-viewer", role: role.None, labels: map[string]string{"team": "fleet"},
 		Description: "The user has the role None. A global role binding matches the Identity label team=fleet and grants the role custom:fleet-viewer. " +
 			"The user can read machines and exposed services and access the Kubernetes API with the group viewers.",
@@ -161,6 +166,13 @@ func rolesAndBindings(t *testing.T) []resource.Resource {
 		Scope:    &specs.RoleBindingSpec_Scope{Clusters: []string{ClusterA}},
 	}
 
+	clusterAutoscalerOnA := authres.NewRoleBinding("cluster-autoscaler-a")
+	clusterAutoscalerOnA.TypedSpec().Value = &specs.RoleBindingSpec{
+		Role:     authz.ClusterAutoscaler.Name,
+		Subjects: []*specs.RoleBindingSpec_Subject{{User: "binding-cluster-autoscaler-a@example.org"}},
+		Scope:    &specs.RoleBindingSpec_Scope{Clusters: []string{ClusterA}},
+	}
+
 	fleetViewerBinding := authres.NewRoleBinding("fleet-viewers")
 	fleetViewerBinding.TypedSpec().Value = &specs.RoleBindingSpec{
 		Role:     fleetViewer.Metadata().ID(),
@@ -168,11 +180,11 @@ func rolesAndBindings(t *testing.T) []resource.Resource {
 		Scope:    &specs.RoleBindingSpec_Scope{Global: true},
 	}
 
-	for _, binding := range []*authres.RoleBinding{clusterManagerOnA, fleetViewerBinding} {
+	for _, binding := range []*authres.RoleBinding{clusterManagerOnA, clusterAutoscalerOnA, fleetViewerBinding} {
 		require.NoError(t, authz.ValidateRoleBinding(binding.Metadata().ID(), binding.TypedSpec().Value))
 	}
 
-	return []resource.Resource{fleetViewer, clusterManagerOnA, fleetViewerBinding}
+	return []resource.Resource{fleetViewer, clusterManagerOnA, clusterAutoscalerOnA, fleetViewerBinding}
 }
 
 // Keys are the public keys of the subjects, using the name of the subject as the key.

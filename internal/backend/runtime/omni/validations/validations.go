@@ -32,6 +32,7 @@ func Options(st state.State, etcdBackupStoreFactory store.Factory, cfg *config.P
 		ownAccessValidationOptions(st),
 		machineSetNodeValidationOptions(st),
 		machineSetValidationOptions(st, etcdBackupStoreFactory),
+		machineSetScaleRequestValidationOptions(st),
 		machineClassValidationOptions(st),
 		identityValidationOptions(cfg.Auth.Saml),
 		accountLimitsValidationOptions(st, cfg.Auth.Limits),

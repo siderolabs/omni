@@ -282,6 +282,7 @@ resources:
       - KubernetesHealthChecks.omni.sidero.dev # in a cluster: all calls allowed. no cluster: all calls denied
       - KubernetesManifestGroups.omni.sidero.dev # in a cluster: all calls allowed. no cluster: all calls denied
       - MachineSetNodes.omni.sidero.dev # in a cluster: all calls allowed. no cluster: all calls denied
+      - MachineSetScaleRequests.omni.sidero.dev # in a cluster: all calls allowed. no cluster: all calls denied
       - MachineSets.omni.sidero.dev # in a cluster: all calls allowed. no cluster: all calls denied
       - NodeForceDestroyRequests.omni.sidero.dev # in a cluster: all calls allowed. no cluster: all calls denied
     cases:

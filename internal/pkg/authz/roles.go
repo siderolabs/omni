@@ -44,7 +44,7 @@ var (
 		Name:        "cluster-manager",
 		Description: "Create, change and delete clusters, and operate the machines in them, also through the Talos API.",
 		Rules: []Rule{
-			{Groups: []ResourceGroup{Clusters}, Verbs: AllVerbs},
+			{Groups: []ResourceGroup{Clusters, Autoscaling}, Verbs: AllVerbs},
 			{Groups: []ResourceGroup{Machines}, Verbs: Read},
 			{Groups: []ResourceGroup{Talos}, Verbs: Read | Update},
 			{Operations: []Operation{ClusterDiagnostics}},
@@ -110,6 +110,16 @@ var (
 		},
 	}
 
+	// ClusterAutoscaler is the role of the cluster autoscaler which Omni deploys to a cluster.
+	ClusterAutoscaler = &Role{
+		Name:        "cluster-autoscaler",
+		Description: "Read clusters and the machines in them, and request scaling of the autoscaled machine sets.",
+		Rules: []Rule{
+			{Groups: []ResourceGroup{Clusters, Machines}, Verbs: Read},
+			{Groups: []ResourceGroup{Autoscaling}, Verbs: Read | Create | Update},
+		},
+	}
+
 	AccessManager = &Role{
 		Name:        "access-manager",
 		Description: "Manage users, service accounts and their access, the infra providers and the credentials Omni stores.",
@@ -128,7 +138,7 @@ var (
 		Name:        "reader",
 		Description: "Read clusters, machines, their settings, join tokens and the infra providers, and use the services exposed through the workload proxy.",
 		Rules: []Rule{
-			{Groups: []ResourceGroup{Clusters, ExposedServices, Machines, MachineManagement, Talos, Providers}, Verbs: Read},
+			{Groups: []ResourceGroup{Clusters, ExposedServices, Machines, MachineManagement, Talos, Providers, Autoscaling}, Verbs: Read},
 		},
 	}
 
@@ -136,7 +146,7 @@ var (
 		Name:        "auditor",
 		Description: "Read everything a reader can read, and the audit log.",
 		Rules: []Rule{
-			{Groups: []ResourceGroup{Clusters, ExposedServices, Machines, MachineManagement, Talos, Providers}, Verbs: Read},
+			{Groups: []ResourceGroup{Clusters, ExposedServices, Machines, MachineManagement, Talos, Providers, Autoscaling}, Verbs: Read},
 			{Operations: []Operation{AuditLog}},
 		},
 	}
@@ -145,7 +155,7 @@ var (
 		Name:        "operator",
 		Description: "Manage clusters and machines, with full access to the Kubernetes API of the clusters.",
 		Rules: []Rule{
-			{Groups: []ResourceGroup{Clusters, Machines, MachineManagement}, Verbs: AllVerbs},
+			{Groups: []ResourceGroup{Clusters, Machines, MachineManagement, Autoscaling}, Verbs: AllVerbs},
 			{Groups: []ResourceGroup{Talos}, Verbs: Read | Update},
 			{Groups: []ResourceGroup{ExposedServices, Providers}, Verbs: Read},
 			{Operations: []Operation{ClusterDiagnostics, MachineMaintenance}},
@@ -158,7 +168,7 @@ var (
 		Description: "Do everything an operator can do, read the audit log, manage users, service accounts and their access, " +
 			"the infra providers and the credentials Omni stores, and get break-glass configs.",
 		Rules: []Rule{
-			{Groups: []ResourceGroup{Clusters, Machines, MachineManagement, Providers, AccessControl, Credentials}, Verbs: AllVerbs},
+			{Groups: []ResourceGroup{Clusters, Machines, MachineManagement, Providers, AccessControl, Credentials, Autoscaling}, Verbs: AllVerbs},
 			{Groups: []ResourceGroup{Talos}, Verbs: Read | Update},
 			{Groups: []ResourceGroup{ExposedServices}, Verbs: Read},
 			{Operations: []Operation{AuditLog, BreakGlass, ClusterDiagnostics, MachineMaintenance}},
@@ -172,7 +182,7 @@ func Roles() []*Role {
 	return []*Role{
 		Reader, Auditor, Operator, Admin,
 		ClusterViewer, ClusterManager, KubernetesUser, WorkloadProxyUser, MachineViewer, MachineManager,
-		TalosUpgrader, KubernetesUpgrader, AuditLogViewer, AccessManager,
+		TalosUpgrader, KubernetesUpgrader, AuditLogViewer, AccessManager, ClusterAutoscaler,
 	}
 }
 
@@ -237,5 +247,5 @@ func PresetRole(preset Preset) *Role {
 // or full control of the cluster, are left out: kubernetes-user gives access to the Kubernetes API, and cluster-manager
 // can apply any Kubernetes manifest and machine config, and change the OmniAPIAccess feature which limits the service accounts.
 func ClusterServiceAccountRoles() []*Role {
-	return []*Role{ClusterViewer, TalosUpgrader, KubernetesUpgrader}
+	return []*Role{ClusterViewer, TalosUpgrader, KubernetesUpgrader, ClusterAutoscaler}
 }

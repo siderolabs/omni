@@ -1,0 +1,26 @@
+kind: Cluster
+name: autoscaled-cluster
+kubernetes:
+  version: v1.35.1
+talos:
+  version: v1.12.0
+features:
+  omniAPIAccess:
+    enabled: true
+    allowedNamespaces:
+      - monitoring
+    allowedRoles:
+      - cluster-viewer
+---
+kind: ControlPlane
+machineClass:
+  name: control-planes
+  size: 3
+---
+kind: Workers
+machineClass:
+  name: workers
+  autoscaling:
+    min: 1
+    max: 5
+    scaleDownUnneededTime: 5m

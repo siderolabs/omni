@@ -156,6 +156,7 @@ export enum MachineSetSpecMachineClassType {
 export enum MachineSetSpecMachineAllocationType {
   Static = 0,
   Unlimited = 1,
+  Auto = 2,
 }
 
 export enum TalosUpgradeStatusSpecPhase {
@@ -754,10 +755,17 @@ export type MachineSetSpecMachineClass = {
   allocation_type?: MachineSetSpecMachineClassType
 }
 
+export type MachineSetSpecMachineAllocationAutoscaling = {
+  min_count?: number
+  max_count?: number
+  scale_down_unneeded_time?: GoogleProtobufDuration.Duration
+}
+
 export type MachineSetSpecMachineAllocation = {
   name?: string
   machine_count?: number
   allocation_type?: MachineSetSpecMachineAllocationType
+  autoscaling?: MachineSetSpecMachineAllocationAutoscaling
 }
 
 export type MachineSetSpecBootstrapSpec = {
@@ -807,6 +815,11 @@ export type MachineSetStatusSpec = {
   locked_updates?: number
   kubernetes_enabled?: boolean
   etcd_enabled?: boolean
+}
+
+export type MachineSetScaleRequestSpec = {
+  target_count?: number
+  delete_request_ids?: string[]
 }
 
 export type ClusterServiceAccountSpec = {

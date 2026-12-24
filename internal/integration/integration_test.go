@@ -236,6 +236,7 @@ func TestIntegration(t *testing.T) {
 		t.Run("ScaleUpAndDown", testScaleUpAndDown(testOptions))
 		t.Run("ScaleUpAndDownMachineClassBasedMachineSets", testScaleUpAndDownMachineClassBasedMachineSets(testOptions))
 		t.Run("ScaleUpAndDownAutoProvisionMachineSets", testScaleUpAndDownAutoProvisionMachineSets(testOptions))
+		t.Run("ClusterAutoscaler", testClusterAutoscaler(testOptions))
 		t.Run("RollingUpdateParallelism", testRollingUpdateParallelism(testOptions))
 		t.Run("ReplaceControlPlanes", testReplaceControlPlanes(testOptions))
 		t.Run("ConfigPatching", testConfigPatching(testOptions))

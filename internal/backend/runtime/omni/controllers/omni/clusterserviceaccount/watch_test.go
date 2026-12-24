@@ -367,3 +367,60 @@ func TestWatcherBroken(t *testing.T) {
 
 	assert.True(t, clusterserviceaccount.WatcherBroken(client, time.Second, false, 0), "the client is closed")
 }
+
+// TestWatchAutoscaledCluster checks that the service accounts are watched for the cluster autoscaler, even when the feature is off.
+func TestWatchAutoscaledCluster(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+
+	cluster := &fakeCluster{
+		clientset: k8sfake.NewClientset(),
+		dynamic: dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(),
+			map[schema.GroupVersionResource]string{clusterserviceaccount.ServiceAccountGVR: "ServiceAccountList"},
+			serviceAccountCR("kube-system", "omni-cluster-autoscaler", "1", "cluster-autoscaler"),
+		),
+		closed: make(chan struct{}),
+	}
+
+	testutils.WithRuntime(ctx, t, testutils.TestOptions{}, func(_ context.Context, testContext testutils.TestContext) {
+		factory := newFakeClientFactory(cluster)
+
+		require.NoError(t, testContext.Runtime.RegisterQController(clusterserviceaccount.NewWatchController(factory)))
+		require.NoError(t, testContext.Runtime.RegisterQController(clusterserviceaccount.NewController(factory, clusterserviceaccount.Options{Endpoint: endpoint})))
+	}, func(ctx context.Context, testContext testutils.TestContext) {
+		const clusterID = "talos-default"
+
+		st := testContext.State
+
+		lbStatus := omni.NewLoadBalancerStatus(clusterID)
+		lbStatus.TypedSpec().Value.Healthy = true
+
+		require.NoError(t, st.Create(ctx, lbStatus))
+		require.NoError(t, st.Create(ctx, omni.NewCluster(clusterID)))
+
+		machineSet := omni.NewMachineSet(omni.WorkersResourceID(clusterID))
+		machineSet.Metadata().Labels().Set(omni.LabelCluster, clusterID)
+		machineSet.Metadata().Labels().Set(omni.LabelWorkerRole, "")
+		machineSet.TypedSpec().Value.MachineAllocation = &specs.MachineSetSpec_MachineAllocation{
+			Name:           "auto",
+			AllocationType: specs.MachineSetSpec_MachineAllocation_Auto,
+			Autoscaling:    &specs.MachineSetSpec_MachineAllocation_Autoscaling{MinCount: 1, MaxCount: 3},
+		}
+
+		require.NoError(t, st.Create(ctx, machineSet))
+
+		id := clusterserviceaccount.ID(clusterID, "kube-system", "omni-cluster-autoscaler")
+
+		rtestutils.AssertResources(ctx, t, st, []string{id}, func(res *omni.ClusterServiceAccountStatus, assertion *assert.Assertions) {
+			assertion.Empty(res.TypedSpec().Value.Error)
+			assertion.NotEmpty(res.TypedSpec().Value.PublicKeyId)
+		})
+
+		rtestutils.Destroy[*omni.MachineSet](ctx, t, st, []string{machineSet.Metadata().ID()})
+
+		rtestutils.AssertNoResource[*omni.ClusterServiceAccount](ctx, t, st, id)
+		rtestutils.AssertNoResource[*omni.ClusterServiceAccountWatchStatus](ctx, t, st, clusterID)
+	})
+}

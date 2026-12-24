@@ -370,6 +370,14 @@ func reconcileClusterMachineConfig(
 		registries: registries,
 	}
 
+	// the cluster autoscaler matches the nodes to the machine requests by the provider ID,
+	// it is set only for the machine set nodes of the autoscaled machine sets.
+	// The label is set when the machine set node is created and never changes, the same as the cluster machine,
+	// so the machine set node is not one of the config inputs below
+	if machineRequestID, ok := machineSetNode.Metadata().Labels().Get(omni.LabelMachineRequest); ok && machineRequestID != "" {
+		helper.kubeletProviderID = omni.AutoscalerProviderIDPrefix + machineRequestID
+	}
+
 	configGenOptions := make([]generate.Option, 0, len(registryMirrors))
 
 	for _, registryMirror := range registryMirrors {
@@ -444,8 +452,52 @@ func grubUseUKICmdline(cfg config.Provider, versionContract *config.VersionContr
 	return cfg.Machine().Install().GrubUseUKICmdline()
 }
 
+// kubeletProviderIDPatch returns the patch which sets the Kubernetes node provider ID in the kubelet arguments.
+//
+// The configs generated with the multi-document Kubernetes config contract keep the kubelet settings in the KubeletConfig document.
+func kubeletProviderIDPatch(configVersion, providerID string) (string, error) {
+	versionContract, err := config.ParseContractFromVersion(configVersion)
+	if err != nil {
+		return "", fmt.Errorf("failed to parse the config version contract: %w", err)
+	}
+
+	if versionContract.MultidocKubernetesConfigSupported() {
+		return fmt.Sprintf(`apiVersion: v1alpha1
+kind: KubeletConfig
+extraArgs:
+  provider-id: %q
+`, providerID), nil
+	}
+
+	return fmt.Sprintf(`machine:
+  kubelet:
+    extraArgs:
+      provider-id: %q
+`, providerID), nil
+}
+
+// addKubeletProviderIDPatch adds the patch which sets the Kubernetes node provider ID of a machine in an autoscaled machine set.
+//
+// It is the highest priority patch: the provider ID is the only link between the Kubernetes node and its machine request,
+// so with a provider ID from a user patch the cluster autoscaler can't remove the right machine.
+func (helper clusterMachineConfigControllerHelper) addKubeletProviderIDPatch(patchList []string, clusterMachine *omni.ClusterMachine, configVersion string) ([]string, error) {
+	if helper.kubeletProviderID == "" || !omni.RunsKubernetes(clusterMachine) {
+		return patchList, nil
+	}
+
+	providerIDPatch, err := kubeletProviderIDPatch(configVersion, helper.kubeletProviderID)
+	if err != nil {
+		return nil, err
+	}
+
+	return append(patchList, providerIDPatch), nil
+}
+
 type clusterMachineConfigControllerHelper struct {
 	registries omnicfg.Registries
+
+	// kubeletProviderID is the Kubernetes node provider ID of a machine in an autoscaled machine set.
+	kubeletProviderID string
 }
 
 // supportsMultidoc reports whether all the given Talos versions support multi-document configs. Empty versions are not known yet and are skipped.
@@ -680,6 +732,10 @@ func (helper clusterMachineConfigControllerHelper) generateConfig(clusterMachine
 
 	if authPatch != "" {
 		patchList = append(patchList, authPatch)
+	}
+
+	if patchList, err = helper.addKubeletProviderIDPatch(patchList, clusterMachine, configVersion); err != nil {
+		return nil, err
 	}
 
 	patches, err := configpatcher.LoadPatches(patchList)

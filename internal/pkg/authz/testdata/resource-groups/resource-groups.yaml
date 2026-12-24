@@ -42,6 +42,10 @@ groups:
           verbs: read
         - type: Users.omni.sidero.dev
           verbs: read
+    autoscaling:
+        - type: MachineSetScaleRequests.omni.sidero.dev
+          verbs: read, create, update and destroy
+          cluster: by label
     clusters:
         - type: ClusterBootstrapStatuses.omni.sidero.dev
           verbs: read
@@ -375,6 +379,7 @@ roles:
     admin:
         verbs:
             access-control: read, create, update and destroy
+            autoscaling: read, create, update and destroy
             clusters: read, create, update and destroy
             credentials: read, create, update and destroy
             exposed-services: read
@@ -397,6 +402,7 @@ roles:
             - audit-log
     auditor:
         verbs:
+            autoscaling: read
             clusters: read
             exposed-services: read
             machine-management: read
@@ -405,8 +411,14 @@ roles:
             talos: read
         operations:
             - audit-log
+    cluster-autoscaler:
+        verbs:
+            autoscaling: read, create and update
+            clusters: read
+            machines: read
     cluster-manager:
         verbs:
+            autoscaling: read, create, update and destroy
             clusters: read, create, update and destroy
             machines: read
             talos: read and update
@@ -441,6 +453,7 @@ roles:
             providers: read
     operator:
         verbs:
+            autoscaling: read, create, update and destroy
             clusters: read, create, update and destroy
             exposed-services: read
             machine-management: read, create, update and destroy
@@ -457,6 +470,7 @@ roles:
             - system:masters
     reader:
         verbs:
+            autoscaling: read
             clusters: read
             exposed-services: read
             machine-management: read

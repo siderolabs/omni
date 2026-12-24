@@ -542,3 +542,54 @@ func TestClusterTalosCAPostQuantumPreferenceValidation(t *testing.T) {
 		require.NoError(t, err)
 	})
 }
+
+// TestMachineSetAutoscalingWithoutKubernetes checks that a machine set can be autoscaled only if its machines run Kubernetes.
+func TestMachineSetAutoscalingWithoutKubernetes(t *testing.T) {
+	t.Parallel()
+
+	ctx, st := newKubernetesFeatureState(t)
+
+	require.NoError(t, st.Create(ctx, newFeatureCluster("k8s", "1.15.0", featureUnset)))
+	require.NoError(t, st.Create(ctx, newFeatureCluster("no-k8s", "1.15.0", featureDisabled)))
+
+	machineClass := omnires.NewMachineClass("auto-provisioned")
+	machineClass.TypedSpec().Value.AutoProvision = &specs.MachineClassSpec_Provision{ProviderId: "test"}
+	require.NoError(t, st.Create(ctx, machineClass))
+
+	allocation := func(allocationType specs.MachineSetSpec_MachineAllocation_Type) *specs.MachineSetSpec_MachineAllocation {
+		res := &specs.MachineSetSpec_MachineAllocation{Name: "auto-provisioned", AllocationType: allocationType}
+
+		if allocationType == specs.MachineSetSpec_MachineAllocation_Auto {
+			res.Autoscaling = &specs.MachineSetSpec_MachineAllocation_Autoscaling{MinCount: 1, MaxCount: 3}
+		}
+
+		return res
+	}
+
+	const errContains = "auto allocation type is not supported for a machine set without Kubernetes"
+
+	workers := newFeatureMachineSet("k8s", "k8s-workers", false, featureUnset)
+	workers.TypedSpec().Value.MachineAllocation = allocation(specs.MachineSetSpec_MachineAllocation_Auto)
+	require.NoError(t, st.Create(ctx, workers))
+
+	// Kubernetes is disabled only for the machine set
+	talosOnly := newFeatureMachineSet("k8s", "k8s-talos-only", false, featureDisabled)
+	talosOnly.TypedSpec().Value.MachineAllocation = allocation(specs.MachineSetSpec_MachineAllocation_Auto)
+	assertValidationError(t, st.Create(ctx, talosOnly), errContains)
+
+	// Kubernetes is disabled for the whole cluster
+	workers = newFeatureMachineSet("no-k8s", "no-k8s-workers", false, featureUnset)
+	workers.TypedSpec().Value.MachineAllocation = allocation(specs.MachineSetSpec_MachineAllocation_Auto)
+	assertValidationError(t, st.Create(ctx, workers), errContains)
+
+	// an existing machine set can't be switched to it either
+	workers.TypedSpec().Value.MachineAllocation = allocation(specs.MachineSetSpec_MachineAllocation_Static)
+	require.NoError(t, st.Create(ctx, workers))
+
+	_, err := safe.StateUpdateWithConflicts(ctx, st, workers.Metadata(), func(res *omnires.MachineSet) error {
+		res.TypedSpec().Value.MachineAllocation = allocation(specs.MachineSetSpec_MachineAllocation_Auto)
+
+		return nil
+	})
+	assertValidationError(t, err, errContains)
+}

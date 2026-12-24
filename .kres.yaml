@@ -548,6 +548,29 @@ spec:
           skipArtifactDownload: true
         environmentOverride:
           INTEGRATION_TEST_ARGS: "--test.run TestIntegration/Suites/(CleanState|ScaleUpAndDown|ScaleUpAndDownMachineClassBasedMachineSets|RollingUpdateParallelism)$"
+      - name: e2e-autoscaler
+        needsOverride:
+          [
+            integration-talemu,
+            integration-qemu,
+            e2e-qemu,
+            e2e-talemu,
+            e2e-talemu-enterprise,
+            e2e-auth0,
+            e2e-saml,
+            e2e-helm,
+          ]
+        crons:
+          - "30 1 * * *"
+        runnerGroup: large
+        triggerLabels:
+          - integration/e2e
+          - integration/e2e-autoscaler
+        artifacts:
+          skipArtifactDownload: true
+        environmentOverride:
+          TEST_CLASS: integration-proxmox # the cluster autoscaler needs an infra provider which creates real machines
+          INTEGRATION_TEST_ARGS: "--test.run TestIntegration/Suites/ClusterAutoscaler$"
       - name: e2e-forced-removal
         needsOverride:
           [
