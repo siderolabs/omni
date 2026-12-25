@@ -90,6 +90,9 @@ resources:
       - ClusterMetrics.omni.sidero.dev # reads allowed, writes denied
       - ClusterSecretsRotationStatuses.omni.sidero.dev # reads allowed, writes denied
       - ClusterSecretsStatuses.omni.sidero.dev # reads allowed, writes denied
+      - ClusterServiceAccountStatuses.omni.sidero.dev # reads allowed, writes denied
+      - ClusterServiceAccountWatchStatuses.omni.sidero.dev # reads allowed, writes denied
+      - ClusterServiceAccounts.omni.sidero.dev # reads allowed, writes denied
       - ClusterStatusMetrics.omni.sidero.dev # reads allowed, writes denied
       - ClusterStatuses.omni.sidero.dev # reads allowed, writes denied
       - ClusterTaints.omni.sidero.dev # reads allowed, writes denied

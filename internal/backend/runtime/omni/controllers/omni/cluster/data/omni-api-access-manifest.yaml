@@ -1,0 +1,54 @@
+# A workload asks Omni for a service account by creating a ServiceAccount resource in its namespace.
+# Omni writes the key to the Secret with the same name, when the namespace and the roles are allowed
+# by the OmniAPIAccess cluster feature. The roles apply only to this cluster.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: serviceaccounts.omni.sidero.dev
+  labels:
+    app.kubernetes.io/managed-by: omni
+spec:
+  group: omni.sidero.dev
+  names:
+    kind: ServiceAccount
+    listKind: ServiceAccountList
+    plural: serviceaccounts
+    singular: serviceaccount
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Roles
+          type: string
+          jsonPath: .spec.roles
+        - name: Message
+          type: string
+          jsonPath: .status.message
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required:
+                - roles
+              properties:
+                roles:
+                  description: The Omni roles of the service account, they apply only to this cluster.
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+            status:
+              type: object
+              properties:
+                message:
+                  description: Why Omni didn't create the service account.
+                  type: string

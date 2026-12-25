@@ -85,6 +85,13 @@ func (k *KeyPrunerController) run(ctx context.Context, runtime controller.Runtim
 
 	for v := range list.All() {
 		md := v.Metadata()
+
+		// The keys owned by the other controllers are managed by them. The keys of the users are owned by this controller,
+		// and the keys of the service accounts created by the users have no owner.
+		if md.Owner() != "" && md.Owner() != k.Name() {
+			continue
+		}
+
 		publicKeySpec := v.TypedSpec().Value
 
 		if time.Now().Before(publicKeySpec.Expiration.AsTime()) {
@@ -93,8 +100,8 @@ func (k *KeyPrunerController) run(ctx context.Context, runtime controller.Runtim
 
 		logger.Info("removing expired public key", zap.String("id", md.ID()), zap.Time("expiration", publicKeySpec.Expiration.AsTime()))
 
-		// The key may carry finalizers (e.g. from PublicKeyCleanupController) and may be owned by another component or
-		// by no one (service account keys are created without an owner), so tear it down using its own owner and destroy
+		// The key may carry finalizers (e.g. from PublicKeyCleanupController) and may have no owner
+		// (service account keys are created without an owner), so tear it down using its own owner and destroy
 		// it once its finalizers are gone. Keys not yet ready are destroyed on a subsequent run.
 		if _, err = helpers.TeardownAndDestroy(ctx, runtime, md, controller.WithOwner(md.Owner())); err != nil {
 			errs = errors.Join(errs, fmt.Errorf("failed to remove expired public key %q: %w", md.ID(), err))

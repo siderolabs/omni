@@ -415,6 +415,14 @@ func transformClusterToModel(cluster *omni.Cluster, patches []*omni.ConfigPatch,
 		},
 	}
 
+	if access := spec.GetFeatures().GetOmniApiAccess(); access != nil {
+		features.OmniAPIAccess = &models.OmniAPIAccess{
+			Enabled:           access.GetEnabled(),
+			AllowedNamespaces: access.GetAllowedNamespaces(),
+			AllowedRoles:      access.GetAllowedRoles(),
+		}
+	}
+
 	// The public discovery service is only a settable option on clusters on version contract 1.14+, so emit its
 	// actual value there and omit it otherwise.
 	if configVersionContract != "" {

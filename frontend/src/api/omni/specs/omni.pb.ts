@@ -446,6 +446,13 @@ export type ClusterSpecFeatures = {
   enable_node_audit_skip?: boolean
   disable_public_discovery_service?: boolean
   kubernetes?: FeatureState
+  omni_api_access?: ClusterSpecOmniAPIAccess
+}
+
+export type ClusterSpecOmniAPIAccess = {
+  enabled?: boolean
+  allowed_namespaces?: string[]
+  allowed_roles?: string[]
 }
 
 export type ClusterSpec = {
@@ -800,6 +807,26 @@ export type MachineSetStatusSpec = {
   locked_updates?: number
   kubernetes_enabled?: boolean
   etcd_enabled?: boolean
+}
+
+export type ClusterServiceAccountSpec = {
+  namespace?: string
+  name?: string
+  roles?: string[]
+  uid?: string
+}
+
+export type ClusterServiceAccountStatusSpec = {
+  service_account?: string
+  public_key_id?: string
+  key_issued?: GoogleProtobufTimestamp.Timestamp
+  error?: string
+  previous_public_key_id?: string
+}
+
+export type ClusterServiceAccountWatchStatusSpec = {
+  watching?: boolean
+  error?: string
 }
 
 export type MachineSetConfigStatusSpec = {

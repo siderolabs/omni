@@ -74,6 +74,19 @@ type Features struct { //nolint:govet // field order matches the serialized YAML
 	EnableNodeAuditSkip bool `yaml:"enableNodeAuditSkip,omitempty"`
 	// BackupConfiguration contains backup configuration settings.
 	BackupConfiguration BackupConfiguration `yaml:"backupConfiguration,omitempty"`
+	// OmniAPIAccess lets the workloads of the cluster access the Omni API with the cluster service accounts.
+	OmniAPIAccess *OmniAPIAccess `yaml:"omniAPIAccess,omitempty"`
+}
+
+// OmniAPIAccess lets the workloads of the cluster request Omni service accounts with the ServiceAccount.omni.sidero.dev
+// resources. Omni binds the roles of a service account only to the cluster.
+type OmniAPIAccess struct { //nolint:govet // field order matches the serialized YAML, do not reorder for alignment
+	// Enabled turns the Omni API access on.
+	Enabled bool `yaml:"enabled"`
+	// AllowedNamespaces are the namespaces where the service accounts can be requested.
+	AllowedNamespaces []string `yaml:"allowedNamespaces,omitempty"`
+	// AllowedRoles are the roles the service accounts can get.
+	AllowedRoles []string `yaml:"allowedRoles,omitempty"`
 }
 
 // SecretsOptions describes how the cluster secrets are generated.
@@ -194,6 +207,14 @@ func (cluster *Cluster) Translate(ctx TranslateContext) ([]resource.Resource, er
 		UseEmbeddedDiscoveryService:   cluster.Features.UseEmbeddedDiscoveryService,
 		DisablePublicDiscoveryService: cluster.Features.DisablePublicDiscoveryService != nil && *cluster.Features.DisablePublicDiscoveryService,
 		EnableNodeAuditSkip:           cluster.Features.EnableNodeAuditSkip,
+	}
+
+	if access := cluster.Features.OmniAPIAccess; access != nil {
+		clusterResource.TypedSpec().Value.Features.OmniApiAccess = &specs.ClusterSpec_OmniAPIAccess{
+			Enabled:           access.Enabled,
+			AllowedNamespaces: access.AllowedNamespaces,
+			AllowedRoles:      access.AllowedRoles,
+		}
 	}
 
 	if cluster.SecretsOptions.TalosCAPostQuantum {

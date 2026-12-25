@@ -52,9 +52,11 @@ func TestRemoveExpiredKey(t *testing.T) {
 
 				expiredKey := newExpiringKey("expired", time.Hour)
 				liveKey := newExpiringKey("live", 24*time.Hour)
+				managedKey := newExpiringKey("managed", time.Hour)
 
 				require.NoError(t, tc.State.Create(ctx, expiredKey, state.WithCreateOwner(owner)))
 				require.NoError(t, tc.State.Create(ctx, liveKey, state.WithCreateOwner(owner)))
+				require.NoError(t, tc.State.Create(ctx, managedKey, state.WithCreateOwner("AnotherController")))
 
 				// advance past the first key's expiration but not the second's
 				time.Sleep(2 * time.Hour)
@@ -68,6 +70,11 @@ func TestRemoveExpiredKey(t *testing.T) {
 				liveRes, err := tc.State.Get(ctx, liveKey.Metadata())
 				require.NoError(t, err)
 				require.Equal(t, resource.PhaseRunning, liveRes.Metadata().Phase())
+
+				// the keys owned by another controller are removed by that controller
+				managedRes, err := tc.State.Get(ctx, managedKey.Metadata())
+				require.NoError(t, err)
+				require.Equal(t, resource.PhaseRunning, managedRes.Metadata().Phase())
 			},
 		)
 	})
