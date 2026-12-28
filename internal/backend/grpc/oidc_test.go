@@ -27,6 +27,7 @@ import (
 const (
 	oidcTestIdentity = "user@example.com"
 	oidcTestRequest  = "request-1"
+	oidcTestCallback = "callback-1"
 )
 
 // TestOIDCAuthenticationIsAudited checks that an approved OIDC login and a refused one are recorded, that a login is not
@@ -107,9 +108,11 @@ func TestOIDCAuthenticationIsAudited(t *testing.T) {
 			switch {
 			case err != nil:
 			case test.expected.Flow == auditlog.OIDCFlowKeyCode:
-				require.NotEmpty(t, resp.GetAuthCode())
+				require.Regexp(t, "^[0-9a-f]{10}$", resp.GetAuthCode())
+				require.Empty(t, resp.GetRedirectUrl())
 			default:
-				require.Contains(t, resp.GetRedirectUrl(), oidcTestRequest)
+				require.Contains(t, resp.GetRedirectUrl(), oidcTestCallback)
+				require.NotContains(t, resp.GetRedirectUrl(), oidcTestRequest)
 			}
 
 			if test.auditErr != nil && test.expectedCode != codes.PermissionDenied {
@@ -135,6 +138,28 @@ func TestUnauthenticatedOIDCAuthenticationIsNotAudited(t *testing.T) {
 	require.Empty(t, auditor.authentications)
 }
 
+// TestGetOIDCAuthRequest checks that the user gets the cluster the token is going to be issued for.
+func TestGetOIDCAuthRequest(t *testing.T) {
+	server := grpcomni.NewOIDCServer(&oidcTestProvider{
+		request: &oidcTestAuthRequest{
+			// the last cluster scope ends up in the token
+			scopes: []string{external.ScopeClusterPrefix + "decoy", "openid", external.ScopeClusterPrefix + "cluster-1"},
+		},
+	}, &oidcTestAuditor{}, zaptest.NewLogger(t))
+
+	ctx := managementPowerTestContext(t.Context(), oidcTestIdentity, role.None)
+
+	resp, err := server.GetAuthRequest(ctx, &oidc.GetAuthRequestRequest{AuthRequestId: oidcTestRequest})
+	require.NoError(t, err)
+	require.Equal(t, "cluster-1", resp.GetCluster())
+
+	_, err = server.GetAuthRequest(ctx, &oidc.GetAuthRequestRequest{AuthRequestId: "missing"})
+	require.Equal(t, codes.NotFound, status.Code(err), "unexpected error: %v", err)
+
+	_, err = server.GetAuthRequest(t.Context(), &oidc.GetAuthRequestRequest{AuthRequestId: oidcTestRequest})
+	require.Equal(t, codes.Unauthenticated, status.Code(err), "unexpected error: %v", err)
+}
+
 type oidcTestAuditor struct {
 	err             error
 	authentications []auditlog.OIDCAuthentication
@@ -153,16 +178,28 @@ type oidcTestProvider struct {
 	request *oidcTestAuthRequest
 }
 
-func (p *oidcTestProvider) AuthenticateRequest(requestID, _ string) error {
+func (p *oidcTestProvider) GetAuthRequest(requestID string) (op.AuthRequest, error) {
 	if requestID != oidcTestRequest {
-		return errors.New("request not found")
+		return nil, errors.New("request not found")
 	}
 
-	return nil
+	return p.request, nil
+}
+
+func (p *oidcTestProvider) AuthenticateRequest(requestID, _ string) (string, error) {
+	if requestID != oidcTestRequest {
+		return "", errors.New("request not found")
+	}
+
+	if p.request.redirectURI == external.KeyCodeRedirectURL {
+		return "", nil
+	}
+
+	return oidcTestCallback, nil
 }
 
 func (p *oidcTestProvider) Storage() op.Storage {
-	return oidcTestStorage{request: p.request}
+	return oidcTestStorage{}
 }
 
 func (p *oidcTestProvider) IssuerFromRequest(*http.Request) string {
@@ -175,12 +212,6 @@ func (p *oidcTestProvider) AuthorizationEndpoint() *op.Endpoint {
 
 type oidcTestStorage struct {
 	op.Storage
-
-	request *oidcTestAuthRequest
-}
-
-func (s oidcTestStorage) AuthRequestByID(context.Context, string) (op.AuthRequest, error) {
-	return s.request, nil
 }
 
 func (s oidcTestStorage) SaveAuthCode(context.Context, string, string) error {

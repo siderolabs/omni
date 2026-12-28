@@ -5,13 +5,14 @@ Use of this software is governed by the Business Source License
 included in the LICENSE file.
 -->
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { OIDCService } from '@/api/omni/oidc/oidc.pb'
 import TButton from '@/components/Button/TButton.vue'
 import CopyButton from '@/components/CopyButton/CopyButton.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
+import TAlert from '@/components/TAlert.vue'
 import UserInfo from '@/components/UserInfo/UserInfo.vue'
 import { useIdentity } from '@/methods/identity'
 import { useTitle } from '@/methods/title'
@@ -30,8 +31,37 @@ const { avatar, fullname, identity } = useIdentity()
 const authRequestId = computed(() => route.params.authRequestId)
 
 const authCode = ref<string>()
+const cluster = ref<string>()
+const loaded = ref(false)
+const confirming = ref(false)
+
+// The user must see what they approve, so the access cannot be granted until the request is loaded.
+watch(
+  authRequestId,
+  async (id) => {
+    loaded.value = false
+    cluster.value = undefined
+    authCode.value = undefined
+
+    if (!id) return
+
+    try {
+      const response = await OIDCService.GetAuthRequest({ auth_request_id: id })
+
+      if (id !== authRequestId.value) return
+
+      cluster.value = response.cluster
+      loaded.value = true
+    } catch (e) {
+      showError('Failed to load the login request', e instanceof Error ? e.message : String(e))
+    }
+  },
+  { immediate: true },
+)
 
 const confirmOIDCRequest = async () => {
+  confirming.value = true
+
   try {
     const response = await OIDCService.Authenticate({
       auth_request_id: authRequestId.value,
@@ -46,6 +76,8 @@ const confirmOIDCRequest = async () => {
     authCode.value = response.auth_code
   } catch (e) {
     showError('Failed to confirm authenticate request', e instanceof Error ? e.message : String(e))
+  } finally {
+    confirming.value = false
   }
 }
 
@@ -57,7 +89,17 @@ useTitle('OIDC Login')
     <AuthenticateCard title="Authenticate Kubernetes Access" icon="kubernetes">
       <div v-if="!authRequestId" class="mx-section">Auth request ID parameter is missing...</div>
       <div v-else class="flex w-full flex-col gap-compact">
-        <p>The Kubernetes access is going to be granted for the user:</p>
+        <TAlert type="warn" title="Only continue if you started this login">
+          If someone sent you this link, do not continue, and do not share the access code. Granting
+          access lets whoever started this login act as you.
+        </TAlert>
+
+        <p v-if="cluster">
+          Access to the Kubernetes cluster
+          <strong class="break-all text-content-emphasis">{{ cluster }}</strong>
+          is going to be granted for the user:
+        </p>
+        <p v-else>The Kubernetes access is going to be granted for the user:</p>
 
         <UserInfo
           user="user"
@@ -82,7 +124,13 @@ useTitle('OIDC Login')
           <CopyButton :text="authCode" aria-label="Copy access code" />
         </div>
 
-        <TButton v-else class="my-micro" variant="highlighted" @click="confirmOIDCRequest">
+        <TButton
+          v-else
+          class="my-micro"
+          variant="highlighted"
+          :disabled="!loaded || confirming"
+          @click="confirmOIDCRequest"
+        >
           Grant Access
         </TButton>
       </div>

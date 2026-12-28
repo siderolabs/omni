@@ -28,8 +28,16 @@ import (
 // OIDCProvider provides a link to the OIDC implementation to authenticate the actual request.
 type OIDCProvider interface {
 	op.OpenIDProvider
-	AuthenticateRequest(requestID, identity string) error
+	// GetAuthRequest returns the request by its ID.
+	GetAuthRequest(requestID string) (op.AuthRequest, error)
+	// AuthenticateRequest approves the request, and returns the ID for the authorize callback.
+	AuthenticateRequest(requestID, identity string) (string, error)
 }
+
+// keyCodeLength is the length of the access code the user copies by hand.
+//
+// Whoever started the login can try to guess the code until the request expires, so it must be long enough.
+const keyCodeLength = 10
 
 // OIDCAuthenticationAuditor records the OIDC logins in the audit log.
 type OIDCAuthenticationAuditor interface {
@@ -52,6 +60,22 @@ func (s *oidcServer) gateway(ctx context.Context, mux *gateway.ServeMux, address
 	return oidc.RegisterOIDCServiceHandlerFromEndpoint(ctx, mux, address, opts)
 }
 
+// GetAuthRequest returns the details of the request for the user to review before approving it.
+func (s *oidcServer) GetAuthRequest(ctx context.Context, req *oidc.GetAuthRequestRequest) (*oidc.GetAuthRequestResponse, error) {
+	if _, err := auth.CheckGRPC(ctx, auth.WithValidSignature(true)); err != nil {
+		return nil, err
+	}
+
+	request, err := s.provider.GetAuthRequest(req.AuthRequestId)
+	if err != nil {
+		return nil, status.Errorf(codes.NotFound, "failed to get auth request: %s", err)
+	}
+
+	return &oidc.GetAuthRequestResponse{
+		Cluster: requestedCluster(request),
+	}, nil
+}
+
 func (s *oidcServer) Authenticate(ctx context.Context, req *oidc.AuthenticateRequest) (resp *oidc.AuthenticateResponse, err error) {
 	var authentication auditlog.OIDCAuthentication
 
@@ -67,30 +91,27 @@ func (s *oidcServer) Authenticate(ctx context.Context, req *oidc.AuthenticateReq
 		return nil, err
 	}
 
-	if err = s.provider.AuthenticateRequest(req.AuthRequestId, authResult.Identity); err != nil {
-		return nil, status.Errorf(codes.PermissionDenied, "failed to authenticate request: %s", err)
-	}
-
-	request, err := s.provider.Storage().AuthRequestByID(ctx, req.AuthRequestId)
+	request, err := s.provider.GetAuthRequest(req.AuthRequestId)
 	if err != nil {
 		return nil, status.Errorf(codes.PermissionDenied, "failed to authenticate request: %s", err)
 	}
 
-	// the client asks for the cluster in a scope
-	for _, scope := range request.GetScopes() {
-		if cluster, ok := strings.CutPrefix(scope, external.ScopeClusterPrefix); ok {
-			authentication.ClusterName = cluster
-		}
-	}
-
+	authentication.ClusterName = requestedCluster(request)
 	authentication.Flow = auditlog.OIDCFlowRedirect
 
 	if request.GetRedirectURI() == external.KeyCodeRedirectURL {
 		authentication.Flow = auditlog.OIDCFlowKeyCode
+	}
 
+	callbackID, err := s.provider.AuthenticateRequest(req.AuthRequestId, authResult.Identity)
+	if err != nil {
+		return nil, status.Errorf(codes.PermissionDenied, "failed to authenticate request: %s", err)
+	}
+
+	if authentication.Flow == auditlog.OIDCFlowKeyCode {
 		var code string
 
-		code, err = encodeToString(6)
+		code, err = encodeToString(keyCodeLength)
 		if err != nil {
 			return nil, err
 		}
@@ -107,8 +128,23 @@ func (s *oidcServer) Authenticate(ctx context.Context, req *oidc.AuthenticateReq
 	issuer := s.provider.IssuerFromRequest(nil) // this is safe because we use op.StaticIssuer
 
 	return &oidc.AuthenticateResponse{
-		RedirectUrl: op.AuthCallbackURL(s.provider)(op.ContextWithIssuer(ctx, issuer), req.AuthRequestId),
+		RedirectUrl: op.AuthCallbackURL(s.provider)(op.ContextWithIssuer(ctx, issuer), callbackID),
 	}, nil
+}
+
+// requestedCluster returns the cluster the client asks for in a scope.
+//
+// The last one wins, the same way as in the claims of the issued token.
+func requestedCluster(request op.AuthRequest) string {
+	var clusterName string
+
+	for _, scope := range request.GetScopes() {
+		if cluster, ok := strings.CutPrefix(scope, external.ScopeClusterPrefix); ok {
+			clusterName = cluster
+		}
+	}
+
+	return clusterName
 }
 
 // auditAuthentication records the outcome of an authentication request, and returns the error to give to the caller.

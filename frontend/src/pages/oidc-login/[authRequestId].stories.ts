@@ -9,7 +9,12 @@ import { delay, http, HttpResponse } from 'msw'
 import { RouterView } from 'vue-router'
 
 import { Code } from '@/api/google/rpc/code.pb'
-import type { AuthenticateRequest, AuthenticateResponse } from '@/api/omni/oidc/oidc.pb'
+import type {
+  AuthenticateRequest,
+  AuthenticateResponse,
+  GetAuthRequestRequest,
+  GetAuthRequestResponse,
+} from '@/api/omni/oidc/oidc.pb'
 import { useIdentity } from '@/methods/identity'
 
 import OIDCLogin from './[authRequestId].vue'
@@ -20,6 +25,11 @@ const authRequestId = faker.string.uuid()
 
 const withRoute = (initialRoute: string) =>
   vueRouter([{ path: '/:authRequestId?', component: RouterView }], { initialRoute })
+
+const authRequestHandler = http.post<never, GetAuthRequestRequest, GetAuthRequestResponse>(
+  '/oidc.OIDCService/GetAuthRequest',
+  () => HttpResponse.json({ cluster: 'talos-default' }),
+)
 
 const meta: Meta<typeof OIDCLogin> = {
   component: OIDCLogin,
@@ -42,12 +52,15 @@ export const Default: Story = {
   decorators: [withRoute(`/${authRequestId}`)],
   beforeEach({ msw }) {
     msw.use(
+      authRequestHandler,
       http.post<never, AuthenticateRequest, AuthenticateResponse>(
         '/oidc.OIDCService/Authenticate',
         async () => {
           await delay()
 
-          return HttpResponse.json({ auth_code: faker.string.alphanumeric(8).toUpperCase() })
+          return HttpResponse.json({
+            auth_code: faker.string.hexadecimal({ length: 10, prefix: '', casing: 'lower' }),
+          })
         },
       ),
     )
@@ -65,6 +78,7 @@ export const AuthenticateError: Story = {
   decorators: [withRoute(`/${authRequestId}`)],
   beforeEach({ msw }) {
     msw.use(
+      authRequestHandler,
       http.post<never, AuthenticateRequest>('/oidc.OIDCService/Authenticate', async () => {
         await delay()
 
@@ -77,6 +91,17 @@ export const AuthenticateError: Story = {
   },
   async play({ canvas, userEvent }) {
     await userEvent.click(await canvas.findByRole('button', { name: 'Grant Access' }))
+  },
+}
+
+export const RequestNotFound: Story = {
+  decorators: [withRoute(`/${authRequestId}`)],
+  beforeEach({ msw }) {
+    msw.use(
+      http.post<never, GetAuthRequestRequest>('/oidc.OIDCService/GetAuthRequest', () =>
+        HttpResponse.json({ code: Code.NOT_FOUND, message: 'request not found' }, { status: 404 }),
+      ),
+    )
   },
 }
 
