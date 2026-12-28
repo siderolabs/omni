@@ -11,11 +11,75 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cosi-project/runtime/api/v1alpha1"
 	"github.com/cosi-project/runtime/pkg/resource"
+	"github.com/cosi-project/runtime/pkg/resource/protobuf"
 	"github.com/stretchr/testify/require"
 
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 )
+
+func clusterFromServer(t *testing.T, modify func(*v1alpha1.Spec)) resource.Resource {
+	cluster := omni.NewCluster("cluster-1")
+	cluster.TypedSpec().Value.KubernetesVersion = "1.35.0"
+
+	res, err := protobuf.FromResource(cluster)
+	require.NoError(t, err)
+
+	marshaled, err := res.Marshal()
+	require.NoError(t, err)
+
+	modify(marshaled.Spec)
+
+	res, err = protobuf.Unmarshal(marshaled)
+	require.NoError(t, err)
+
+	return res
+}
+
+func olderOmniCluster(t *testing.T) resource.Resource {
+	return clusterFromServer(t, func(spec *v1alpha1.Spec) {
+		require.Contains(t, spec.YamlSpec, "backupconfiguration: null\n")
+
+		spec.YamlSpec = strings.Replace(spec.YamlSpec, "backupconfiguration: null\n", "", 1)
+	})
+}
+
+// TestEditRefusesNewerOmni mutates prettySpecFlag, so it is not parallel.
+//
+//nolint:paralleltest
+func TestEditRefusesNewerOmni(t *testing.T) {
+	t.Setenv("OMNI_EDITOR", "true")
+	t.Cleanup(func() { prettySpecFlag = false })
+
+	newerOmni := clusterFromServer(t, func(spec *v1alpha1.Spec) {
+		// field 99, varint 1
+		spec.ProtoSpec = append(spec.ProtoSpec, 0x98, 0x06, 0x01)
+		spec.YamlSpec += "newfield: 1\n"
+	})
+
+	for _, prettySpec := range []bool{false, true} {
+		prettySpecFlag = prettySpec
+
+		err := editFn(nil)(t.Context(), []resource.Resource{newerOmni}, nil)
+		require.ErrorContains(t, err, "use the omnictl version matching the Omni version", "pretty spec %t", prettySpec)
+	}
+}
+
+// TestEditSkipsUnchangedOlderOmni mutates prettySpecFlag, so it is not parallel.
+//
+//nolint:paralleltest
+func TestEditSkipsUnchangedOlderOmni(t *testing.T) {
+	t.Setenv("OMNI_EDITOR", "true")
+	t.Cleanup(func() { prettySpecFlag = false })
+
+	for _, prettySpec := range []bool{false, true} {
+		prettySpecFlag = prettySpec
+
+		// a nil client fails any update
+		require.NoError(t, editFn(nil)(t.Context(), []resource.Resource{olderOmniCluster(t)}, nil), "pretty spec %t", prettySpec)
+	}
+}
 
 func TestEditPreservesRecoveryFile(t *testing.T) {
 	// The editor writes invalid YAML once, then exits without changes.

@@ -19,12 +19,14 @@ import (
 type JSON struct {
 	writer     io.Writer
 	withEvents bool
+	prettySpec bool
 }
 
 // NewJSON initializes JSON resource output.
-func NewJSON(writer io.Writer) *JSON {
+func NewJSON(writer io.Writer, prettySpec bool) *JSON {
 	return &JSON{
-		writer: writer,
+		writer:     writer,
+		prettySpec: prettySpec,
 	}
 }
 
@@ -37,7 +39,7 @@ func (j *JSON) WriteHeader(_ *meta.ResourceDefinition, withEvents bool) error {
 
 // prepareEncodableData prepares the data of a resource to be encoded as JSON and populates it with some extra information.
 func (j *JSON) prepareEncodableData(r resource.Resource, event state.EventType) (map[string]any, error) {
-	out, err := resource.MarshalYAML(r)
+	out, err := MarshalYAML(r, j.prettySpec)
 	if err != nil {
 		return nil, err
 	}

@@ -33,16 +33,18 @@ type Writer interface {
 // of its definition are untrusted. The JSON and YAML encoders escape control
 // characters themselves and are handed the raw stream. The table and jsonpath
 // writers render values verbatim and are handed the filtered one.
-func NewWriter(format string, out io.Writer) (Writer, error) { //nolint:ireturn
+//
+// The yaml, json and jsonpath formats pass prettySpec to MarshalYAML.
+func NewWriter(format string, out io.Writer, prettySpec bool) (Writer, error) { //nolint:ireturn
 	filtered := safeout.NewWriter(out)
 
 	switch {
 	case format == "table":
 		return filterFlusher{NewTable(filtered), filtered}, nil
 	case format == "yaml":
-		return NewYAML(out), nil
+		return NewYAML(out, prettySpec), nil
 	case format == "json":
-		return NewJSON(out), nil
+		return NewJSON(out, prettySpec), nil
 	case strings.HasPrefix(format, "jsonpath="):
 		path := format[len("jsonpath="):]
 
@@ -55,7 +57,7 @@ func NewWriter(format string, out io.Writer) (Writer, error) { //nolint:ireturn
 		// a jsonpath expression selecting a scalar renders it verbatim, unlike the
 		// JSON branch of the same writer. The filter is the identity on printable
 		// UTF-8, so `-o jsonpath=` stays usable from a script.
-		return filterFlusher{NewJSONPath(filtered, jp), filtered}, nil
+		return filterFlusher{NewJSONPath(filtered, jp, prettySpec), filtered}, nil
 	default:
 		return nil, fmt.Errorf("output format %q is not supported", format)
 	}

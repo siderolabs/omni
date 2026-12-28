@@ -6,7 +6,9 @@ package omnictl
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
+	"strconv"
 
 	"github.com/siderolabs/talos/pkg/machinery/constants"
 	"github.com/spf13/cobra"
@@ -17,6 +19,10 @@ import (
 	"github.com/siderolabs/omni/client/pkg/omnictl/internal/access"
 )
 
+const prettySpecEnvVar = "OMNI_PRETTY_SPEC"
+
+var prettySpecFlag bool
+
 // RootCmd represents the base command when called without any subcommands.
 var RootCmd = &cobra.Command{
 	Use:               "omnictl",
@@ -24,7 +30,11 @@ var RootCmd = &cobra.Command{
 	Long:              ``,
 	SilenceUsage:      true,
 	DisableAutoGenTag: true,
-	PersistentPreRunE: func(*cobra.Command, []string) error {
+	PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+		if err := loadPrettySpecEnv(cmd); err != nil {
+			return err
+		}
+
 		return compression.InitConfig(true)
 	},
 }
@@ -67,4 +77,30 @@ func init() {
 			filepath.Join("$HOME", constants.TalosDir, constants.SideroV1KeysDir),
 		),
 	)
+}
+
+func addPrettySpecFlag(cmd *cobra.Command) {
+	cmd.Flags().BoolVar(&prettySpecFlag, "pretty-spec", false,
+		fmt.Sprintf("Show and read resource specs with camelCase keys, enum names and readable durations and timestamps. Defaults to '%s' env variable if set.", prettySpecEnvVar))
+}
+
+func loadPrettySpecEnv(cmd *cobra.Command) error {
+	flag := cmd.Flags().Lookup("pretty-spec")
+	if flag == nil || flag.Changed {
+		return nil
+	}
+
+	value := os.Getenv(prettySpecEnvVar)
+	if value == "" {
+		return nil
+	}
+
+	prettySpec, err := strconv.ParseBool(value)
+	if err != nil {
+		return fmt.Errorf("invalid %s value %q: %w", prettySpecEnvVar, value, err)
+	}
+
+	prettySpecFlag = prettySpec
+
+	return nil
 }

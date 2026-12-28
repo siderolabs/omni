@@ -26,10 +26,10 @@ type JSONPath struct {
 }
 
 // NewJSONPath initializes JSONPath resource output.
-func NewJSONPath(writer io.Writer, jsonPath *jsonpath.JSONPath) *JSONPath {
+func NewJSONPath(writer io.Writer, jsonPath *jsonpath.JSONPath, prettySpec bool) *JSONPath {
 	return &JSONPath{
 		jsonPath: jsonPath,
-		json:     NewJSON(writer),
+		json:     NewJSON(writer, prettySpec),
 		writer:   writer,
 	}
 }

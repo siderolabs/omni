@@ -17,7 +17,6 @@ import (
 	"strings"
 
 	"github.com/cosi-project/runtime/pkg/resource"
-	"github.com/cosi-project/runtime/pkg/resource/protobuf"
 	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/siderolabs/gen/xslices"
 	"github.com/spf13/cobra"
@@ -28,6 +27,7 @@ import (
 	"github.com/siderolabs/omni/client/internal/safeout"
 	"github.com/siderolabs/omni/client/pkg/client"
 	"github.com/siderolabs/omni/client/pkg/omnictl/internal/access"
+	"github.com/siderolabs/omni/client/pkg/omnictl/output"
 )
 
 var editCmdFlags struct {
@@ -70,8 +70,16 @@ func editFn(c *client.Client) func(context.Context, []resource.Resource, error) 
 		encoder := yaml.NewEncoder(&current)
 		originalResources := map[string]resource.Resource{}
 
+		// Build map of original resource canonical YAML by key for per-document comparison.
+		originalYAML := make(map[string][]byte)
+
 		for _, res := range resources {
-			yamlRes, err := resource.MarshalYAML(res)
+			yamlRes, err := output.MarshalYAML(res, prettySpecFlag)
+			if err != nil {
+				return err
+			}
+
+			canonical, err := shownCanonical(res, yamlRes)
 			if err != nil {
 				return err
 			}
@@ -81,18 +89,7 @@ func editFn(c *client.Client) func(context.Context, []resource.Resource, error) 
 			}
 
 			originalResources[resourceKey(res)] = res
-		}
-
-		// Build map of original resource canonical YAML by key for per-document comparison.
-		originalYAML := make(map[string][]byte)
-
-		for _, res := range resources {
-			data, err := marshalResourceCanonical(res)
-			if err != nil {
-				return err
-			}
-
-			originalYAML[resourceKey(res)] = data
+			originalYAML[resourceKey(res)] = canonical
 		}
 
 		edited := current.Bytes()
@@ -180,7 +177,7 @@ func editFn(c *client.Client) func(context.Context, []resource.Resource, error) 
 
 			// Decode edited documents and compare each against its original.
 			// Only apply resources that actually changed.
-			editedResources, decodeErr := decodeEditedResources(edited)
+			editedResources, decodeErr := decodeEditedResources(edited, prettySpecFlag)
 			if decodeErr != nil {
 				lastError = decodeErr.Error()
 
@@ -390,13 +387,30 @@ func marshalResourceCanonical(res resource.Resource) ([]byte, error) {
 	return yaml.Marshal(yamlRes)
 }
 
-func decodeEditedResources(data []byte) ([]resource.Resource, error) {
+// shownCanonical returns the canonical YAML that the text shown in the editor decodes to, which is what an unchanged edit decodes to.
+//
+// It differs from the canonical YAML of the resource when Omni is older than omnictl.
+func shownCanonical(res resource.Resource, yamlRes any) ([]byte, error) {
+	shown, err := yaml.Marshal(yamlRes)
+	if err != nil {
+		return nil, err
+	}
+
+	decoded, err := decodeEditedResources(shown, prettySpecFlag)
+	if err != nil {
+		return nil, fmt.Errorf("omnictl cannot edit %s, use the omnictl version matching the Omni version: %w", resource.String(res), err)
+	}
+
+	return marshalResourceCanonical(decoded[0])
+}
+
+func decodeEditedResources(data []byte, prettySpec bool) ([]resource.Resource, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 
 	var resources []resource.Resource
 
 	for {
-		var res protobuf.YAMLResource
+		res := yamlResource{prettySpec: prettySpec}
 
 		err := dec.Decode(&res)
 		if errors.Is(err, io.EOF) {
@@ -407,7 +421,12 @@ func decodeEditedResources(data []byte) ([]resource.Resource, error) {
 			return nil, err
 		}
 
-		resources = append(resources, res.Resource())
+		// an empty document
+		if res.res == nil {
+			continue
+		}
+
+		resources = append(resources, res.res)
 	}
 
 	return resources, nil
@@ -419,6 +438,7 @@ func init() {
 	editCmd.Flags().BoolVarP(&editCmdFlags.options.verbose, "verbose", "v", false, "Verbose output")
 	editCmd.Flags().StringVar(&editCmdFlags.selector, "selector", "", "Selector (label query) to filter on, supports '=' and '==' (e.g. -l key1=value1,key2=value2)")
 	editCmd.Flags().StringVar(&editCmdFlags.idRegexp, "id-match-regexp", "", "Match resource ID against a regular expression.")
+	addPrettySpecFlag(editCmd)
 
 	RootCmd.AddCommand(editCmd)
 }
