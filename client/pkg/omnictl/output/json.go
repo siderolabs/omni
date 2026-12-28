@@ -6,6 +6,7 @@ package output
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"strings"
 
@@ -54,11 +55,42 @@ func (j *JSON) prepareEncodableData(r resource.Resource, event state.EventType) 
 		return nil, err
 	}
 
+	metadata, ok := data["metadata"].(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type %T of the resource metadata", data["metadata"])
+	}
+
+	setMetadataStrings(metadata, r.Metadata())
+
 	if j.withEvents {
 		data["event"] = strings.ToLower(event.String())
 	}
 
 	return data, nil
+}
+
+// setMetadataStrings overwrites the string fields of the decoded metadata with their actual values.
+//
+// The metadata is marshaled to YAML as plain scalars without quotes, so decoding it into a map guesses their types:
+// an empty owner becomes null, and a label value "1.10" becomes the number 1.1. Reading such JSON back, e.g., with
+// "omnictl apply", would store the changed values, like an owner named "null".
+func setMetadataStrings(metadata map[string]any, md *resource.Metadata) {
+	metadata["namespace"] = md.Namespace()
+	metadata["type"] = md.Type()
+	metadata["id"] = md.ID()
+	metadata["owner"] = md.Owner()
+
+	if !md.Labels().Empty() {
+		metadata["labels"] = md.Labels().Raw()
+	}
+
+	if !md.Annotations().Empty() {
+		metadata["annotations"] = md.Annotations().Raw()
+	}
+
+	if !md.Finalizers().Empty() {
+		metadata["finalizers"] = *md.Finalizers()
+	}
 }
 
 func writeAsIndentedJSON(wr io.Writer, data any) error {

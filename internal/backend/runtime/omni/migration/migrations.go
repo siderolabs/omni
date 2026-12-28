@@ -877,3 +877,82 @@ func setFeatureFlagsOnSecrets(ctx context.Context, st state.State, logger *zap.L
 
 	return nil
 }
+
+// clearNullOwners clears the owner of the user-managed resources which are owned by "null".
+//
+// "omnictl get -o json" used to print an empty owner as null, and "omnictl apply" read it back as the string "null".
+// Updating a resource this way stored "null" as its owner, and nobody could update or destroy the resource after that.
+// No controller has this name, so such an owner can only come from there.
+//
+// The types are the ones which the resource API ever allowed users to update. They are listed here on purpose,
+// as migrations must not depend on the living list of the user-managed types.
+// EtcdManualBackup is left out: it is not persisted.
+func clearNullOwners(ctx context.Context, st state.State, logger *zap.Logger, _ migrationContext) error {
+	const nullOwner = "null"
+
+	typesByNamespace := map[resource.Namespace][]resource.Type{
+		resources.DefaultNamespace: {
+			authres.AccessPolicyType,
+			authres.IdentityLabelRuleType,
+			authres.RoleType,
+			authres.RoleBindingType,
+			omni.ClusterType,
+			omni.ClusterConfigVersionContractType,
+			omni.ConfigPatchType,
+			omni.EtcdBackupS3ConfType,
+			omni.ExtensionsConfigurationType,
+			omni.InfraMachineBMCConfigType,
+			omni.InfraMachineConfigType,
+			omni.InstallationMediaConfigType,
+			omni.KernelArgsType,
+			omni.KubernetesHealthCheckType,
+			omni.KubernetesManifestGroupType,
+			omni.MachineClassType,
+			omni.MachineInstallDiskConfigType,
+			omni.MachineLabelsType,
+			omni.MachineRequestSetType,
+			omni.MachineSetType,
+			omni.MachineSetNodeType,
+			omni.NodeForceDestroyRequestType,
+			omni.RotateEtcdCAType,
+			omni.RotateKubernetesCAType,
+			omni.RotateTalosCAType,
+			siderolink.DefaultJoinTokenType,
+			siderolink.GRPCTunnelConfigType,
+			siderolink.JoinTokenType,
+		},
+		resources.InfraProviderNamespace: {
+			infra.MachineRequestType,
+			infra.ProviderType,
+		},
+	}
+
+	var cleared int
+
+	for ns, types := range typesByNamespace {
+		for _, typ := range types {
+			list, err := st.List(ctx, resource.NewMetadata(ns, typ, "", resource.VersionUndefined))
+			if err != nil {
+				return fmt.Errorf("failed to list %s: %w", typ, err)
+			}
+
+			for _, res := range list.Items {
+				if res.Metadata().Owner() != nullOwner {
+					continue
+				}
+
+				if err = changeOwner(ctx, st, res, ""); err != nil {
+					return fmt.Errorf("failed to clear the owner of %s: %w", res.Metadata(), err)
+				}
+
+				logger.Info("cleared the \"null\" owner", zap.String("type", typ), zap.String("id", res.Metadata().ID()))
+
+				cleared++
+			}
+		}
+	}
+
+	logger.Info("cleared the \"null\" owners of the user-managed resources", zap.Int("count", cleared))
+
+	return nil
+}

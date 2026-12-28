@@ -27,6 +27,7 @@ import (
 	"github.com/siderolabs/omni/client/pkg/access/role"
 	"github.com/siderolabs/omni/client/pkg/omni/resources"
 	authres "github.com/siderolabs/omni/client/pkg/omni/resources/auth"
+	"github.com/siderolabs/omni/client/pkg/omni/resources/infra"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/siderolink"
 	"github.com/siderolabs/omni/internal/backend/logging"
@@ -1004,4 +1005,68 @@ func (suite *MigrationSuite) TestSetFeatureFlagsOnSecrets() {
 		suite.Assert().Equal(disabled, res.TypedSpec().Value.EtcdDisabled, id)
 		suite.Assert().Equal("SecretRotationStatusController", res.Metadata().Owner())
 	}
+}
+
+func (suite *MigrationSuite) TestClearNullOwners() {
+	ctx, cancel := context.WithTimeout(suite.T().Context(), 10*time.Second)
+	suite.T().Cleanup(cancel)
+
+	const patchData = "machine:\n  network:\n    hostname: test\n"
+
+	createPatch := func(id, owner string, phase resource.Phase) {
+		patch := omni.NewConfigPatch(id)
+		patch.Metadata().Labels().Set(omni.LabelCluster, "cluster")
+		patch.Metadata().Annotations().Set("annotation", "value")
+		patch.Metadata().Finalizers().Add("finalizer")
+		patch.Metadata().SetPhase(phase)
+		suite.Require().NoError(patch.TypedSpec().Value.SetUncompressedData([]byte(patchData)))
+		suite.Require().NoError(suite.state.Create(ctx, patch, state.WithCreateOwner(owner)))
+	}
+
+	createPatch("null-owner", "null", resource.PhaseRunning)
+	createPatch("null-owner-tearing-down", "null", resource.PhaseTearingDown)
+	createPatch("no-owner", "", resource.PhaseRunning)
+	createPatch("controller-owner", "SomeController", resource.PhaseRunning)
+
+	suite.Require().NoError(suite.state.Create(ctx, omni.NewCluster("cluster"), state.WithCreateOwner("null")))
+	suite.Require().NoError(suite.state.Create(ctx, infra.NewProvider("provider"), state.WithCreateOwner("null")))
+
+	suite.manager.SetFilter(filterWith("clearNullOwners"))
+
+	_, err := suite.manager.Run(ctx)
+	suite.Require().NoError(err)
+
+	for _, expected := range []struct {
+		id      string
+		owner   string
+		version string
+		phase   resource.Phase
+	}{
+		{id: "null-owner", version: "2", phase: resource.PhaseRunning},
+		{id: "null-owner-tearing-down", version: "2", phase: resource.PhaseTearingDown},
+		{id: "no-owner", version: "1", phase: resource.PhaseRunning},
+		{id: "controller-owner", owner: "SomeController", version: "1", phase: resource.PhaseRunning},
+	} {
+		patch, getErr := safe.ReaderGetByID[*omni.ConfigPatch](ctx, suite.state, expected.id)
+		suite.Require().NoError(getErr)
+
+		suite.Assert().Equal(expected.owner, patch.Metadata().Owner(), expected.id)
+		suite.Assert().Equal(expected.version, patch.Metadata().Version().String(), expected.id)
+		suite.Assert().Equal(expected.phase, patch.Metadata().Phase(), expected.id)
+		suite.Assert().Equal(map[string]string{omni.LabelCluster: "cluster"}, patch.Metadata().Labels().Raw(), expected.id)
+		suite.Assert().Equal(map[string]string{"annotation": "value"}, patch.Metadata().Annotations().Raw(), expected.id)
+		suite.Assert().True(patch.Metadata().Finalizers().Has("finalizer"), expected.id)
+
+		buffer, dataErr := patch.TypedSpec().Value.GetUncompressedData()
+		suite.Require().NoError(dataErr)
+		suite.Assert().Equal(patchData, string(buffer.Data()), expected.id)
+		buffer.Free()
+	}
+
+	// the resources can be updated by the users again
+	_, err = safe.StateUpdateWithConflicts(ctx, suite.state, omni.NewCluster("cluster").Metadata(), func(*omni.Cluster) error { return nil })
+	suite.Require().NoError(err)
+
+	_, err = safe.StateUpdateWithConflicts(ctx, suite.state, infra.NewProvider("provider").Metadata(), func(*infra.Provider) error { return nil })
+	suite.Require().NoError(err)
 }

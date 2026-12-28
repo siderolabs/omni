@@ -53,3 +53,13 @@ After you turn it back on, create the `ServiceAccount` resources again.
 
 Pods connect to the advertised API URL of Omni. If they can't reach it, set `services.omniAPIAccess.endpoint` in the Omni config.
 """
+
+[notes.behavior-changes]
+title = "Behavior Changes"
+description = """\
+- `omnictl get` with `-o json` or `-o jsonpath` now prints an empty resource owner as `""` instead of `null`, and prints \
+labels and annotations as strings exactly as they are stored. Before, a label value such as `1.10` was printed as the \
+number `1.1`. Scripts which compare the owner with `null` need to be updated.
+- Resources which could no longer be edited because their owner was set to `"null"`, after applying the JSON output of \
+`omnictl get`, are repaired when Omni starts.
+"""

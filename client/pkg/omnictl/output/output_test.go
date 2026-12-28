@@ -9,9 +9,11 @@ import (
 	"testing"
 	"unicode"
 
+	"github.com/cosi-project/runtime/pkg/resource/protobuf"
 	"github.com/cosi-project/runtime/pkg/state"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.yaml.in/yaml/v4"
 
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/client/pkg/omnictl/output"
@@ -79,4 +81,52 @@ func TestJSONPathPassthrough(t *testing.T) {
 	require.NoError(t, out.Flush())
 
 	assert.Equal(t, "machine-1\n", buf.String())
+}
+
+// TestMetadataRoundTrip makes sure that the metadata survives being printed and read back the way "omnictl apply" does it.
+//
+// The values are the ones which YAML takes for something else than a string when they are not quoted.
+func TestMetadataRoundTrip(t *testing.T) {
+	t.Parallel()
+
+	for _, format := range []string{"yaml", "json"} {
+		t.Run(format, func(t *testing.T) {
+			t.Parallel()
+
+			machine := omni.NewMachine("0755")
+			machine.Metadata().Finalizers().Add("1.10")
+
+			for key, value := range map[string]string{
+				"empty": "",
+				"float": "1.10",
+				"hex":   "0x10",
+				"octal": "0755",
+				"bool":  "True",
+				"null":  "null",
+			} {
+				machine.Metadata().Labels().Set(key, value)
+				machine.Metadata().Annotations().Set(key, value)
+			}
+
+			var buf bytes.Buffer
+
+			out, err := output.NewWriter(format, &buf)
+			require.NoError(t, err)
+
+			require.NoError(t, out.WriteResource(machine, state.Created))
+			require.NoError(t, out.Flush())
+
+			var decoded protobuf.YAMLResource
+
+			require.NoError(t, yaml.Unmarshal(buf.Bytes(), &decoded))
+
+			md := decoded.Resource().Metadata()
+
+			assert.Empty(t, md.Owner())
+			assert.Equal(t, machine.Metadata().ID(), md.ID())
+			assert.Equal(t, machine.Metadata().Labels().Raw(), md.Labels().Raw())
+			assert.Equal(t, machine.Metadata().Annotations().Raw(), md.Annotations().Raw())
+			assert.Equal(t, *machine.Metadata().Finalizers(), *md.Finalizers())
+		})
+	}
 }
