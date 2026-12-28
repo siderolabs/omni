@@ -16,6 +16,7 @@ import (
 	"go.uber.org/zap"
 	"go.yaml.in/yaml/v4"
 
+	"github.com/siderolabs/omni/client/pkg/access/role"
 	"github.com/siderolabs/omni/client/pkg/omni/resources"
 	authres "github.com/siderolabs/omni/client/pkg/omni/resources/auth"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/infra"
@@ -26,6 +27,7 @@ import (
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/clustermachine"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/imagefactory"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/schematic"
+	"github.com/siderolabs/omni/internal/pkg/authz/grants"
 )
 
 func moveClusterTaintFromResourceToLabel(ctx context.Context, st state.State, _ *zap.Logger, _ migrationContext) error {
@@ -874,6 +876,43 @@ func setFeatureFlagsOnSecrets(ctx context.Context, st state.State, logger *zap.L
 	}
 
 	logger.Info("set the Kubernetes and etcd feature flags on the secrets")
+
+	return nil
+}
+
+// userRolesToRoleBindings copies each user and service account role from User.spec.role to the account RoleBinding.
+// It skips infra providers and accounts with the role None.
+func userRolesToRoleBindings(ctx context.Context, st state.State, logger *zap.Logger, _ migrationContext) error {
+	identities, err := safe.ReaderListAll[*authres.Identity](ctx, st)
+	if err != nil {
+		return err
+	}
+
+	for identity := range identities.All() {
+		user, err := safe.ReaderGetByID[*authres.User](ctx, st, identity.TypedSpec().Value.UserId)
+		if err != nil {
+			if state.IsNotFoundError(err) {
+				continue
+			}
+
+			return err
+		}
+
+		userRole, err := role.Parse(user.TypedSpec().Value.Role)
+		if err != nil {
+			logger.Warn("skipped an account with an invalid role", zap.String("identity", identity.Metadata().ID()), zap.String("role", user.TypedSpec().Value.Role))
+
+			continue
+		}
+
+		if userRole == role.None {
+			continue
+		}
+
+		if err = grants.SetAccountRole(ctx, st, identity.Metadata().ID(), userRole); err != nil {
+			return fmt.Errorf("failed to set role for %q: %w", identity.Metadata().ID(), err)
+		}
+	}
 
 	return nil
 }

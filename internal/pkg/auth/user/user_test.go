@@ -24,6 +24,8 @@ import (
 	"github.com/siderolabs/omni/client/pkg/access/role"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/auth"
 	"github.com/siderolabs/omni/internal/pkg/auth/user"
+	"github.com/siderolabs/omni/internal/pkg/authz"
+	"github.com/siderolabs/omni/internal/pkg/authz/grants"
 )
 
 func assertUsers(ctx context.Context, t *testing.T, st state.State, expectedUsers []string) {
@@ -246,5 +248,109 @@ func TestElevateRecoveryAdmin(t *testing.T) {
 		require.NoError(t, user.ElevateRecoveryAdmin(ctx, st, logger, locked))
 
 		assert.Equal(t, roleAdmin, roleOf(ctx, t, st, locked))
+	})
+}
+
+func TestRoleBindingOfUser(t *testing.T) {
+	t.Parallel()
+
+	const alice = "alice@example.com"
+
+	roleFromBinding := func(t *testing.T, st state.State) string {
+		role, err := grants.GetAccountRole(t.Context(), st, alice)
+		require.NoError(t, err)
+
+		return role
+	}
+
+	createReaderBinding := func(t *testing.T, st state.State) {
+		require.NoError(t, grants.SetAccountRole(t.Context(), st, alice, role.Reader))
+	}
+
+	t.Run("create, update and destroy", func(t *testing.T) {
+		t.Parallel()
+
+		st := state.WrapCore(inmem.NewState())
+
+		_, err := user.Create(t.Context(), st, "Alice@Example.com", string(role.Operator))
+		require.NoError(t, err)
+
+		binding, err := safe.StateGetByID[*auth.RoleBinding](t.Context(), st, "user:"+alice)
+		require.NoError(t, err)
+		require.NoError(t, authz.ValidateRoleBinding(binding.Metadata().ID(), binding.TypedSpec().Value))
+		assert.Equal(t, "operator", binding.TypedSpec().Value.Role)
+
+		require.NoError(t, user.Update(t.Context(), st, alice, string(role.Admin)))
+		assert.Equal(t, "admin", roleFromBinding(t, st))
+
+		require.NoError(t, user.Update(t.Context(), st, alice, string(role.None)))
+		assert.Empty(t, roleFromBinding(t, st), "setting the role to None should remove the RoleBinding")
+
+		require.NoError(t, user.Update(t.Context(), st, alice, string(role.Reader)))
+		require.NoError(t, user.Destroy(t.Context(), st, alice))
+		assert.Empty(t, roleFromBinding(t, st), "the RoleBinding is removed with the user")
+	})
+
+	t.Run("user.Create replaces an existing RoleBinding", func(t *testing.T) {
+		t.Parallel()
+
+		st := state.WrapCore(inmem.NewState())
+
+		createReaderBinding(t, st)
+
+		_, err := user.Create(t.Context(), st, alice, string(role.Admin))
+		require.NoError(t, err)
+
+		assert.Equal(t, "admin", roleFromBinding(t, st))
+	})
+
+	t.Run("first login keeps an existing RoleBinding", func(t *testing.T) {
+		t.Parallel()
+
+		st := state.WrapCore(inmem.NewState())
+
+		createReaderBinding(t, st)
+
+		require.NoError(t, user.Ensure(t.Context(), st, alice, role.Operator, false))
+		assert.Equal(t, "reader", roleFromBinding(t, st))
+		assert.Equal(t, string(role.Operator), roleOf(t.Context(), t, st, alice), "User.spec.role should get the role of the login")
+	})
+
+	t.Run("setting the role on every login replaces an existing RoleBinding", func(t *testing.T) {
+		t.Parallel()
+
+		st := state.WrapCore(inmem.NewState())
+
+		createReaderBinding(t, st)
+
+		require.NoError(t, user.Ensure(t.Context(), st, alice, role.Operator, true))
+		assert.Equal(t, "operator", roleFromBinding(t, st))
+
+		require.NoError(t, user.Ensure(t.Context(), st, alice, role.Reader, true))
+		assert.Equal(t, "reader", roleFromBinding(t, st))
+	})
+
+	t.Run("first login creates a missing RoleBinding", func(t *testing.T) {
+		t.Parallel()
+
+		st := state.WrapCore(inmem.NewState())
+
+		require.NoError(t, user.Ensure(t.Context(), st, alice, role.Operator, false))
+		assert.Equal(t, "operator", roleFromBinding(t, st))
+
+		require.NoError(t, user.Ensure(t.Context(), st, alice, role.Reader, false))
+		assert.Equal(t, "operator", roleFromBinding(t, st))
+	})
+
+	t.Run("the recovery admin", func(t *testing.T) {
+		t.Parallel()
+
+		st := state.WrapCore(inmem.NewState())
+
+		require.NoError(t, user.Ensure(t.Context(), st, alice, role.None, false))
+		require.Empty(t, roleFromBinding(t, st))
+
+		require.NoError(t, user.ElevateRecoveryAdmin(t.Context(), st, zaptest.NewLogger(t), alice))
+		assert.Equal(t, "admin", roleFromBinding(t, st))
 	})
 }

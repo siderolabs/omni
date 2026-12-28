@@ -25,6 +25,7 @@ import (
 	authres "github.com/siderolabs/omni/client/pkg/omni/resources/auth"
 	"github.com/siderolabs/omni/internal/pkg/auth"
 	"github.com/siderolabs/omni/internal/pkg/auth/actor"
+	"github.com/siderolabs/omni/internal/pkg/authz/grants"
 )
 
 // Create a service account with the given role.
@@ -135,7 +136,7 @@ func Create(ctx context.Context, st state.State, name, roleName string, armoredP
 		return "", err
 	}
 
-	return key.ID, nil
+	return key.ID, grants.SetAccountRole(ctx, st, id, saRole)
 }
 
 // Destroy service account.
@@ -159,6 +160,11 @@ func Destroy(ctx context.Context, st state.State, name string) error {
 		state.WithLabelQuery(resource.LabelEqual(authres.LabelIdentityUserID, identity.TypedSpec().Value.UserId)),
 	)
 	if err != nil {
+		return err
+	}
+
+	// Remove the account RoleBinding first so a new service account with the same name does not inherit the role.
+	if err = grants.SetAccountRole(ctx, st, id, role.None); err != nil {
 		return err
 	}
 

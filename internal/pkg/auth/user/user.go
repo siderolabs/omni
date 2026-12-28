@@ -22,6 +22,7 @@ import (
 	"github.com/siderolabs/omni/client/pkg/access/role"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/auth"
 	"github.com/siderolabs/omni/internal/pkg/auth/actor"
+	"github.com/siderolabs/omni/internal/pkg/authz/grants"
 )
 
 // ErrIsServiceAccount is returned when an operation is attempted on a service account identity.
@@ -94,6 +95,10 @@ func ElevateRecoveryAdmin(ctx context.Context, st state.State, logger *zap.Logge
 		return err
 	}
 
+	if err = grants.SetAccountRole(ctx, st, email, role.Admin); err != nil {
+		return err
+	}
+
 	if previousRole != string(role.Admin) {
 		logger.Info(
 			"elevated recovery admin, existing sessions must log out and back in to pick up the new role",
@@ -126,7 +131,13 @@ func Create(ctx context.Context, st state.State, email, userRole string) (string
 		return "", err
 	}
 
-	return createIdentityAndUser(ctx, st, email, parsedRole)
+	userID, err := createIdentityAndUser(ctx, st, email, parsedRole)
+	if err != nil {
+		return "", err
+	}
+
+	// Use the requested role even if a RoleBinding already exists for this email.
+	return userID, grants.SetAccountRole(ctx, st, email, parsedRole)
 }
 
 // Update updates the role of the user with the given email.
@@ -145,17 +156,24 @@ func Update(ctx context.Context, st state.State, email, userRole string) error {
 		return err
 	}
 
-	_, err = safe.StateUpdateWithConflicts(
+	return setRole(ctx, st, identity, parsedRole)
+}
+
+// setRole updates both User.spec.role and the account RoleBinding.
+func setRole(ctx context.Context, st state.State, identity *auth.Identity, r role.Role) error {
+	if _, err := safe.StateUpdateWithConflicts(
 		ctx, st,
 		auth.NewUser(identity.TypedSpec().Value.UserId).Metadata(),
 		func(user *auth.User) error {
-			user.TypedSpec().Value.Role = string(parsedRole)
+			user.TypedSpec().Value.Role = string(r)
 
 			return nil
 		},
-	)
+	); err != nil {
+		return err
+	}
 
-	return err
+	return grants.SetAccountRole(ctx, st, identity.Metadata().ID(), r)
 }
 
 // Destroy destroys the user with the given email, cleaning up Identity and User resources.
@@ -173,6 +191,11 @@ func Destroy(ctx context.Context, st state.State, email string) error {
 	_, isServiceAccount := identity.Metadata().Labels().Get(auth.LabelIdentityTypeServiceAccount)
 	if isServiceAccount {
 		return fmt.Errorf("identity %q: %w", email, ErrIsServiceAccount)
+	}
+
+	// Remove the account RoleBinding first so a new user with the same email does not inherit the role.
+	if err = grants.SetAccountRole(ctx, st, email, role.None); err != nil {
+		return err
 	}
 
 	// Destroy public keys associated with the user.
@@ -216,6 +239,26 @@ func Ensure(ctx context.Context, st state.State, email string, r role.Role, upda
 		}
 
 		// User does not exist, create it.
+		//
+		// Keep the existing account RoleBinding on first login unless an IdentityLabelRule sets the role on every login.
+		keepRoleBinding := false
+
+		if !updateRole {
+			existingRole, roleErr := grants.GetAccountRole(ctx, st, email)
+			if roleErr != nil {
+				return roleErr
+			}
+
+			keepRoleBinding = existingRole != ""
+		}
+
+		// Write the RoleBinding before the User. If creating the User fails, the next login starts over and keeps this RoleBinding.
+		if !keepRoleBinding {
+			if roleErr := grants.SetAccountRole(ctx, st, email, r); roleErr != nil {
+				return roleErr
+			}
+		}
+
 		_, createErr := createIdentityAndUser(ctx, st, email, r)
 
 		return createErr
@@ -226,11 +269,7 @@ func Ensure(ctx context.Context, st state.State, email string, r role.Role, upda
 		return nil
 	}
 
-	return safe.StateModify(ctx, st, auth.NewUser(identity.TypedSpec().Value.UserId), func(res *auth.User) error {
-		res.TypedSpec().Value.Role = string(r)
-
-		return nil
-	})
+	return setRole(ctx, st, identity, r)
 }
 
 // createIdentityAndUser creates the Identity and User resources for a new user.
