@@ -10,6 +10,16 @@ message AuthenticateRequest {
   string auth_request_id = 1;
 }
 
+message GetAuthRequestRequest {
+  // Auth Request ID.
+  string auth_request_id = 1;
+}
+
+message GetAuthRequestResponse {
+  // Cluster is the name of the cluster the request asks access to.
+  string cluster = 1;
+}
+
 message AuthenticateResponse {
   // URL to redirect the user to.
   string redirect_url = 1;
@@ -19,6 +29,8 @@ message AuthenticateResponse {
 }
 
 service OIDCService {
+  // GetAuthRequest returns the details of a pending OIDC auth request, so that the user can review it before approving it.
+  rpc GetAuthRequest(GetAuthRequestRequest) returns (GetAuthRequestResponse);
   // Authenticate an OIDC auth request by ID.
   rpc Authenticate(AuthenticateRequest) returns (AuthenticateResponse);
 }

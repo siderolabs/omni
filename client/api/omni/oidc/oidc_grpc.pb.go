@@ -20,13 +20,16 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	OIDCService_Authenticate_FullMethodName = "/oidc.OIDCService/Authenticate"
+	OIDCService_GetAuthRequest_FullMethodName = "/oidc.OIDCService/GetAuthRequest"
+	OIDCService_Authenticate_FullMethodName   = "/oidc.OIDCService/Authenticate"
 )
 
 // OIDCServiceClient is the client API for OIDCService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type OIDCServiceClient interface {
+	// GetAuthRequest returns the details of a pending OIDC auth request, so that the user can review it before approving it.
+	GetAuthRequest(ctx context.Context, in *GetAuthRequestRequest, opts ...grpc.CallOption) (*GetAuthRequestResponse, error)
 	// Authenticate an OIDC auth request by ID.
 	Authenticate(ctx context.Context, in *AuthenticateRequest, opts ...grpc.CallOption) (*AuthenticateResponse, error)
 }
@@ -37,6 +40,16 @@ type oIDCServiceClient struct {
 
 func NewOIDCServiceClient(cc grpc.ClientConnInterface) OIDCServiceClient {
 	return &oIDCServiceClient{cc}
+}
+
+func (c *oIDCServiceClient) GetAuthRequest(ctx context.Context, in *GetAuthRequestRequest, opts ...grpc.CallOption) (*GetAuthRequestResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetAuthRequestResponse)
+	err := c.cc.Invoke(ctx, OIDCService_GetAuthRequest_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *oIDCServiceClient) Authenticate(ctx context.Context, in *AuthenticateRequest, opts ...grpc.CallOption) (*AuthenticateResponse, error) {
@@ -53,6 +66,8 @@ func (c *oIDCServiceClient) Authenticate(ctx context.Context, in *AuthenticateRe
 // All implementations must embed UnimplementedOIDCServiceServer
 // for forward compatibility.
 type OIDCServiceServer interface {
+	// GetAuthRequest returns the details of a pending OIDC auth request, so that the user can review it before approving it.
+	GetAuthRequest(context.Context, *GetAuthRequestRequest) (*GetAuthRequestResponse, error)
 	// Authenticate an OIDC auth request by ID.
 	Authenticate(context.Context, *AuthenticateRequest) (*AuthenticateResponse, error)
 	mustEmbedUnimplementedOIDCServiceServer()
@@ -65,6 +80,9 @@ type OIDCServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedOIDCServiceServer struct{}
 
+func (UnimplementedOIDCServiceServer) GetAuthRequest(context.Context, *GetAuthRequestRequest) (*GetAuthRequestResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAuthRequest not implemented")
+}
 func (UnimplementedOIDCServiceServer) Authenticate(context.Context, *AuthenticateRequest) (*AuthenticateResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Authenticate not implemented")
 }
@@ -87,6 +105,24 @@ func RegisterOIDCServiceServer(s grpc.ServiceRegistrar, srv OIDCServiceServer) {
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&OIDCService_ServiceDesc, srv)
+}
+
+func _OIDCService_GetAuthRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAuthRequestRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OIDCServiceServer).GetAuthRequest(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OIDCService_GetAuthRequest_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OIDCServiceServer).GetAuthRequest(ctx, req.(*GetAuthRequestRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _OIDCService_Authenticate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -114,6 +150,10 @@ var OIDCService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "oidc.OIDCService",
 	HandlerType: (*OIDCServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "GetAuthRequest",
+			Handler:    _OIDCService_GetAuthRequest_Handler,
+		},
 		{
 			MethodName: "Authenticate",
 			Handler:    _OIDCService_Authenticate_Handler,

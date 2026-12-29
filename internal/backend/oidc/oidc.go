@@ -76,15 +76,23 @@ func NewProvider(store Storage, issuerEndpoint string) (*Provider, error) {
 	}, nil
 }
 
+// GetAuthRequest returns the OIDC request by its ID.
+func (p *Provider) GetAuthRequest(requestID string) (op.AuthRequest, error) {
+	return p.storage.GetAuthRequest(requestID)
+}
+
 // AuthenticateRequest authenticates OIDC request.
-func (p *Provider) AuthenticateRequest(requestID, identity string) error {
+//
+// It returns the ID for the authorize callback, which must be given only to the user who approved the request.
+func (p *Provider) AuthenticateRequest(requestID, identity string) (string, error) {
 	return p.storage.AuthenticateRequest(requestID, identity)
 }
 
 // Storage is the OIDC storage interface. It's here because storage.Storage is in internal package.
 type Storage interface {
 	op.Storage
-	AuthenticateRequest(requestID, identity string) error
+	GetAuthRequest(requestID string) (op.AuthRequest, error)
+	AuthenticateRequest(requestID, identity string) (string, error)
 	GetPublicKeyByID(ctx context.Context, keyID string) (any, error)
 	Run(context.Context) error
 }

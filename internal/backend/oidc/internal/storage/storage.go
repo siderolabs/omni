@@ -91,8 +91,15 @@ func (s *Storage) CreateAuthRequest(ctx context.Context, authReq *oidc.AuthReque
 
 // AuthRequestByID implements the op.Storage interface
 // it will be called after the Login UI redirects back to the OIDC endpoint.
-func (s *Storage) AuthRequestByID(ctx context.Context, id string) (op.AuthRequest, error) {
-	return s.authRequestStorage.AuthRequestByID(ctx, id)
+//
+// The ID is the callback ID returned by AuthenticateRequest, not the request ID.
+func (s *Storage) AuthRequestByID(ctx context.Context, callbackID string) (op.AuthRequest, error) {
+	return s.authRequestStorage.AuthRequestByID(ctx, callbackID)
+}
+
+// GetAuthRequest returns the authentication request by the request ID.
+func (s *Storage) GetAuthRequest(requestID string) (op.AuthRequest, error) {
+	return s.authRequestStorage.GetAuthRequest(requestID)
 }
 
 // AuthRequestByCode implements the op.Storage interface
@@ -209,8 +216,8 @@ func (s *Storage) SignatureAlgorithms(context.Context) ([]jose.SignatureAlgorith
 	return []jose.SignatureAlgorithm{jose.RS256}, nil
 }
 
-// AuthenticateRequest implements the `authenticate` interface of the login.
-func (s *Storage) AuthenticateRequest(requestID, identity string) error {
+// AuthenticateRequest implements the `authenticate` interface of the login, and returns the callback ID.
+func (s *Storage) AuthenticateRequest(requestID, identity string) (string, error) {
 	return s.authRequestStorage.AuthenticateRequest(requestID, identity)
 }
 
