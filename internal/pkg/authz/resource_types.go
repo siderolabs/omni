@@ -110,6 +110,8 @@ const (
 	AccessControl ResourceGroup = "access-control"
 	// Credentials are what Omni stores to log in to other systems, e.g., the S3 store of the etcd backups and the BMC of a machine.
 	Credentials ResourceGroup = "credentials"
+	// Autoscaling are the requests of the cluster autoscaler to scale the machine sets of a cluster.
+	Autoscaling ResourceGroup = "autoscaling"
 )
 
 // Access is what a caller needs before the grants are looked at.
@@ -257,6 +259,7 @@ var resourceTypes = map[resource.Type]ResourceType{
 	omni.MachineRequestSetType:                       {Verbs: AllVerbs, Group: MachineManagement},
 	omni.MachineSetDestroyStatusType:                 {Cluster: ClusterByLabel, Verbs: Read, Group: Clusters},
 	omni.MachineSetNodeType:                          {Cluster: ClusterByLabel, Verbs: AllVerbs, Group: Clusters},
+	omni.MachineSetScaleRequestType:                  {Cluster: ClusterByLabel, Verbs: AllVerbs, Group: Autoscaling},
 	omni.MachineSetStatusType:                        {Cluster: ClusterByLabel, Verbs: Read, Group: Clusters},
 	omni.MachineSetType:                              {Cluster: ClusterByLabel, Verbs: AllVerbs, Group: Clusters},
 	omni.MachineStatusLinkType:                       {Cluster: ClusterByMachine, Verbs: Read, Group: Machines},

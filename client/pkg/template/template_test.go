@@ -97,6 +97,12 @@ var cluster2Resources []byte
 //go:embed testdata/cluster3-resources.yaml
 var cluster3Resources []byte
 
+//go:embed testdata/cluster-autoscaled.yaml
+var clusterAutoscaled []byte
+
+//go:embed testdata/cluster-autoscaled-resources.yaml
+var clusterAutoscaledResources []byte
+
 //go:embed testdata/cluster-valid-bootstrapspec-resources.yaml
 var clusterValidBootstrapSpecResources []byte
 
@@ -435,6 +441,11 @@ func TestTranslate(t *testing.T) {
 			name:     "clusterWithManifests",
 			template: clusterWithManifests,
 			expected: clusterWithManifestsResources,
+		},
+		{
+			name:     "clusterAutoscaled",
+			template: clusterAutoscaled,
+			expected: clusterAutoscaledResources,
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

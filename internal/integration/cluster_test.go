@@ -1320,21 +1320,25 @@ func updateMachineClassMachineSets(ctx context.Context, t *testing.T, st state.S
 
 	waitMachineSetNodesSync(ctx, t, st, options)
 
-	ids := rtestutils.ResourceIDs[*omni.MachineSetNode](ctx, t, st, state.WithLabelQuery(resource.LabelEqual(omni.LabelCluster, options.Name)))
+	createNodeLabelPatches(ctx, t, st, options.Name, options.MachineOptions.TalosVersion)
+}
 
-	// populate uuid patches for each machine matching the machine class
+// createNodeLabelPatches labels the Kubernetes node of each machine of the cluster with its machine ID.
+func createNodeLabelPatches(ctx context.Context, t *testing.T, st state.State, clusterName, talosVersion string) {
+	ids := rtestutils.ResourceIDs[*omni.MachineSetNode](ctx, t, st, state.WithLabelQuery(resource.LabelEqual(omni.LabelCluster, clusterName)))
+
 	for _, machineID := range ids {
 		configPatch := omni.NewConfigPatch(
 			fmt.Sprintf("000-%s-uuid-patch", machineID),
-			pair.MakePair(omni.LabelCluster, options.Name),
+			pair.MakePair(omni.LabelCluster, clusterName),
 			pair.MakePair(omni.LabelClusterMachine, machineID),
 		)
 
 		createOrUpdate(ctx, t, st, configPatch, func(cps *omni.ConfigPatch) error {
-			cps.Metadata().Labels().Set(omni.LabelCluster, options.Name)
+			cps.Metadata().Labels().Set(omni.LabelCluster, clusterName)
 			cps.Metadata().Labels().Set(omni.LabelClusterMachine, machineID)
 
-			return cps.TypedSpec().Value.SetUncompressedData(nodeLabelPatch(t, options.MachineOptions.TalosVersion, machineID))
+			return cps.TypedSpec().Value.SetUncompressedData(nodeLabelPatch(t, talosVersion, machineID))
 		})
 	}
 }

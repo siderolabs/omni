@@ -77,5 +77,19 @@ func TestOmniAPIAccessController(t *testing.T) {
 		require.NoError(t, err)
 
 		rtestutils.AssertNoResource[*omni.KubernetesManifestGroup](ctx, t, st, manifestID)
+
+		// an autoscaled machine set turns the access on for the cluster autoscaler
+		machineSet := omni.NewMachineSet(omni.WorkersResourceID(clusterID))
+		machineSet.Metadata().Labels().Set(omni.LabelCluster, clusterID)
+		machineSet.Metadata().Labels().Set(omni.LabelWorkerRole, "")
+		machineSet.TypedSpec().Value.MachineAllocation = &specs.MachineSetSpec_MachineAllocation{
+			Name:           "auto",
+			AllocationType: specs.MachineSetSpec_MachineAllocation_Auto,
+			Autoscaling:    &specs.MachineSetSpec_MachineAllocation_Autoscaling{MinCount: 1, MaxCount: 3},
+		}
+
+		require.NoError(t, st.Create(ctx, machineSet))
+
+		rtestutils.AssertResources(ctx, t, st, []string{manifestID}, func(*omni.KubernetesManifestGroup, *assert.Assertions) {})
 	})
 }

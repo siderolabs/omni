@@ -1,0 +1,20 @@
+# Merged on top of omni-config.yaml: the VMs reach Omni at the gateway of the Proxmox docker network.
+services:
+  siderolink:
+    wireGuard:
+      endpoint: ${PROXMOX_GATEWAY}:50180
+      advertisedEndpoint: ${PROXMOX_GATEWAY}:50180
+  machineAPI:
+    advertisedURL: grpc://${PROXMOX_GATEWAY}:8090
+  omniAPIAccess:
+    endpoint: https://${PROXMOX_GATEWAY}:8099
+    # the certificate is signed by the test CA, which the workloads of the clusters don't trust
+    insecureSkipTLSVerify: true
+    nodeAutoscalerImage: "${NODE_AUTOSCALER_IMAGE}" # empty means the default image
+auth:
+  initialServiceAccount:
+    enabled: true
+    role: Admin
+    name: automation
+    keyPath: ${KEYS_DIR}/automation
+    lifetime: 24h

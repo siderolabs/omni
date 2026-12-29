@@ -271,13 +271,16 @@ config:
       #useOmniSubdomain: false
     # @ignored
     # OmniAPIAccess configures how the workloads of the clusters access the Omni API with the cluster service
-    # accounts.
+    # accounts. The cluster autoscaler which Omni deploys also uses it.
     omniAPIAccess:
       # Endpoint is the URL of the Omni API which the workloads of the clusters connect to. It is written to the
       # Secrets of the cluster service accounts. Defaults to the advertised API URL.
       #endpoint: ""
       # InsecureSkipTLSVerify makes the workloads skip the verification of the Omni API certificate.
       #insecureSkipTLSVerify: false
+      # NodeAutoscalerImage is the image of the omni-node-autoscaler container which runs next to the cluster
+      # autoscaler. Defaults to the omni-node-autoscaler release this Omni version is tested with.
+      #nodeAutoscalerImage: ""
   # Auth contains authentication-related configuration.
   auth:
     # Auth0 contains Auth0 authentication provider configuration.

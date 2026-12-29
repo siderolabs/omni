@@ -19,7 +19,7 @@ func TestOmniAPIAccessPolicyCheck(t *testing.T) {
 
 	policy := cluster.OmniAPIAccessPolicyFromRules(
 		cluster.OmniAPIAccessRule{Namespaces: []string{"monitoring", "ci"}, Roles: []string{"cluster-viewer", "talos-upgrader"}},
-		cluster.OmniAPIAccessRule{Namespaces: []string{"kube-system"}, Roles: []string{"kubernetes-upgrader"}},
+		cluster.OmniAPIAccessRule{Name: "omni-cluster-autoscaler", Namespaces: []string{"kube-system"}, Roles: []string{"cluster-autoscaler"}},
 	)
 
 	assert.True(t, policy.Active())
@@ -28,18 +28,20 @@ func TestOmniAPIAccessPolicyCheck(t *testing.T) {
 	for _, tt := range []struct {
 		name      string
 		namespace string
+		account   string
 		err       string
 		roles     []string
 	}{
 		{name: "allowed", namespace: "monitoring", roles: []string{"cluster-viewer"}},
 		{name: "all allowed roles", namespace: "ci", roles: []string{"cluster-viewer", "talos-upgrader"}},
-		{name: "second rule", namespace: "kube-system", roles: []string{"kubernetes-upgrader"}},
+		{name: "cluster autoscaler", namespace: "kube-system", account: "omni-cluster-autoscaler", roles: []string{"cluster-autoscaler"}},
 		{name: "no roles", namespace: "monitoring", err: "no roles requested"},
 		{name: "namespace", namespace: "default", roles: []string{"cluster-viewer"}, err: `not allowed in the namespace "default"`},
 		{name: "role", namespace: "monitoring", roles: []string{"cluster-viewer", "kubernetes-upgrader"}, err: "are not allowed in the namespace"},
-		// the rules don't mix: the kubernetes-upgrader role is allowed only in kube-system
-		{name: "rules don't mix", namespace: "kube-system", roles: []string{"cluster-viewer"}, err: "are not allowed in the namespace"},
-		{name: "role from another rule", namespace: "monitoring", roles: []string{"kubernetes-upgrader"}, err: "are not allowed in the namespace"},
+		// the rules don't mix: the cluster autoscaler role is allowed only in kube-system
+		{name: "rules don't mix", namespace: "kube-system", account: "omni-cluster-autoscaler", roles: []string{"cluster-viewer"}, err: "are not allowed in the namespace"},
+		{name: "another name", namespace: "kube-system", account: "app", roles: []string{"cluster-autoscaler"}, err: `not allowed in the namespace "kube-system"`},
+		{name: "role from another rule", namespace: "monitoring", roles: []string{"cluster-autoscaler"}, err: "are not allowed in the namespace"},
 		// never allowed, even if the policy lists them
 		{name: "kubernetes user", namespace: "monitoring", roles: []string{"kubernetes-user"}, err: `role "kubernetes-user" can't be given`},
 		{name: "cluster manager", namespace: "monitoring", roles: []string{"cluster-manager"}, err: `role "cluster-manager" can't be given`},
@@ -48,7 +50,7 @@ func TestOmniAPIAccessPolicyCheck(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := policy.Check(tt.namespace, tt.roles)
+			err := policy.Check(tt.namespace, tt.account, tt.roles)
 			if tt.err == "" {
 				require.NoError(t, err)
 
@@ -60,6 +62,6 @@ func TestOmniAPIAccessPolicyCheck(t *testing.T) {
 	}
 
 	// even a policy listing them doesn't allow the roles outside of the cluster scope
-	require.ErrorContains(t, cluster.OmniAPIAccessPolicyFromRules(cluster.OmniAPIAccessRule{Namespaces: []string{"a"}, Roles: []string{"operator"}}).Check("a", []string{"operator"}),
+	require.ErrorContains(t, cluster.OmniAPIAccessPolicyFromRules(cluster.OmniAPIAccessRule{Namespaces: []string{"a"}, Roles: []string{"operator"}}).Check("a", "app", []string{"operator"}),
 		"can't be given")
 }

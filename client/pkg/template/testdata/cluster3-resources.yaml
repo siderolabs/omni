@@ -303,6 +303,7 @@ spec:
         name: test
         machinecount: 1
         allocationtype: 0
+        autoscaling: null
     upgradestrategy: 0
     upgradestrategyconfig: null
     kubernetes: 0
@@ -330,6 +331,7 @@ spec:
         name: test
         machinecount: 0
         allocationtype: 1
+        autoscaling: null
     upgradestrategy: 0
     upgradestrategyconfig: null
     kubernetes: 0

@@ -46,7 +46,16 @@ func ReconcileStatus(rc *ReconciliationContext, machineSetStatus *omni.MachineSe
 		spec.Machines.Requested = machineAllocation.MachineCount
 	}
 
-	spec.MachineAllocation = omni.GetMachineAllocation(machineSet)
+	spec.MachineAllocation = machineAllocation
+
+	// the requested count of an autoscaled machine set is the cluster autoscaler target,
+	// until the autoscaler requests one, the machine set stays as it is
+	if omni.IsAutoscaled(machineAllocation) && rc.GetScaleRequest() != nil {
+		spec.Machines.Requested = uint32(omni.ClampAutoscaledMachineCount(machineAllocation, rc.GetScaleRequest().TypedSpec().Value.TargetCount))
+
+		spec.MachineAllocation = machineAllocation.CloneVT()
+		spec.MachineAllocation.MachineCount = spec.Machines.Requested
+	}
 
 	switch {
 	case len(machineSetNodes) < int(spec.Machines.Requested):

@@ -344,6 +344,8 @@ message ClusterSpec {
     //
     // Turning it off, or removing it, deletes all ServiceAccount.omni.sidero.dev resources in the cluster.
     // They have to be created again after it is turned back on.
+    //
+    // In a cluster with autoscaled machine sets the resources stay, as the cluster autoscaler uses them too, but their keys are revoked.
     OmniAPIAccess omni_api_access = 7;
   }
 
@@ -354,7 +356,8 @@ message ClusterSpec {
   message OmniAPIAccess {
     // Enabled turns the feature on.
     //
-    // Turning it off revokes all service accounts of the cluster, and deletes the ServiceAccount resources with their CRD.
+    // Turning it off revokes all service accounts of the workloads, and deletes the ServiceAccount resources with their CRD,
+    // unless the cluster has autoscaled machine sets.
     bool enabled = 1;
 
     // AllowedNamespaces are the namespaces where the ServiceAccount resources are allowed.
@@ -1043,6 +1046,20 @@ message MachineSetSpec {
       Static = 0;
       // Unlimited allocates all available machines from the machine class/request set.
       Unlimited = 1;
+      // Auto lets the cluster autoscaler pick the amount of machines within the autoscaling bounds.
+      // The machine count is taken from the MachineSetScaleRequest resource, machine_count must not be set.
+      Auto = 2;
+    }
+
+    // Autoscaling defines the bounds the cluster autoscaler can scale the machine set within.
+    message Autoscaling {
+      // MinCount is the minimum amount of machines in the machine set.
+      int32 min_count = 1;
+      // MaxCount is the maximum amount of machines in the machine set.
+      int32 max_count = 2;
+      // ScaleDownUnneededTime is how long a node must be unneeded before the cluster autoscaler removes it.
+      // Unset means the cluster autoscaler default (10m).
+      google.protobuf.Duration scale_down_unneeded_time = 3;
     }
 
     // Name defines the machine class/machine request set id to select the machines from.
@@ -1052,6 +1069,8 @@ message MachineSetSpec {
     // AllocationType defines special constants for the amount of machines to be allocated.
     Type allocation_type = 3;
     reserved 4;
+    // Autoscaling defines the autoscaling bounds, required when the allocation type is Auto.
+    Autoscaling autoscaling = 5;
   }
 
   // BootstrapSpec defines the bootstrap spec for the control plane machine set.
@@ -1190,6 +1209,7 @@ message MachineSetStatusSpec {
   // config_hash is the combined hash of all cluster machines which are part of the machine set.
   string config_hash = 5;
   // MachineAllocation is copied from the input MachineSet resource.
+  // For the Auto allocation type machine_count is set to the effective autoscaler target count.
   MachineSetSpec.MachineAllocation machine_allocation = 6;
   // LockedUpdates is the number of machines which have pending config update but are locked.
   uint32 locked_updates = 7;
@@ -1202,6 +1222,20 @@ message MachineSetStatusSpec {
 
   // EtcdEnabled is true if the machines of the machine set run etcd, unless a machine overrides it.
   bool etcd_enabled = 12;
+}
+
+// MachineSetScaleRequestSpec is what the cluster autoscaler requested for a machine set with the Auto allocation type.
+//
+// It is written by the omni-node-autoscaler which runs next to the cluster autoscaler in the cluster,
+// with a service account which has the cluster-autoscaler role in the cluster.
+message MachineSetScaleRequestSpec {
+  // TargetCount is the amount of machines the cluster autoscaler wants in the machine set.
+  // It must be within the machine set autoscaling bounds.
+  int32 target_count = 1;
+
+  // DeleteRequestIds are the IDs of the machine requests the cluster autoscaler picked for removal.
+  // They are removed regardless of the target count, the machine set is then scaled to it.
+  repeated string delete_request_ids = 2;
 }
 
 // ClusterServiceAccountSpec is a service account requested from a cluster by a ServiceAccount.omni.sidero.dev Kubernetes resource.

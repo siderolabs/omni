@@ -225,6 +225,7 @@ resources:
       - MachinePendingUpdates.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
       - MachineSetDestroyStatuses.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
       - MachineSetNodes.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
+      - MachineSetScaleRequests.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
       - MachineSetStatuses.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
       - MachineSets.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied
       - MachineUpgradeStatuses.omni.sidero.dev # cluster-a: reads allowed, writes denied. cluster-b: all calls denied

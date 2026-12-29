@@ -36,6 +36,7 @@ var UserManagedResourceTypes = []resource.Type{
 	omni.MachineLabelsType,
 	omni.MachineSetType,
 	omni.MachineSetNodeType,
+	omni.MachineSetScaleRequestType,
 	omni.EtcdBackupS3ConfType,
 	omni.ExtensionsConfigurationType,
 	omni.KernelArgsType,

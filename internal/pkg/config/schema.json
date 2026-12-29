@@ -351,7 +351,7 @@
           "$ref": "#/definitions/WorkloadProxy"
         },
         "omniAPIAccess": {
-          "description": "OmniAPIAccess configures how the workloads of the clusters access the Omni API with the cluster service accounts.",
+          "description": "OmniAPIAccess configures how the workloads of the clusters access the Omni API with the cluster service accounts. The cluster autoscaler which Omni deploys also uses it.",
           "$ref": "#/definitions/OmniAPIAccessService"
         }
       }
@@ -369,6 +369,13 @@
         "insecureSkipTLSVerify": {
           "description": "InsecureSkipTLSVerify makes the workloads skip the verification of the Omni API certificate.",
           "type": "boolean",
+          "goJSONSchema": {
+            "pointer": true
+          }
+        },
+        "nodeAutoscalerImage": {
+          "description": "NodeAutoscalerImage is the image of the omni-node-autoscaler container which runs next to the cluster autoscaler. Defaults to the omni-node-autoscaler release this Omni version is tested with.",
+          "type": "string",
           "goJSONSchema": {
             "pointer": true
           }

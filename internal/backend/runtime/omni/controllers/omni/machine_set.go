@@ -13,6 +13,7 @@ import (
 	"github.com/cosi-project/runtime/pkg/state"
 
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
+	customcleanup "github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/cleanup"
 )
 
 // MachineSetController manages MachineSet resource lifecycle.
@@ -32,6 +33,8 @@ func NewMachineSetController() *MachineSetController {
 						resource.LabelExists(omni.LabelManagedByMachineSetNodeController, resource.NotMatches),
 					)
 				}),
+				// the cluster autoscaler scale request has the same ID as the machine set and no owner
+				&customcleanup.SameIDHandler[*omni.MachineSet, *omni.MachineSetScaleRequest]{},
 				cleanup.RemoveOutputs[*omni.ExtensionsConfiguration](func(machineSet *omni.MachineSet) state.ListOption {
 					return state.WithLabelQuery(resource.LabelEqual(omni.LabelMachineSet, machineSet.Metadata().ID()))
 				}),

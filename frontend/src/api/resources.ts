@@ -255,6 +255,7 @@ export const MachineSetType = "MachineSets.omni.sidero.dev";
 export const MachineSetConfigStatusType = "MachineSetConfigStatuses.omni.sidero.dev";
 export const MachineSetDestroyStatusType = "MachineSetDestroyStatuses.omni.sidero.dev";
 export const MachineSetNodeType = "MachineSetNodes.omni.sidero.dev";
+export const MachineSetScaleRequestType = "MachineSetScaleRequests.omni.sidero.dev";
 export const MachineSetStatusType = "MachineSetStatuses.omni.sidero.dev";
 export const MachineStatusType = "MachineStatuses.omni.sidero.dev";
 export const MachineStatusLinkType = "MachineStatusLinks.omni.sidero.dev";

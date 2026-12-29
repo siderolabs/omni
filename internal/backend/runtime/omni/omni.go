@@ -85,6 +85,7 @@ import (
 	"github.com/siderolabs/omni/internal/backend/talos/lifecycle"
 	"github.com/siderolabs/omni/internal/pkg/auth/actor"
 	"github.com/siderolabs/omni/internal/pkg/config"
+	omniconstants "github.com/siderolabs/omni/internal/pkg/constants"
 	newgroup "github.com/siderolabs/omni/internal/pkg/errgroup"
 	"github.com/siderolabs/omni/internal/pkg/imagefactory/tokenfile"
 	"github.com/siderolabs/omni/internal/pkg/siderolink"
@@ -265,6 +266,7 @@ func NewRuntime(cfg *config.Params, talosClientFactory *talos.ClientFactory, dns
 		omnictrl.NewMachineExtensionsController(),
 		omnictrl.NewMachineSetStatusController(),
 		omnictrl.NewMachineSetNodeController(),
+		omnictrl.NewMachineSetScaleRequestCleanupController(),
 		omnictrl.NewMachineSetEtcdAuditController(talosClientFactory, time.Minute),
 		redactedmachineconfig.NewController(redactedmachineconfig.ControllerOptions{}),
 		schematic.NewConfigurationController(imageFactoryClients),
@@ -431,11 +433,21 @@ func NewRuntime(cfg *config.Params, talosClientFactory *talos.ClientFactory, dns
 }
 
 // newClusterManifestControllers creates the controllers which put the Omni features into the clusters: the workload proxy,
-// and the access of the cluster workloads to the Omni API with the cluster service accounts.
+// the access of the cluster workloads to the Omni API with the cluster service accounts, and the cluster autoscaler which uses it.
 func newClusterManifestControllers(cfg *config.Params, kubernetesRuntime omnictrl.KubernetesRuntime) ([]controller.QController, error) {
 	clusterWorkloadProxyController, err := cluster.NewWorkloadProxyController(
 		cfg.Services.WorkloadProxy.GetEnabled(),
 	)
+	if err != nil {
+		return nil, err
+	}
+
+	nodeAutoscalerImage := cfg.Services.OmniAPIAccess.GetNodeAutoscalerImage()
+	if nodeAutoscalerImage == "" {
+		nodeAutoscalerImage = omniconstants.NodeAutoscalerImage
+	}
+
+	clusterAutoscalerController, err := cluster.NewClusterAutoscalerController(nodeAutoscalerImage)
 	if err != nil {
 		return nil, err
 	}
@@ -456,6 +468,7 @@ func newClusterManifestControllers(cfg *config.Params, kubernetesRuntime omnictr
 
 	return []controller.QController{
 		clusterWorkloadProxyController,
+		clusterAutoscalerController,
 		cluster.NewOmniAPIAccessController(),
 		clusterserviceaccount.NewWatchController(clientFactory),
 		clusterserviceaccount.NewController(clientFactory, clusterserviceaccount.Options{
@@ -529,6 +542,7 @@ func RuntimeCacheOptions() []options.Option {
 		safe.WithResourceCache[*omni.MachineSet](),
 		safe.WithResourceCache[*omni.MachineSetDestroyStatus](),
 		safe.WithResourceCache[*omni.MachineSetStatus](),
+		safe.WithResourceCache[*omni.MachineSetScaleRequest](),
 		safe.WithResourceCache[*omni.ClusterServiceAccount](),
 		safe.WithResourceCache[*omni.ClusterServiceAccountStatus](),
 		safe.WithResourceCache[*omni.ClusterServiceAccountWatchStatus](),

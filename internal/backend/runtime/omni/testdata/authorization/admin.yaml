@@ -32,6 +32,7 @@ resources:
       - MachineLabels.omni.sidero.dev # all calls allowed
       - MachineRequestSets.omni.sidero.dev # all calls allowed
       - MachineSetNodes.omni.sidero.dev # all calls allowed
+      - MachineSetScaleRequests.omni.sidero.dev # all calls allowed
       - MachineSets.omni.sidero.dev # all calls allowed
       - NodeForceDestroyRequests.omni.sidero.dev # all calls allowed
       - RoleBindings.omni.sidero.dev # all calls allowed

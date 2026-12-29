@@ -5,7 +5,11 @@
 
 import { Runtime } from '@/api/common/omni.pb'
 import { type Resource, ResourceService } from '@/api/grpc'
-import { type MachineSetSpec, MachineSetSpecMachineAllocationType } from '@/api/omni/specs/omni.pb'
+import {
+  type MachineSetSpec,
+  type MachineSetSpecMachineAllocationAutoscaling,
+  MachineSetSpecMachineAllocationType,
+} from '@/api/omni/specs/omni.pb'
 import { withRuntime } from '@/api/options'
 import {
   ControlPlanesIDSuffix,
@@ -88,6 +92,10 @@ const machineSetName = (clusterId?: string, id?: string) => {
   return id.substring(clusterId.length + 1)
 }
 
+// autoscalingRange describes the bounds of an autoscaled machine set, such as "1-5 Machines".
+export const autoscalingRange = (autoscaling?: MachineSetSpecMachineAllocationAutoscaling) =>
+  `${autoscaling?.min_count ?? 0}-${autoscaling?.max_count ?? 0} Machines`
+
 export const scaleMachineSet = async (
   id: string,
   machineCount: number,
@@ -105,6 +113,11 @@ export const scaleMachineSet = async (
     },
     withRuntime(Runtime.Omni),
   )
+
+  const allocation = ms.spec.machine_class ?? ms.spec.machine_allocation
+  if (allocation?.allocation_type === MachineSetSpecMachineAllocationType.Auto) {
+    throw new Error('machine set is scaled by the cluster autoscaler')
+  }
 
   if (allocationType !== MachineSetSpecMachineAllocationType.Static) {
     machineCount = 0

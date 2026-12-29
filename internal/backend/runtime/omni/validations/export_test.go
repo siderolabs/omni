@@ -129,5 +129,9 @@ func RoleResourceValidationOptions() []validated.StateOption {
 	return roleResourceValidationOptions()
 }
 
+func MachineSetScaleRequestValidationOptions(st state.State) []validated.StateOption {
+	return machineSetScaleRequestValidationOptions(st)
+}
+
 // ValidateOmniAPIAccess exports validateOmniAPIAccess for testing.
 var ValidateOmniAPIAccess = validateOmniAPIAccess

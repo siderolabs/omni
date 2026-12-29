@@ -97,6 +97,7 @@ resources:
       - MachineRequestSets.omni.sidero.dev # reads allowed, writes denied
       - MachineSetDestroyStatuses.omni.sidero.dev # reads allowed, writes denied
       - MachineSetNodes.omni.sidero.dev # reads allowed, writes denied
+      - MachineSetScaleRequests.omni.sidero.dev # reads allowed, writes denied
       - MachineSetStatuses.omni.sidero.dev # reads allowed, writes denied
       - MachineSets.omni.sidero.dev # reads allowed, writes denied
       - MachineStatusLabels.omni.sidero.dev # reads allowed, writes denied

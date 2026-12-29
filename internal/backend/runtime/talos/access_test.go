@@ -33,7 +33,7 @@ func TestNoAccessAnswerDoesNotDependOnTarget(t *testing.T) {
 		var clusters []string
 
 		switch subject.Name {
-		case "none":
+		case "none", "binding-cluster-autoscaler-a": // has no access to the Talos API
 			clusters = []string{authztest.ClusterA, authztest.ClusterB}
 		case "acl-reader-a", "binding-cluster-manager-a": // has access to cluster-a only
 			clusters = []string{authztest.ClusterB}

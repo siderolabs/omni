@@ -635,6 +635,11 @@ type OmniAPIAccessService struct {
 	// InsecureSkipTLSVerify makes the workloads skip the verification of the Omni API
 	// certificate.
 	InsecureSkipTLSVerify *bool `json:"insecureSkipTLSVerify,omitempty,omitzero" yaml:"insecureSkipTLSVerify,omitempty"`
+
+	// NodeAutoscalerImage is the image of the omni-node-autoscaler container which
+	// runs next to the cluster autoscaler. Defaults to the omni-node-autoscaler
+	// release this Omni version is tested with.
+	NodeAutoscalerImage *string `json:"nodeAutoscalerImage,omitempty,omitzero" yaml:"nodeAutoscalerImage,omitempty"`
 }
 
 // Params is the Omni configuration root object.
@@ -870,7 +875,8 @@ type Services struct {
 	Metrics Service `json:"metrics" yaml:"metrics"`
 
 	// OmniAPIAccess configures how the workloads of the clusters access the Omni API
-	// with the cluster service accounts.
+	// with the cluster service accounts. The cluster autoscaler which Omni deploys
+	// also uses it.
 	OmniAPIAccess OmniAPIAccessService `json:"omniAPIAccess" yaml:"omniAPIAccess"`
 
 	// Siderolink contains SideroLink service configuration. It is the service

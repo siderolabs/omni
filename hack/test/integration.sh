@@ -22,6 +22,11 @@ case "$TEST_CLASS" in
   ./hack/test/integration-qemu.sh
   ;;
 
+"integration-proxmox")
+  echo "Starting Integration Tests with Proxmox..."
+  ./hack/test/integration-proxmox.sh
+  ;;
+
 "e2e-qemu")
   echo "Starting End-to-End Tests with QEMU..."
   ./hack/test/e2e-qemu.sh
@@ -54,7 +59,7 @@ case "$TEST_CLASS" in
 
 *)
   # The catch-all (default) case if nothing matches
-  echo "Error: Unknown TEST_CLASS '$TEST_CLASS'. Please use integration-talemu, integration-qemu, e2e-qemu, e2e-talemu, e2e-talemu-enterprise, e2e-auth0, e2e-saml or e2e-helm."
+  echo "Error: Unknown TEST_CLASS '$TEST_CLASS'. Please use integration-talemu, integration-qemu, integration-proxmox, e2e-qemu, e2e-talemu, e2e-talemu-enterprise, e2e-auth0, e2e-saml or e2e-helm."
   exit 1
   ;;
 esac

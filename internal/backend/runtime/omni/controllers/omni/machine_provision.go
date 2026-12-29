@@ -17,6 +17,7 @@ import (
 	"github.com/siderolabs/gen/xerrors"
 	"go.uber.org/zap"
 
+	"github.com/siderolabs/omni/client/api/omni/specs"
 	"github.com/siderolabs/omni/client/pkg/omni/resources/omni"
 	"github.com/siderolabs/omni/internal/backend/runtime/omni/controllers/omni/internal/mappers"
 )
@@ -73,7 +74,10 @@ func NewMachineProvisionController() *MachineProvisionController {
 				machineRequestSet.TypedSpec().Value.ProviderData = provision.ProviderData
 				machineRequestSet.TypedSpec().Value.GrpcTunnel = provision.GrpcTunnel
 
-				expectMachines := machineAllocation.MachineCount
+				expectMachines, err := expectedMachineCount(ctx, r, machineSet, machineAllocation)
+				if err != nil {
+					return err
+				}
 
 				machineSetStatus, err := safe.ReaderGetByID[*omni.MachineSetStatus](ctx, r, machineSet.Metadata().ID())
 				if err != nil && !state.IsNotFoundError(err) {
@@ -107,6 +111,9 @@ func NewMachineProvisionController() *MachineProvisionController {
 		qtransform.WithExtraMappedInput[*omni.MachineSetStatus](
 			qtransform.MapperSameID[*omni.MachineSet](),
 		),
+		qtransform.WithExtraMappedInput[*omni.MachineSetScaleRequest](
+			qtransform.MapperSameID[*omni.MachineSet](),
+		),
 		qtransform.WithExtraMappedInput[*omni.MachineClass](
 			qtransform.MapperFuncFromTyped[*omni.MachineClass](
 				func(ctx context.Context, _ *zap.Logger, r controller.QRuntime, res *omni.MachineClass) ([]resource.Pointer, error) {
@@ -138,4 +145,25 @@ func NewMachineProvisionController() *MachineProvisionController {
 		qtransform.WithOutputKind(controller.OutputShared),
 		qtransform.WithConcurrency(4),
 	)
+}
+
+// expectedMachineCount returns the machine count of the machine set.
+//
+// The machine count of an autoscaled machine set comes from the cluster autoscaler,
+// the machine set is skipped until it has requested one.
+func expectedMachineCount(ctx context.Context, r controller.Reader, machineSet *omni.MachineSet, machineAllocation *specs.MachineSetSpec_MachineAllocation) (uint32, error) {
+	if !omni.IsAutoscaled(machineAllocation) {
+		return machineAllocation.MachineCount, nil
+	}
+
+	scaleRequest, err := safe.ReaderGetByID[*omni.MachineSetScaleRequest](ctx, r, machineSet.Metadata().ID())
+	if err != nil {
+		if state.IsNotFoundError(err) {
+			return 0, xerrors.NewTaggedf[qtransform.SkipReconcileTag]("machine set %q has no scale request yet", machineSet.Metadata().ID())
+		}
+
+		return 0, err
+	}
+
+	return uint32(omni.ClampAutoscaledMachineCount(machineAllocation, scaleRequest.TypedSpec().Value.TargetCount)), nil
 }

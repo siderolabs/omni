@@ -2212,6 +2212,204 @@ func TestMachineSetClassesValidation(t *testing.T) {
 	require.ErrorContains(t, err, "machine set is not empty")
 }
 
+// TestMachineSetAutoscalingValidation is not parallel: its subtests create and remove the same machine sets one after another.
+func TestMachineSetAutoscalingValidation(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	t.Cleanup(cancel)
+
+	innerSt := state.WrapCore(inmem.NewState())
+
+	etcdBackupStoreFactory, err := store.NewStoreFactory(config.EtcdBackup{})
+	require.NoError(t, err)
+
+	st := validated.NewState(innerSt, validations.MachineSetValidationOptions(state.WrapCore(innerSt), etcdBackupStoreFactory)...)
+
+	require.NoError(t, st.Create(ctx, omnires.NewCluster("test-cluster")))
+
+	autoProvisioned := omnires.NewMachineClass("auto-provisioned")
+	autoProvisioned.TypedSpec().Value.AutoProvision = &specs.MachineClassSpec_Provision{ProviderId: "test"}
+
+	require.NoError(t, st.Create(ctx, autoProvisioned))
+
+	manual := omnires.NewMachineClass("manual")
+	manual.TypedSpec().Value.MatchLabels = []string{"a"}
+
+	require.NoError(t, st.Create(ctx, manual))
+
+	autoscaling := func(minCount, maxCount int32) *specs.MachineSetSpec_MachineAllocation_Autoscaling {
+		return &specs.MachineSetSpec_MachineAllocation_Autoscaling{MinCount: minCount, MaxCount: maxCount}
+	}
+
+	for _, tt := range []struct {
+		allocation   *specs.MachineSetSpec_MachineAllocation
+		name         string
+		errContains  string
+		controlPlane bool
+	}{
+		{
+			name: "valid",
+			allocation: &specs.MachineSetSpec_MachineAllocation{
+				Name: "auto-provisioned", AllocationType: specs.MachineSetSpec_MachineAllocation_Auto, Autoscaling: autoscaling(1, 3),
+			},
+		},
+		{
+			name: "min equals max",
+			allocation: &specs.MachineSetSpec_MachineAllocation{
+				Name: "auto-provisioned", AllocationType: specs.MachineSetSpec_MachineAllocation_Auto, Autoscaling: autoscaling(0, 1),
+			},
+		},
+		{
+			name: "no bounds",
+			allocation: &specs.MachineSetSpec_MachineAllocation{
+				Name: "auto-provisioned", AllocationType: specs.MachineSetSpec_MachineAllocation_Auto,
+			},
+			errContains: "autoscaling bounds must be set",
+		},
+		{
+			name: "machine count",
+			allocation: &specs.MachineSetSpec_MachineAllocation{
+				Name: "auto-provisioned", AllocationType: specs.MachineSetSpec_MachineAllocation_Auto, Autoscaling: autoscaling(1, 3), MachineCount: 2,
+			},
+			errContains: "machine count",
+		},
+		{
+			name: "zero max",
+			allocation: &specs.MachineSetSpec_MachineAllocation{
+				Name: "auto-provisioned", AllocationType: specs.MachineSetSpec_MachineAllocation_Auto, Autoscaling: autoscaling(0, 0),
+			},
+			errContains: "max count must be greater than zero",
+		},
+		{
+			name: "negative min",
+			allocation: &specs.MachineSetSpec_MachineAllocation{
+				Name: "auto-provisioned", AllocationType: specs.MachineSetSpec_MachineAllocation_Auto, Autoscaling: autoscaling(-1, 3),
+			},
+			errContains: "min count must not be negative",
+		},
+		{
+			name: "negative max",
+			allocation: &specs.MachineSetSpec_MachineAllocation{
+				Name: "auto-provisioned", AllocationType: specs.MachineSetSpec_MachineAllocation_Auto, Autoscaling: autoscaling(0, -1),
+			},
+			errContains: "max count must be greater than zero",
+		},
+		{
+			name: "min above max",
+			allocation: &specs.MachineSetSpec_MachineAllocation{
+				Name: "auto-provisioned", AllocationType: specs.MachineSetSpec_MachineAllocation_Auto, Autoscaling: autoscaling(4, 3),
+			},
+			errContains: "is greater than max count",
+		},
+		{
+			name: "scale down unneeded time",
+			allocation: &specs.MachineSetSpec_MachineAllocation{
+				Name: "auto-provisioned", AllocationType: specs.MachineSetSpec_MachineAllocation_Auto, Autoscaling: &specs.MachineSetSpec_MachineAllocation_Autoscaling{
+					MinCount: 1, MaxCount: 3, ScaleDownUnneededTime: durationpb.New(time.Minute),
+				},
+			},
+		},
+		{
+			name: "zero scale down unneeded time",
+			allocation: &specs.MachineSetSpec_MachineAllocation{
+				Name: "auto-provisioned", AllocationType: specs.MachineSetSpec_MachineAllocation_Auto, Autoscaling: &specs.MachineSetSpec_MachineAllocation_Autoscaling{
+					MinCount: 1, MaxCount: 3, ScaleDownUnneededTime: durationpb.New(0),
+				},
+			},
+			errContains: "scale down unneeded time must be positive",
+		},
+		{
+			name: "manual machine class",
+			allocation: &specs.MachineSetSpec_MachineAllocation{
+				Name: "manual", AllocationType: specs.MachineSetSpec_MachineAllocation_Auto, Autoscaling: autoscaling(1, 3),
+			},
+			errContains: "is not using autoprovision",
+		},
+		{
+			name: "missing machine class",
+			allocation: &specs.MachineSetSpec_MachineAllocation{
+				Name: "missing", AllocationType: specs.MachineSetSpec_MachineAllocation_Auto, Autoscaling: autoscaling(1, 3),
+			},
+			errContains: "doesn't exist",
+		},
+		{
+			name: "control plane",
+			allocation: &specs.MachineSetSpec_MachineAllocation{
+				Name: "auto-provisioned", AllocationType: specs.MachineSetSpec_MachineAllocation_Auto, Autoscaling: autoscaling(1, 3),
+			},
+			controlPlane: true,
+			errContains:  "not supported for the control plane",
+		},
+		{
+			name: "bounds with static allocation",
+			allocation: &specs.MachineSetSpec_MachineAllocation{
+				Name: "auto-provisioned", AllocationType: specs.MachineSetSpec_MachineAllocation_Static, MachineCount: 1, Autoscaling: autoscaling(1, 3),
+			},
+			errContains: "autoscaling can be set only if auto allocation type is used",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			id := omnires.WorkersResourceID("test-cluster")
+			role := omnires.LabelWorkerRole
+
+			if tt.controlPlane {
+				id = omnires.ControlPlanesResourceID("test-cluster")
+				role = omnires.LabelControlPlaneRole
+			}
+
+			machineSet := omnires.NewMachineSet(id)
+			machineSet.Metadata().Labels().Set(omnires.LabelCluster, "test-cluster")
+			machineSet.Metadata().Labels().Set(role, "")
+			machineSet.TypedSpec().Value.MachineAllocation = tt.allocation
+
+			err := st.Create(ctx, machineSet)
+
+			if tt.errContains == "" {
+				require.NoError(t, err)
+				require.NoError(t, st.Destroy(ctx, machineSet.Metadata()))
+
+				return
+			}
+
+			require.True(t, validated.IsValidationError(err), "expected validation error, got %v", err)
+			require.ErrorContains(t, err, tt.errContains)
+		})
+	}
+
+	t.Run("switch a non-empty machine set to auto", func(t *testing.T) {
+		machineSet := omnires.NewMachineSet(omnires.WorkersResourceID("test-cluster"))
+		machineSet.Metadata().Labels().Set(omnires.LabelCluster, "test-cluster")
+		machineSet.Metadata().Labels().Set(omnires.LabelWorkerRole, "")
+		machineSet.TypedSpec().Value.MachineAllocation = &specs.MachineSetSpec_MachineAllocation{
+			Name: "auto-provisioned", AllocationType: specs.MachineSetSpec_MachineAllocation_Static, MachineCount: 1,
+		}
+
+		require.NoError(t, st.Create(ctx, machineSet))
+
+		toAuto := func(res *omnires.MachineSet) error {
+			res.TypedSpec().Value.MachineAllocation = &specs.MachineSetSpec_MachineAllocation{
+				Name: "auto-provisioned", AllocationType: specs.MachineSetSpec_MachineAllocation_Auto, Autoscaling: autoscaling(1, 3),
+			}
+
+			return nil
+		}
+
+		machineSetNode := omnires.NewMachineSetNode("machine", machineSet)
+		machineSetNode.Metadata().Labels().Set(omnires.LabelMachineSet, machineSet.Metadata().ID())
+
+		require.NoError(t, innerSt.Create(ctx, machineSetNode))
+
+		_, err := safe.StateUpdateWithConflicts(ctx, state.WrapCore(st), machineSet.Metadata(), toAuto)
+		require.True(t, validated.IsValidationError(err), "expected validation error, got %v", err)
+		require.ErrorContains(t, err, "switching it to the auto allocation type is not allowed")
+
+		// an empty machine set can be switched
+		require.NoError(t, innerSt.Destroy(ctx, machineSetNode.Metadata()))
+
+		_, err = safe.StateUpdateWithConflicts(ctx, state.WrapCore(st), machineSet.Metadata(), toAuto)
+		require.NoError(t, err)
+	})
+}
+
 func TestMachineClassValidation(t *testing.T) {
 	t.Parallel()
 
@@ -4744,4 +4942,111 @@ func TestOwnAccessValidation(t *testing.T) {
 
 		require.NoError(t, st.Destroy(actor.MarkContextAsInternalActor(alice), auth.NewRoleBinding("admins").Metadata()))
 	})
+}
+
+// TestMachineSetScaleRequestValidation is not parallel: the steps after the table change the state the table relies on.
+func TestMachineSetScaleRequestValidation(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	t.Cleanup(cancel)
+
+	innerSt := state.WrapCore(inmem.NewState())
+	st := validated.NewState(innerSt, validations.MachineSetScaleRequestValidationOptions(innerSt)...)
+
+	autoscaled := omnires.NewMachineSet("cluster-a-workers")
+	autoscaled.Metadata().Labels().Set(omnires.LabelCluster, "cluster-a")
+	autoscaled.TypedSpec().Value.MachineAllocation = &specs.MachineSetSpec_MachineAllocation{
+		Name:           "class",
+		AllocationType: specs.MachineSetSpec_MachineAllocation_Auto,
+		Autoscaling:    &specs.MachineSetSpec_MachineAllocation_Autoscaling{MinCount: 1, MaxCount: 3},
+	}
+
+	static := omnires.NewMachineSet("cluster-a-static")
+	static.Metadata().Labels().Set(omnires.LabelCluster, "cluster-a")
+	static.TypedSpec().Value.MachineAllocation = &specs.MachineSetSpec_MachineAllocation{Name: "class", MachineCount: 2}
+
+	ownRequest := infra.NewMachineRequest("cluster-a-workers-abcdef")
+	ownRequest.Metadata().Labels().Set(omnires.LabelMachineRequestSet, autoscaled.Metadata().ID())
+
+	foreignRequest := infra.NewMachineRequest("cluster-b-workers-abcdef")
+	foreignRequest.Metadata().Labels().Set(omnires.LabelMachineRequestSet, "cluster-b-workers")
+
+	for _, res := range []resource.Resource{autoscaled, static, ownRequest, foreignRequest} {
+		require.NoError(t, innerSt.Create(ctx, res))
+	}
+
+	newRequest := func(id, cluster string, target int32, deleteIDs ...string) *omnires.MachineSetScaleRequest {
+		res := omnires.NewMachineSetScaleRequest(id)
+		res.Metadata().Labels().Set(omnires.LabelCluster, cluster)
+		res.Metadata().Labels().Set(omnires.LabelMachineSet, id)
+		res.TypedSpec().Value.TargetCount = target
+		res.TypedSpec().Value.DeleteRequestIds = deleteIDs
+
+		return res
+	}
+
+	for _, tc := range []struct {
+		res         *omnires.MachineSetScaleRequest
+		name        string
+		errContains string
+	}{
+		{name: "missing machine set", res: newRequest("cluster-a-missing", "cluster-a", 1), errContains: "doesn't exist"},
+		{name: "not autoscaled", res: newRequest("cluster-a-static", "cluster-a", 1), errContains: "is not autoscaled"},
+		{name: "another cluster", res: newRequest("cluster-a-workers", "cluster-b", 1), errContains: "belongs to cluster"},
+		{name: "below min", res: newRequest("cluster-a-workers", "cluster-a", 0), errContains: "not within the autoscaling bounds"},
+		{name: "above max", res: newRequest("cluster-a-workers", "cluster-a", 4), errContains: "not within the autoscaling bounds"},
+		{name: "negative", res: newRequest("cluster-a-workers", "cluster-a", -1), errContains: "not within the autoscaling bounds"},
+		{name: "foreign request", res: newRequest("cluster-a-workers", "cluster-a", 1, foreignRequest.Metadata().ID()), errContains: "doesn't belong"},
+		{name: "missing request", res: newRequest("cluster-a-workers", "cluster-a", 1, "cluster-a-workers-gone"), errContains: "doesn't exist"},
+		{
+			name: "duplicate requests", errContains: "must be unique",
+			res: newRequest("cluster-a-workers", "cluster-a", 1, ownRequest.Metadata().ID(), ownRequest.Metadata().ID()),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := st.Create(ctx, tc.res)
+			require.True(t, validated.IsValidationError(err), "expected validation error, got %v", err)
+			assert.ErrorContains(t, err, tc.errContains)
+		})
+	}
+
+	res := newRequest("cluster-a-workers", "cluster-a", 2)
+	require.NoError(t, st.Create(ctx, res))
+
+	// the cluster autoscaler picks a request and scales down
+	res.TypedSpec().Value.TargetCount = 1
+	res.TypedSpec().Value.DeleteRequestIds = []string{ownRequest.Metadata().ID()}
+	require.NoError(t, st.Update(ctx, res))
+
+	// the picked request is gone, it can stay in the list
+	require.NoError(t, innerSt.Destroy(ctx, ownRequest.Metadata()))
+
+	current, err := safe.StateGetByID[*omnires.MachineSetScaleRequest](ctx, st, res.Metadata().ID())
+	require.NoError(t, err)
+
+	current.TypedSpec().Value.TargetCount = 2
+	require.NoError(t, st.Update(ctx, current))
+
+	// the labels can't be moved to another cluster
+	current.Metadata().Labels().Set(omnires.LabelCluster, "cluster-b")
+
+	err = st.Update(ctx, current)
+	require.True(t, validated.IsValidationError(err), "expected validation error, got %v", err)
+
+	// the bounds changed, an unchanged target which is out of them is kept
+	current.Metadata().Labels().Set(omnires.LabelCluster, "cluster-a")
+
+	_, err = safe.StateUpdateWithConflicts(ctx, innerSt, autoscaled.Metadata(), func(ms *omnires.MachineSet) error {
+		ms.TypedSpec().Value.MachineAllocation.Autoscaling.MaxCount = 1
+
+		return nil
+	})
+	require.NoError(t, err)
+
+	current.TypedSpec().Value.DeleteRequestIds = nil
+	require.NoError(t, st.Update(ctx, current))
+
+	current.TypedSpec().Value.TargetCount = 3
+
+	err = st.Update(ctx, current)
+	require.True(t, validated.IsValidationError(err), "expected validation error, got %v", err)
 }

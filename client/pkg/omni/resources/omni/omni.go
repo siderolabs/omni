@@ -83,6 +83,7 @@ func init() {
 	registry.MustRegisterResource(MachineSetDestroyStatusType, &MachineSetDestroyStatus{})
 	registry.MustRegisterResource(MachineSetNodeType, &MachineSetNode{})
 	registry.MustRegisterResource(MachineSetStatusType, &MachineSetStatus{})
+	registry.MustRegisterResource(MachineSetScaleRequestType, &MachineSetScaleRequest{})
 	registry.MustRegisterResource(ClusterServiceAccountType, &ClusterServiceAccount{})
 	registry.MustRegisterResource(ClusterServiceAccountStatusType, &ClusterServiceAccountStatus{})
 	registry.MustRegisterResource(ClusterServiceAccountWatchStatusType, &ClusterServiceAccountWatchStatus{})

@@ -52,6 +52,9 @@ func NewMachineSetStatusController() *MachineSetStatusController {
 		qtransform.WithExtraMappedInput[*omni.ControlPlaneStatus](
 			qtransform.MapperSameID[*omni.MachineSet](),
 		),
+		qtransform.WithExtraMappedInput[*omni.MachineSetScaleRequest](
+			qtransform.MapperSameID[*omni.MachineSet](),
+		),
 		qtransform.WithExtraMappedInput[*omni.MachineSetNode](
 			mappers.MapByMachineSetLabel[*omni.MachineSet](),
 		),

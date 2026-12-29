@@ -509,3 +509,207 @@ func TestInfraProviderDeletion(t *testing.T) {
 		require.NoError(t, st.TeardownAndDestroy(ctx, machineRequestSet.Metadata()))
 	})
 }
+
+// TestMachineRequestSetStatusPendingDeletion checks that the machine requests picked by the cluster autoscaler are removed
+// instead of any other request, and only after their machines have left the cluster.
+func TestMachineRequestSetStatusPendingDeletion(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	t.Cleanup(cancel)
+
+	testutils.WithRuntime(
+		ctx, t, testutils.TestOptions{},
+		func(_ context.Context, tc testutils.TestContext) {
+			require.NoError(t, tc.Runtime.RegisterQController(omnictrl.NewMachineRequestSetStatusController()))
+		},
+		func(ctx context.Context, tc testutils.TestContext) {
+			st := tc.State
+
+			const setID = "autoscaled"
+
+			createRequest := func(id, machineID string) {
+				request := infra.NewMachineRequest(id)
+				request.Metadata().Labels().Set(omni.LabelMachineRequestSet, setID)
+
+				require.NoError(t, st.Create(ctx, request))
+
+				if machineID == "" {
+					return
+				}
+
+				// the machine of the request is in the cluster
+				labels := system.NewResourceLabels[*omni.MachineStatus](machineID)
+				labels.Metadata().Labels().Set(omni.LabelMachineRequest, id)
+				labels.Metadata().Labels().Set(omni.LabelCluster, "cluster")
+
+				require.NoError(t, st.Create(ctx, labels))
+			}
+
+			machineSet := omni.NewMachineSet(setID)
+			machineSet.TypedSpec().Value.MachineAllocation = &specs.MachineSetSpec_MachineAllocation{
+				Name:           "class",
+				AllocationType: specs.MachineSetSpec_MachineAllocation_Auto,
+				Autoscaling:    &specs.MachineSetSpec_MachineAllocation_Autoscaling{MinCount: 0, MaxCount: 5},
+			}
+
+			require.NoError(t, st.Create(ctx, machineSet))
+
+			createRequest("running-1", "machine-1")
+			createRequest("running-2", "machine-2")
+			createRequest("provisioning", "")
+
+			rmock.Mock[*omni.MachineRequestSet](ctx, t, st, options.WithID(setID), options.Modify(func(r *omni.MachineRequestSet) error {
+				r.TypedSpec().Value.ProviderId = "test"
+				r.TypedSpec().Value.MachineCount = 3
+
+				return nil
+			}))
+
+			rtestutils.AssertResources(ctx, t, st, []string{"machine-1", "machine-2"}, func(r *system.ResourceLabels[*omni.MachineStatus], assertion *assert.Assertions) {
+				assertion.True(r.Metadata().Finalizers().Has(omnictrl.MachineRequestSetStatusControllerName))
+			})
+
+			// the cluster autoscaler deletes the node of running-2
+			scaleRequest := omni.NewMachineSetScaleRequest(setID)
+			scaleRequest.TypedSpec().Value.TargetCount = 2
+			scaleRequest.TypedSpec().Value.DeleteRequestIds = []string{"running-2"}
+
+			require.NoError(t, st.Create(ctx, scaleRequest))
+
+			_, err := safe.StateUpdateWithConflicts(ctx, st, omni.NewMachineRequestSet(setID).Metadata(), func(r *omni.MachineRequestSet) error {
+				r.TypedSpec().Value.MachineCount = 2
+
+				return nil
+			})
+			require.NoError(t, err)
+
+			// the marked request waits for its machine to leave the cluster, no other request is removed in its place
+			time.Sleep(300 * time.Millisecond)
+
+			rtestutils.AssertResources(ctx, t, st, []string{"running-1", "running-2", "provisioning"}, func(r *infra.MachineRequest, assertion *assert.Assertions) {
+				assertion.Equal(resource.PhaseRunning, r.Metadata().Phase())
+			})
+
+			// the machine set node controller removed the machine from the cluster
+			_, err = safe.StateUpdateWithConflicts(ctx, st, system.NewResourceLabels[*omni.MachineStatus]("machine-2").Metadata(),
+				func(r *system.ResourceLabels[*omni.MachineStatus]) error {
+					r.Metadata().Labels().Delete(omni.LabelCluster)
+
+					return nil
+				},
+			)
+			require.NoError(t, err)
+
+			rtestutils.AssertNoResource[*infra.MachineRequest](ctx, t, st, "running-2")
+			rtestutils.AssertResources(ctx, t, st, []string{"running-1", "provisioning"}, func(r *infra.MachineRequest, assertion *assert.Assertions) {
+				assertion.Equal(resource.PhaseRunning, r.Metadata().Phase())
+			})
+
+			// a picked request is removed without lowering the count, and it is not replaced above the target of the cluster autoscaler
+			_, err = safe.StateUpdateWithConflicts(ctx, st, scaleRequest.Metadata(), func(r *omni.MachineSetScaleRequest) error {
+				r.TypedSpec().Value.TargetCount = 1
+				r.TypedSpec().Value.DeleteRequestIds = []string{"running-2", "provisioning"}
+
+				return nil
+			})
+			require.NoError(t, err)
+
+			rtestutils.AssertNoResource[*infra.MachineRequest](ctx, t, st, "provisioning")
+
+			time.Sleep(300 * time.Millisecond)
+
+			requests, err := safe.StateListAll[*infra.MachineRequest](ctx, st)
+			require.NoError(t, err)
+			require.Equal(t, 1, requests.Len(), "the removed request must not be replaced")
+			require.Equal(t, "running-1", requests.Get(0).Metadata().ID())
+		},
+	)
+}
+
+// TestMachineRequestSetStatusLockedPick checks that a picked request which can't be removed doesn't block removing the others,
+// and that the picks are ignored if the machine set is not autoscaled.
+func TestMachineRequestSetStatusLockedPick(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		name           string
+		allocationType specs.MachineSetSpec_MachineAllocation_Type
+		locked         bool
+	}{
+		{name: "locked", allocationType: specs.MachineSetSpec_MachineAllocation_Auto, locked: true},
+		{name: "not autoscaled", allocationType: specs.MachineSetSpec_MachineAllocation_Static},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+			t.Cleanup(cancel)
+
+			testutils.WithRuntime(
+				ctx, t, testutils.TestOptions{},
+				func(_ context.Context, tc testutils.TestContext) {
+					require.NoError(t, tc.Runtime.RegisterQController(omnictrl.NewMachineRequestSetStatusController()))
+				},
+				func(ctx context.Context, tc testutils.TestContext) {
+					st := tc.State
+
+					const setID = "autoscaled"
+
+					machineSet := omni.NewMachineSet(setID)
+					machineSet.TypedSpec().Value.MachineAllocation = &specs.MachineSetSpec_MachineAllocation{Name: "class", AllocationType: tt.allocationType}
+
+					if tt.allocationType == specs.MachineSetSpec_MachineAllocation_Auto {
+						machineSet.TypedSpec().Value.MachineAllocation.Autoscaling = &specs.MachineSetSpec_MachineAllocation_Autoscaling{MaxCount: 5}
+					}
+
+					require.NoError(t, st.Create(ctx, machineSet))
+
+					scaleRequest := omni.NewMachineSetScaleRequest(setID)
+					scaleRequest.TypedSpec().Value.TargetCount = 1
+					scaleRequest.TypedSpec().Value.DeleteRequestIds = []string{"picked"}
+
+					require.NoError(t, st.Create(ctx, scaleRequest))
+
+					// the picked machine is in the cluster, the other one has left it
+					node := omni.NewMachineSetNode("machine-picked", machineSet)
+					node.Metadata().Labels().Set(omni.LabelMachineSet, setID)
+
+					if tt.locked {
+						node.Metadata().Annotations().Set(omni.MachineLocked, "")
+					}
+
+					require.NoError(t, st.Create(ctx, node))
+
+					for _, id := range []string{"picked", "freed"} {
+						request := infra.NewMachineRequest(id)
+						request.Metadata().Labels().Set(omni.LabelMachineRequestSet, setID)
+
+						require.NoError(t, st.Create(ctx, request))
+
+						labels := system.NewResourceLabels[*omni.MachineStatus]("machine-" + id)
+						labels.Metadata().Labels().Set(omni.LabelMachineRequest, id)
+
+						if id == "picked" {
+							labels.Metadata().Labels().Set(omni.LabelCluster, "cluster")
+						}
+
+						require.NoError(t, st.Create(ctx, labels))
+					}
+
+					rmock.Mock[*omni.MachineRequestSet](ctx, t, st, options.WithID(setID), options.Modify(func(r *omni.MachineRequestSet) error {
+						r.TypedSpec().Value.ProviderId = "test"
+						r.TypedSpec().Value.MachineCount = 1
+
+						return nil
+					}))
+
+					rtestutils.AssertNoResource[*infra.MachineRequest](ctx, t, st, "freed")
+					rtestutils.AssertResource(ctx, t, st, "picked", func(r *infra.MachineRequest, assertion *assert.Assertions) {
+						assertion.Equal(resource.PhaseRunning, r.Metadata().Phase())
+					})
+				},
+			)
+		})
+	}
+}

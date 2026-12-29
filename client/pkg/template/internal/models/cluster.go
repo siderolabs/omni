@@ -75,7 +75,8 @@ type Features struct { //nolint:govet // field order matches the serialized YAML
 	// BackupConfiguration contains backup configuration settings.
 	BackupConfiguration BackupConfiguration `yaml:"backupConfiguration,omitempty"`
 	// OmniAPIAccess lets the workloads of the cluster access the Omni API with the cluster service accounts.
-	// Turning it off, or removing it, deletes all ServiceAccount.omni.sidero.dev resources in the cluster.
+	// Turning it off, or removing it, deletes all ServiceAccount.omni.sidero.dev resources in the cluster,
+	// unless it has autoscaled machine sets.
 	OmniAPIAccess *OmniAPIAccess `yaml:"omniAPIAccess,omitempty"`
 }
 

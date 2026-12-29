@@ -1,0 +1,90 @@
+metadata:
+    namespace: default
+    type: Clusters.omni.sidero.dev
+    id: autoscaled-cluster
+    version: undefined
+    owner:
+    phase: running
+    created: 0001-01-01T00:00:00Z
+    updated: 0001-01-01T00:00:00Z
+    annotations:
+        omni.sidero.dev/managed-by-cluster-templates:
+spec:
+    kubernetesversion: 1.35.1
+    talosversion: 1.12.0
+    features:
+        enableworkloadproxy: false
+        diskencryption: false
+        useembeddeddiscoveryservice: false
+        enablenodeauditskip: false
+        disablepublicdiscoveryservice: false
+        kubernetes: 0
+        omniapiaccess:
+            enabled: true
+            allowednamespaces:
+                - monitoring
+            allowedroles:
+                - cluster-viewer
+    backupconfiguration: null
+    secretsoptions: null
+---
+metadata:
+    namespace: default
+    type: MachineSets.omni.sidero.dev
+    id: autoscaled-cluster-control-planes
+    version: undefined
+    owner:
+    phase: running
+    created: 0001-01-01T00:00:00Z
+    updated: 0001-01-01T00:00:00Z
+    labels:
+        omni.sidero.dev/cluster: autoscaled-cluster
+        omni.sidero.dev/role-controlplane:
+spec:
+    updatestrategy: 1
+    machineclass: null
+    bootstrapspec: null
+    deletestrategy: 0
+    updatestrategyconfig: null
+    deletestrategyconfig: null
+    machineallocation:
+        name: control-planes
+        machinecount: 3
+        allocationtype: 0
+        autoscaling: null
+    upgradestrategy: 0
+    upgradestrategyconfig: null
+    kubernetes: 0
+---
+metadata:
+    namespace: default
+    type: MachineSets.omni.sidero.dev
+    id: autoscaled-cluster-workers
+    version: undefined
+    owner:
+    phase: running
+    created: 0001-01-01T00:00:00Z
+    updated: 0001-01-01T00:00:00Z
+    labels:
+        omni.sidero.dev/cluster: autoscaled-cluster
+        omni.sidero.dev/role-worker:
+spec:
+    updatestrategy: 1
+    machineclass: null
+    bootstrapspec: null
+    deletestrategy: 0
+    updatestrategyconfig: null
+    deletestrategyconfig: null
+    machineallocation:
+        name: workers
+        machinecount: 0
+        allocationtype: 2
+        autoscaling:
+            mincount: 1
+            maxcount: 5
+            scaledownunneededtime:
+                seconds: 300
+                nanos: 0
+    upgradestrategy: 0
+    upgradestrategyconfig: null
+    kubernetes: 0

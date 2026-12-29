@@ -566,3 +566,40 @@ test('an existing cluster keeps the features which are not in the UI', async () 
 
   vi.restoreAllMocks()
 })
+
+test('an existing autoscaled machine set keeps its allocation', async () => {
+  const machine_allocation: MachineSetSpec['machine_allocation'] = {
+    name: 'mc',
+    allocation_type: MachineSetSpecMachineAllocationType.Auto,
+    autoscaling: { min_count: 1, max_count: 5, scale_down_unneeded_time: '60s' },
+  }
+
+  const workers: Resource<MachineSetSpec> = {
+    metadata: {
+      id: 'talos-default-workers',
+      namespace: DefaultNamespace,
+      type: MachineSetType,
+      labels: { [LabelCluster]: 'talos-default', [LabelWorkerRole]: '' },
+    },
+    spec: { update_strategy: MachineSetSpecUpdateStrategy.Rolling, machine_allocation },
+  }
+
+  vi.spyOn(ResourceService, 'List').mockImplementation((async (request: { type?: string }) =>
+    request.type === MachineSetType ? [workers] : []) as typeof ResourceService.List)
+  vi.spyOn(ResourceService, 'Get').mockResolvedValue({
+    metadata: { id: 'talos-default', namespace: DefaultNamespace, type: ClusterType },
+    spec: { talos_version: '1.14.8', kubernetes_version: '1.37.4' },
+  })
+
+  await populateExisting('talos-default')
+
+  const machineSet = state.value
+    .resources()
+    .find((res): res is Resource<MachineSetSpec> => res.metadata.id === 'talos-default-workers')
+
+  expect(machineSet?.spec.machine_allocation).toEqual(machine_allocation)
+  expect(state.value.workersCount).toBe('1-5 Machines From Class "mc"')
+  expect(state.value.untaintSingleNode()).toBe(false)
+
+  vi.restoreAllMocks()
+})
