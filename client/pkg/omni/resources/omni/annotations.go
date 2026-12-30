@@ -107,6 +107,10 @@ const (
 	// This annotation is set on the ClusterSecrets resource.
 	RotateKubernetesCATimestamp = SystemLabelPrefix + "rotate-kubernetes-ca-timestamp"
 
+	// RotateJoinToken requests join token rotation on an infra.Provider. Set a fresh, nonempty value
+	// (such as a UUID) for each rotation. ProviderJoinConfig records the last applied value.
+	RotateJoinToken = SystemLabelPrefix + "rotate-join-token"
+
 	// RotateEtcdCAVersion is the version of RotateEtcdCA resource.
 	// This annotation is set on the ClusterSecretsRotationStatus resource when etcd CA rotation is initiated.
 	RotateEtcdCAVersion = SystemLabelPrefix + "rotate-etcd-ca-version"
