@@ -111,6 +111,14 @@ const action = computed(() => {
   return 'Unchanged'
 })
 
+const releaseNotesLink = computed(() => {
+  if (!selectedVersion.value) return undefined
+
+  const version = selectedVersion.value.replace(/^v/, '').replace(/\./g, '-')
+
+  return `https://docs.siderolabs.com/changelog#v${version}`
+})
+
 const upgradeClick = async () => {
   updating.value = true
 
@@ -187,6 +195,16 @@ const upgradeClick = async () => {
         </div>
       </template>
     </RadioGroup>
+
+    <a
+      v-if="releaseNotesLink"
+      class="link-primary shrink-0 text-xs"
+      :href="releaseNotesLink"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      View release notes for Talos {{ selectedVersion }}
+    </a>
 
     <p class="shrink-0 text-xs">
       Changing the Talos version can result in control plane downtime. During this change you will
